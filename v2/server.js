@@ -314,6 +314,113 @@ const chatWss = new WebSocketServer({ noServer: true });
 const chatClients = new Set();
 const voicePeers = new Map();
 
+// Pure-WebSocket PC Viewer relay (/pc-ws): works even when WebRTC is disabled
+const pcWss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024 });
+const pcHostsByCode = new Map(); // code -> { ws, name, viewers: Map<viewerId, { ws, approved }> }
+
+pcWss.on('connection', (ws, _req, sessionUser) => {
+  let role = ''; // 'host' | 'viewer'
+  let hostCode = '';
+  let viewerId = '';
+
+  ws.on('message', (raw) => {
+    try {
+      const msg = JSON.parse(raw.toString('utf8'));
+      if (!msg || typeof msg !== 'object') return;
+
+      if (msg.type === 'register-host') {
+        const cleanCode = String(msg.code || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 9);
+        if (!cleanCode) return;
+        role = 'host';
+        hostCode = cleanCode;
+        const prev = pcHostsByCode.get(cleanCode);
+        if (prev && prev.ws !== ws) {
+          try { prev.ws.close(); } catch {}
+        }
+        pcHostsByCode.set(cleanCode, {
+          ws,
+          name: String(msg.name || 'Home PC').slice(0, 48),
+          viewers: new Map()
+        });
+        ws.send(JSON.stringify({ type: 'host-registered', code: cleanCode }));
+        return;
+      }
+
+      if (msg.type === 'connect-viewer') {
+        if (!sessionUser) {
+          ws.send(JSON.stringify({ type: 'error', error: 'Sign in to Astra first' }));
+          ws.close();
+          return;
+        }
+        const cleanCode = String(msg.code || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 9);
+        const host = pcHostsByCode.get(cleanCode);
+        if (!host || host.ws.readyState !== 1) {
+          ws.send(JSON.stringify({ type: 'error', error: 'PC not online or wrong code' }));
+          return;
+        }
+        role = 'viewer';
+        hostCode = cleanCode;
+        viewerId = crypto.randomBytes(6).toString('hex');
+        host.viewers.set(viewerId, { ws, approved: false });
+        host.ws.send(JSON.stringify({
+          type: 'viewer-request',
+          viewerId,
+          token: String(msg.token || '').slice(0, 64),
+          user: sessionUser.username
+        }));
+        return;
+      }
+
+      if (role === 'host' && hostCode) {
+        const host = pcHostsByCode.get(hostCode);
+        if (!host) return;
+        if (msg.type === 'approve-viewer' && msg.viewerId) {
+          const v = host.viewers.get(msg.viewerId);
+          if (!v || v.ws.readyState !== 1) return;
+          if (msg.allow) {
+            v.approved = true;
+            v.ws.send(JSON.stringify({ type: 'approved', name: host.name }));
+          } else {
+            v.ws.send(JSON.stringify({ type: 'denied', reason: 'Connection declined on PC' }));
+            host.viewers.delete(msg.viewerId);
+          }
+          return;
+        }
+        if (msg.type === 'frame' && msg.data) {
+          const payload = JSON.stringify({ type: 'frame', data: msg.data });
+          for (const v of host.viewers.values()) {
+            if (v.approved && v.ws.readyState === 1) v.ws.send(payload);
+          }
+          return;
+        }
+      }
+
+      if (role === 'viewer' && hostCode && msg.type === 'input') {
+        const host = pcHostsByCode.get(hostCode);
+        const v = host && host.viewers.get(viewerId);
+        if (host && v && v.approved && host.ws.readyState === 1) {
+          host.ws.send(JSON.stringify(msg));
+        }
+      }
+    } catch {}
+  });
+
+  ws.on('close', () => {
+    if (role === 'host' && hostCode) {
+      const host = pcHostsByCode.get(hostCode);
+      if (host && host.ws === ws) {
+        for (const v of host.viewers.values()) {
+          try { v.ws.send(JSON.stringify({ type: 'error', error: 'Host disconnected' })); v.ws.close(); } catch {}
+        }
+        pcHostsByCode.delete(hostCode);
+      }
+    } else if (role === 'viewer' && hostCode && viewerId) {
+      const host = pcHostsByCode.get(hostCode);
+      if (host) host.viewers.delete(viewerId);
+    }
+  });
+});
+
 function broadcastChatWs(payload, excludeWs = null) {
   const msgStr = JSON.stringify(payload);
   for (const client of chatClients) {
@@ -7628,7 +7735,128 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  const SPA_APP_ROUTES = new Set(['/', '/index.html', '/h', '/b', '/g', '/m', '/a', '/music', '/chat', '/roblox', '/ai', '/s', '/admin', '/login']);
+  if (pathname === '/api/pc/launcher.ps1' && req.method === 'GET') {
+    if (!sessionUser) {
+      res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('Login required');
+    }
+    const rawCode = String(reqUrl.searchParams.get('code') || 'XXXX-XXXX').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 9) || 'XXXX-XXXX';
+    const rawName = String(reqUrl.searchParams.get('name') || 'Home PC').replace(/["`$]/g, '').slice(0, 48) || 'Home PC';
+    const hostHdr = String(req.headers['x-forwarded-host'] || req.headers.host || `127.0.0.1:${PORT}`).split(',')[0].trim();
+    const isHttps = req.headers['x-forwarded-proto'] === 'https' || !!(req.socket && req.socket.encrypted);
+    const wsProto = isHttps ? 'wss://' : 'ws://';
+    const wsEndpoint = `${wsProto}${hostHdr}/pc-ws`;
+    const ps1 = `# Astra PC Viewer (Beta) - Windows Host Agent
+# Close this window at any time to stop remote access.
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class AstraInput {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, int dwData, UIntPtr dwExtraInfo);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+}
+"@
+$code = "${rawCode}"
+$pcName = "${rawName}"
+$wsUrl = "${wsEndpoint}"
+Write-Host "Astra PC Viewer (Beta) - Host Active" -ForegroundColor Cyan
+Write-Host "PC Name: $pcName | Pairing Code: $code" -ForegroundColor Green
+Write-Host "Connecting to $wsUrl ..."
+
+$ws = [System.Net.WebSockets.ClientWebSocket]::new()
+$ct = [System.Threading.CancellationToken]::None
+$ws.ConnectAsync([Uri]$wsUrl, $ct).GetAwaiter().GetResult()
+
+function Send-Json($obj) {
+  $json = ($obj | ConvertTo-Json -Compress)
+  $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
+  $seg = [ArraySegment[byte]]::new($bytes)
+  $ws.SendAsync($seg, [System.Net.WebSockets.WebSocketMessageType]::Text, $true, $ct).GetAwaiter().GetResult()
+}
+
+Send-Json @{ type = 'register-host'; code = $code; name = $pcName }
+Write-Host "Ready! Waiting for browser connections..." -ForegroundColor Yellow
+
+$approvedTokens = @{}
+$hasViewer = $false
+$codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' } | Select-Object -First 1
+$encParams = [System.Drawing.Imaging.EncoderParameters]::new(1)
+$encParams.Param[0] = [System.Drawing.Imaging.EncoderParameter]::new([System.Drawing.Imaging.Encoder]::Quality, 55L)
+
+$recvBuf = New-Object byte[] 65536
+$recvTask = $ws.ReceiveAsync([ArraySegment[byte]]::new($recvBuf), $ct)
+
+while ($ws.State -eq [System.Net.WebSockets.WebSocketState]::Open) {
+  if ($recvTask.IsCompleted) {
+    $res = $recvTask.GetAwaiter().GetResult()
+    if ($res.MessageType -eq [System.Net.WebSockets.WebSocketMessageType]::Close) { break }
+    $msgText = [System.Text.Encoding]::UTF8.GetString($recvBuf, 0, $res.Count)
+    $recvTask = $ws.ReceiveAsync([ArraySegment[byte]]::new($recvBuf), $ct)
+    try {
+      $msg = $msgText | ConvertFrom-Json
+      if ($msg.type -eq 'viewer-request') {
+        $tok = [string]$msg.token
+        $allow = $approvedTokens.ContainsKey($tok)
+        if (-not $allow) {
+          $ans = [System.Windows.Forms.MessageBox]::Show("Allow '$($msg.user)' to view and control '$pcName'?", "Astra PC Viewer", [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
+          $allow = ($ans -eq [System.Windows.Forms.DialogResult]::Yes)
+          if ($allow -and $tok) { $approvedTokens[$tok] = $true }
+        }
+        if ($allow) { $hasViewer = $true }
+        Send-Json @{ type = 'approve-viewer'; viewerId = $msg.viewerId; allow = $allow; name = $pcName }
+      } elseif ($msg.type -eq 'input' -and $hasViewer) {
+        $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+        if ($msg.kind -eq 'move' -or $msg.kind -eq 'down' -or $msg.kind -eq 'up') {
+          $px = [int]([double]$msg.x * $bounds.Width)
+          $py = [int]([double]$msg.y * $bounds.Height)
+          [AstraInput]::SetCursorPos($px, $py) | Out-Null
+          if ($msg.kind -eq 'down') {
+            $flag = if ($msg.button -eq 2) { 0x08 } else { 0x02 }
+            [AstraInput]::mouse_event($flag, 0, 0, 0, [UIntPtr]::Zero)
+          } elseif ($msg.kind -eq 'up') {
+            $flag = if ($msg.button -eq 2) { 0x10 } else { 0x04 }
+            [AstraInput]::mouse_event($flag, 0, 0, 0, [UIntPtr]::Zero)
+          }
+        } elseif ($msg.kind -eq 'wheel') {
+          [AstraInput]::mouse_event(0x0800, 0, 0, [int]$msg.dy, [UIntPtr]::Zero)
+        } elseif ($msg.kind -eq 'key' -and $msg.keyCode) {
+          $vk = [byte]([int]$msg.keyCode -band 0xFF)
+          [AstraInput]::keybd_event($vk, 0, 0, [UIntPtr]::Zero)
+          [AstraInput]::keybd_event($vk, 0, 2, [UIntPtr]::Zero)
+        }
+      }
+    } catch {}
+  }
+
+  if ($hasViewer) {
+    try {
+      $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+      $bmp = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
+      $g = [System.Drawing.Graphics]::FromImage($bmp)
+      $g.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+      $ms = New-Object System.IO.MemoryStream
+      $bmp.Save($ms, $codec, $encParams)
+      $b64 = [Convert]::ToBase64String($ms.ToArray())
+      $ms.Dispose(); $g.Dispose(); $bmp.Dispose()
+      Send-Json @{ type = 'frame'; data = $b64 }
+    } catch {}
+  }
+  Start-Sleep -Milliseconds 65
+}
+`;
+    res.writeHead(200, {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="astra-pc-host.ps1"',
+      'Cache-Control': 'no-store'
+    });
+    return res.end(ps1);
+  }
+
+  const SPA_APP_ROUTES = new Set(['/', '/index.html', '/h', '/b', '/g', '/m', '/a', '/music', '/chat', '/roblox', '/pc', '/fun', '/ai', '/s', '/admin', '/login']);
   // deep links like /v2a (ai) or /v2b (browse) open the same app shell
   if (SPA_APP_ROUTES.has(pathname) || pathname === '/v2' || /^\/v2[a-z0-9]*$/i.test(pathname)) {
     const isProtectedAppRoute =
@@ -7775,6 +8003,13 @@ server.on('upgrade', (req, socket, head) => {
       }
       chatWss.handleUpgrade(req, socket, head, (ws) => {
         chatWss.emit('connection', ws, req, sessionUser);
+      });
+      return;
+    }
+    if (reqUrl.pathname === '/pc-ws') {
+      const sessionUser = getSessionUser(req);
+      pcWss.handleUpgrade(req, socket, head, (ws) => {
+        pcWss.emit('connection', ws, req, sessionUser);
       });
       return;
     }

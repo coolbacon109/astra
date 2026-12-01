@@ -38,6 +38,8 @@ const ROUTE_TITLES = {
   '/music': 'Music',
   '/chat': 'Chat',
   '/roblox': 'Roblox',
+  '/pc': 'PC Viewer',
+  '/fun': 'astraisbetter.fun',
   '/ai': 'AI',
   '/s': 'Settings',
   '/admin': 'Admin'
@@ -421,6 +423,8 @@ export async function syncActiveTabView(forceReload = false) {
     '/music': 'music',
     '/chat': 'chat',
     '/roblox': 'roblox',
+    '/pc': 'pc',
+    '/fun': 'astrafun',
     '/s': 'settings',
     '/admin': 'admin'
   };
