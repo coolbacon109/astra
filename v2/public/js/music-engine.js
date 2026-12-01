@@ -12,6 +12,53 @@ let shuffleOn = true;
 let repeatOn = false;
 let playbackStatus = 'idle'; // idle | loading | playing | paused | stopped | error
 let pendingSeekRatio = null;
+const RECENT_KEY = 'astra.music.recent';
+let recentTracks = (() => {
+  try {
+    const arr = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    return Array.isArray(arr) ? arr.slice(0, 60) : [];
+  } catch { return []; }
+})();
+let sleepEndAt = 0;
+let sleepAfterTrack = false;
+let sleepTimerId = null;
+
+function recordRecent(track) {
+  if (!track || !track.id) return;
+  recentTracks = [
+    { id: track.id, title: track.title || '', artist: track.artist || '', duration: track.duration || '', thumbnail: track.thumbnail || '', playedAt: Date.now() },
+    ...recentTracks.filter((x) => x && x.id !== track.id)
+  ].slice(0, 60);
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(recentTracks)); } catch {}
+}
+
+export function clearRecentTracks() {
+  recentTracks = [];
+  try { localStorage.removeItem(RECENT_KEY); } catch {}
+  emit();
+}
+
+export function setSleepTimer(mode) {
+  clearTimeout(sleepTimerId);
+  sleepTimerId = null;
+  sleepEndAt = 0;
+  sleepAfterTrack = false;
+  if (mode === 'track') {
+    sleepAfterTrack = true;
+  } else {
+    const mins = Number(mode);
+    if (Number.isFinite(mins) && mins > 0) {
+      sleepEndAt = Date.now() + mins * 60 * 1000;
+      sleepTimerId = setTimeout(() => {
+        sleepEndAt = 0;
+        sleepTimerId = null;
+        try { audioEl.pause(); } catch {}
+        emit();
+      }, mins * 60 * 1000);
+    }
+  }
+  emit();
+}
 
 function emit() {
   const snap = getState();
@@ -68,7 +115,10 @@ export function getState() {
     duration: dur,
     progressPct: dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0,
     volume: audioEl.volume,
-    muted: audioEl.muted
+    muted: audioEl.muted,
+    recentTracks,
+    sleepEndAt,
+    sleepAfterTrack
   };
 }
 
@@ -86,6 +136,12 @@ export function getState() {
 });
 
 audioEl.addEventListener('ended', () => {
+  if (sleepAfterTrack) {
+    sleepAfterTrack = false;
+    playbackStatus = 'paused';
+    emit();
+    return;
+  }
   if (repeatOn && currentTrack) {
     audioEl.currentTime = 0;
     audioEl.play().catch(() => {});
@@ -155,6 +211,7 @@ export function playTrack(track, pushToQueue = true) {
   }
   try { audioEl.pause(); } catch {}
   currentTrack = track;
+  recordRecent(track);
   pendingSeekRatio = null;
   playbackStatus = 'loading';
   const params = new URLSearchParams({

@@ -1,0 +1,12 @@
+node_modules/
+data/
+chat-uploads/
+*.key
+*.log
+*.bak
+astra-server-config.json
+auth-store.json
+chat-*.json
+music-*.json
+tour-*.json
+user-*.json

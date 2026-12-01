@@ -11,6 +11,11 @@ const ROBLOX_LOGIN = 'https://www.roblox.com/login';
 
 const STEP_NAMES = ['Welcome', 'Sign in', 'Play'];
 
+const CLOUD_PLAYERS = {
+  nowgg: { label: 'Roblox (Now.gg)', url: 'https://now.gg/apps/roblox-corporation/5349/roblox.html' },
+  easyfun: { label: 'Roblox (EasyFun)', url: 'https://www.easyfun.gg/games/roblox.html' }
+};
+
 const QUICK_LINKS = [
   { label: 'Games', url: 'https://www.roblox.com/games' },
   { label: 'Discover', url: 'https://www.roblox.com/discover' },
@@ -18,8 +23,7 @@ const QUICK_LINKS = [
   { label: 'Create', url: 'https://create.roblox.com/' }
 ];
 
-// The player Astra hosts. Same origin, already running here, so it loads the
-// same way in every browser.
+// Optional self-hosted/S3 WASM mirror path (used only when live).
 const ENGINE_PATH = '/3to1s93ve/launcher/index.html';
 const VISITED_KEY = 'astra.roblox.visited';
 
@@ -30,10 +34,12 @@ export async function mount(container, ctx) {
     step: 1,
     returning: false,
     note: '',
+    loginEngine: 'scramjet',
     charts: null,
     activeChart: null
   };
   let serverStatus = null;
+  let webbloxAvailable = false;
 
   function isSignedIn() {
     return !!(serverStatus && serverStatus.signedIn);
@@ -60,11 +66,12 @@ export async function mount(container, ctx) {
           <div class="rbx-icon-tile ${isSignedIn() ? 'ok' : ''}">${ICONS.roblox}</div>
           <h1 class="rbx-title">Ready to play again?</h1>
           <p class="rbx-body">${isSignedIn()
-            ? 'Your Roblox login is still here. Jump back in, look at what is trending, or open Roblox directly.'
-            : 'Welcome back. Jump in, or sign in again below.'}</p>
+            ? 'Your Roblox login is synced. Open Roblox directly in Astra, browse trending games, or try Cloud Play.'
+            : 'Open Roblox via Scramjet, or sign in to sync your Roblox session across tabs and devices.'}</p>
           <div class="rbx-row">
-            <button type="button" class="rbx-cta" id="rbxReturnPlayBtn">Play now</button>
-            <button type="button" class="rbx-ghost" id="rbxReturnHomeBtn">Open roblox.com</button>
+            <button type="button" class="rbx-cta" id="rbxReturnPlayBtn">Open Roblox</button>
+            <button type="button" class="rbx-ghost" id="rbxReturnEasyBtn">Cloud Play (EasyFun ↗)</button>
+            <button type="button" class="rbx-ghost" id="rbxReturnHomeBtn">Cloud Play (Now.gg ↗)</button>
           </div>
           <div class="rbx-chips">
             ${QUICK_LINKS.map((q) => `<button type="button" class="rbx-chip link" data-rbx-quick="${ctx.escapeHtml(q.url)}">${ctx.escapeHtml(q.label)}</button>`).join('')}
@@ -80,23 +87,25 @@ export async function mount(container, ctx) {
       return `
         <div class="rbx-icon-tile ${isSignedIn() ? 'ok' : ''}">${ICONS.roblox}</div>
         <h1 class="rbx-title">${name ? `Welcome back, ${ctx.escapeHtml(name)}` : 'Welcome to Roblox'}</h1>
-        <p class="rbx-body">Play Roblox right here in your browser. Sign in once and it sticks, even on school Wi-Fi.</p>
+        <p class="rbx-body">Browse &amp; sign in to Roblox inside Astra's Scramjet proxy, even on school Wi-Fi.</p>
         <div class="rbx-row">
-          <button type="button" class="rbx-cta" id="rbxStartBtn">${name ? 'Continue' : 'Get started'}</button>
+          <button type="button" class="rbx-cta" id="rbxStartBtn">${name ? 'Continue to Play' : 'Sign in to Sync'}</button>
+          <button type="button" class="rbx-ghost" id="rbxQuickCloudBtn">Open Roblox</button>
         </div>
       `;
     }
     if (state.step === 2) {
-      const loginSrc = buildProxyUrl(ROBLOX_LOGIN, 'scramjet');
       return `
         <h1 class="rbx-title">Sign in to Roblox</h1>
-        <p class="rbx-body">Use Roblox's own sign in below. Astra takes the finished login from there, so your password never passes through this page.</p>
+        <p class="rbx-body">Use Roblox's own sign in below (${ctx.escapeHtml(state.loginEngine)}). Astra saves the finished session to your account.</p>
         <div class="rbx-login-frame-wrap">
-          <iframe class="rbx-login-frame" id="rbxLoginFrame" data-src="${ctx.escapeHtml(loginSrc)}" title="Roblox sign in" allow="clipboard-write"></iframe>
+          <iframe class="rbx-login-frame" id="rbxLoginFrame" data-target="${ctx.escapeHtml(ROBLOX_LOGIN)}" title="Roblox sign in" allow="clipboard-write"></iframe>
         </div>
         <p class="rbx-note" id="rbxLoginHint">Getting the sign in ready.</p>
         <div class="rbx-row">
           <button type="button" class="rbx-cta" id="rbxLoginCheckBtn">I'm signed in</button>
+          <button type="button" class="rbx-ghost" id="rbxLoginReloadBtn">Reload login</button>
+          <button type="button" class="rbx-ghost" id="rbxLoginSwitchBtn">Use ${state.loginEngine === 'scramjet' ? 'Ultraviolet' : 'Scramjet'}</button>
           <button type="button" class="rbx-ghost" id="rbxHelpBtn">Sign-in help</button>
         </div>
         <details class="rbx-details">
@@ -110,29 +119,17 @@ export async function mount(container, ctx) {
       `;
     }
     const name = serverStatus && serverStatus.signedIn && serverStatus.user ? serverStatus.user.name : '';
-    if (!isSignedIn()) {
-      return `
-        <div class="rbx-icon-tile">${ICONS.roblox}</div>
-        <h1 class="rbx-title">Sign in to play</h1>
-        <p class="rbx-body">The player needs your Roblox account before it can load a game. It takes a minute and you only do it once.</p>
-        <div class="rbx-row">
-          <button type="button" class="rbx-cta" id="rbxGoSigninBtn">Sign in</button>
-          <button type="button" class="rbx-ghost" id="rbxOpenHomeBtn">Open roblox.com</button>
-        </div>
-        <div class="rbx-chips">
-          ${QUICK_LINKS.map((q) => `<button type="button" class="rbx-chip link" data-rbx-quick="${ctx.escapeHtml(q.url)}">${ctx.escapeHtml(q.label)}</button>`).join('')}
-        </div>
-      `;
-    }
     return `
-      <div class="rbx-icon-tile ok">${ICONS.roblox}</div>
-      <h1 class="rbx-title">You're ready to play</h1>
-      <p class="rbx-body">${name
+      <div class="rbx-icon-tile ${isSignedIn() ? 'ok' : ''}">${ICONS.roblox}</div>
+      <h1 class="rbx-title">${isSignedIn() ? "You're ready to play" : 'Play Roblox'}</h1>
+      <p class="rbx-body">${isSignedIn() && name
         ? `Signed in as <strong>@${ctx.escapeHtml(name)}</strong>. Your login stays on your Astra account.`
-        : 'Your login stays on your Astra account.'}</p>
+        : 'Launch Cloud Play right away, browse live Roblox charts below, or sign in to sync your account.'}</p>
       <div class="rbx-row">
-        <button type="button" class="rbx-cta" id="rbxPlayBtn">Play now</button>
-        <button type="button" class="rbx-ghost" id="rbxOpenHomeBtn">Open roblox.com</button>
+        <button type="button" class="rbx-cta" id="rbxPlayBtn">Open Roblox</button>
+        <button type="button" class="rbx-ghost" id="rbxEasyBtn">Cloud Play (EasyFun ↗)</button>
+        <button type="button" class="rbx-ghost" id="rbxOpenHomeBtn">Cloud Play (Now.gg ↗)</button>
+        ${!isSignedIn() ? `<button type="button" class="rbx-ghost" id="rbxGoSigninBtn">Sign in</button>` : ''}
       </div>
       <div class="rbx-charts" id="rbxCharts">
         <div class="rbx-charts-head">
@@ -145,7 +142,7 @@ export async function mount(container, ctx) {
       <div class="rbx-chips">
         ${QUICK_LINKS.map((q) => `<button type="button" class="rbx-chip link" data-rbx-quick="${ctx.escapeHtml(q.url)}">${ctx.escapeHtml(q.label)}</button>`).join('')}
       </div>
-      <div class="rbx-row"><button type="button" class="rbx-ghost" id="rbxSignOutBtn">Sign out</button></div>
+      ${isSignedIn() ? `<div class="rbx-row"><button type="button" class="rbx-ghost" id="rbxSignOutBtn">Sign out</button></div>` : ''}
     `;
   }
 
@@ -194,31 +191,45 @@ export async function mount(container, ctx) {
     el.querySelector('#rbxHelpOk').focus();
   }
 
-  // The player opens over the page. The login Astra saved for this account is
-  // pushed into the browser first, so the player opens already signed in.
-  async function openEngine(placeId) {
+  // Launch Roblox via available backend: self-hosted WASM mirror if reachable,
+  // direct new-tab Cloud Play for EasyFun/Now.gg (anti-proxy bypass), or roblox.com via Scramjet.
+  async function openEngine(placeId, mode = 'auto') {
     if (document.querySelector('.rbx-app-overlay')) return;
-    if (!isSignedIn()) {
-      // Nothing to load with. Take them to the sign-in step instead of opening a
-      // player that can only say it needs a session.
-      state.returning = false;
-      state.step = 2;
-      render();
-      return ctx.showToast('Sign in first - it takes a minute');
+    if (isSignedIn()) {
+      try { await syncRobloxSession({ force: true }); } catch {}
     }
-    try { await syncRobloxSession({ force: true }); } catch {}
-    const src = ENGINE_PATH + (placeId ? `?placeId=${encodeURIComponent(placeId)}` : '');
-    const ov = document.createElement('div');
-    ov.className = 'rbx-app-overlay';
-    ov.innerHTML = `
-      <div class="rbx-app-bar">
-        <span class="rbx-app-title">Roblox</span>
-        <button type="button" class="rbx-ghost" id="rbxAppExit">Exit</button>
-      </div>
-      <iframe class="rbx-app-frame" src="${ctx.escapeHtml(src)}" title="Roblox" allow="fullscreen; clipboard-write"></iframe>
-    `;
-    ov.querySelector('#rbxAppExit').onclick = () => ov.remove();
-    document.body.appendChild(ov);
+
+    if (mode === 'easyfun') {
+      window.open(CLOUD_PLAYERS.easyfun.url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (mode === 'nowgg') {
+      window.open(CLOUD_PLAYERS.nowgg.url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (placeId && (!webbloxAvailable || mode === 'site')) {
+      ctx.openExternalUrl(`https://www.roblox.com/games/${encodeURIComponent(String(placeId))}`, {
+        title: 'Roblox Game',
+        engineOverride: 'scramjet'
+      });
+      return;
+    }
+    if (webbloxAvailable && (mode === 'wasm' || mode === 'auto')) {
+      const src = ENGINE_PATH + (placeId ? `?placeId=${encodeURIComponent(placeId)}` : '');
+      const ov = document.createElement('div');
+      ov.className = 'rbx-app-overlay';
+      ov.innerHTML = `
+        <div class="rbx-app-bar">
+          <span class="rbx-app-title">Roblox</span>
+          <button type="button" class="rbx-ghost" id="rbxAppExit">Exit</button>
+        </div>
+        <iframe class="rbx-app-frame" src="${ctx.escapeHtml(src)}" title="Roblox" allow="fullscreen; clipboard-write"></iframe>
+      `;
+      ov.querySelector('#rbxAppExit').onclick = () => ov.remove();
+      document.body.appendChild(ov);
+      return;
+    }
+    ctx.openExternalUrl('https://www.roblox.com/home', { title: 'Roblox', engineOverride: 'scramjet' });
   }
 
   function setNote(msg) {
@@ -269,8 +280,15 @@ export async function mount(container, ctx) {
 
   async function refreshServerStatus() {
     try {
-      const r = await fetch('/api/roblox/status', { credentials: 'same-origin' });
-      if (r.ok) serverStatus = await r.json();
+      const [stRes, engRes] = await Promise.all([
+        fetch('/api/roblox/status', { credentials: 'same-origin' }).catch(() => null),
+        fetch('/api/roblox/engine-status', { credentials: 'same-origin' }).catch(() => null)
+      ]);
+      if (stRes && stRes.ok) serverStatus = await stRes.json();
+      if (engRes && engRes.ok) {
+        const ej = await engRes.json();
+        webbloxAvailable = !!(ej && ej.webbloxAvailable);
+      }
     } catch {}
   }
 
@@ -364,37 +382,52 @@ export async function mount(container, ctx) {
     const back = container.querySelector('#rbxBackBtn');
     if (back) back.onclick = () => { if (state.step > 1) { state.step--; state.note = ''; render(); } };
     const next = container.querySelector('#rbxNextBtn');
-    if (next) next.onclick = () => { if (state.step < 3) { state.step++; state.note = ''; render(); } };
+    if (next) next.onclick = () => {
+      if (state.step < 3) {
+        state.step++;
+        state.note = '';
+        render();
+        if (state.step === 3 && !state.charts) loadCharts();
+      }
+    };
 
     const startBtn = container.querySelector('#rbxStartBtn');
-    if (startBtn) startBtn.onclick = () => { state.step = 2; state.note = ''; render(); };
+    if (startBtn) startBtn.onclick = () => {
+      state.step = isSignedIn() ? 3 : 2;
+      state.note = '';
+      render();
+      if (state.step === 3 && !state.charts) loadCharts();
+    };
+    const quickCloudBtn = container.querySelector('#rbxQuickCloudBtn');
+    if (quickCloudBtn) quickCloudBtn.onclick = () => openEngine(null, 'auto');
 
     const helpBtn = container.querySelector('#rbxHelpBtn');
     if (helpBtn) helpBtn.onclick = helpModal;
 
-    const openSite = (url, title) => ctx.openExternalUrl(url, { title });
+    const openSite = (url, title) => ctx.openExternalUrl(url, { title, engineOverride: 'scramjet' });
     const homeBtn = container.querySelector('#rbxOpenHomeBtn');
-    if (homeBtn) homeBtn.onclick = () => openSite('https://www.roblox.com/home', 'Roblox');
+    if (homeBtn) homeBtn.onclick = () => openEngine(null, 'nowgg');
     container.querySelectorAll('[data-rbx-quick]').forEach((b) => {
       b.onclick = () => openSite(b.dataset.rbxQuick, `Roblox ${b.textContent.trim()}`);
     });
 
     // returning-visit card options
     const returnPlayBtn = container.querySelector('#rbxReturnPlayBtn');
-    if (returnPlayBtn) returnPlayBtn.onclick = () => openEngine();
+    if (returnPlayBtn) returnPlayBtn.onclick = () => openEngine(null, 'auto');
+    const returnEasyBtn = container.querySelector('#rbxReturnEasyBtn');
+    if (returnEasyBtn) returnEasyBtn.onclick = () => openEngine(null, 'easyfun');
     const returnHomeBtn = container.querySelector('#rbxReturnHomeBtn');
-    if (returnHomeBtn) returnHomeBtn.onclick = () => openSite('https://www.roblox.com/home', 'Roblox');
+    if (returnHomeBtn) returnHomeBtn.onclick = () => openEngine(null, 'nowgg');
     const returnSigninBtn = container.querySelector('#rbxReturnSigninBtn');
     if (returnSigninBtn) returnSigninBtn.onclick = () => { state.returning = false; state.step = 2; render(); };
     const returnSignOutBtn = container.querySelector('#rbxReturnSignOutBtn');
     if (returnSignOutBtn) returnSignOutBtn.onclick = signOut;
 
-    // Sign in happens on Roblox's own page inside the wizard. Roblox can only keep
-    // a session if the proxy worker is the one loading the page, so the frame waits
-    // for the worker before it navigates. Then the watcher moves on by itself.
+    // Sign in happens on Roblox's own page inside the wizard. Wait until the SW
+    // & Scramjet config are ready before computing buildProxyUrl and loading.
     const loginFrame = container.querySelector('#rbxLoginFrame');
     if (loginFrame) {
-      const target = loginFrame.dataset.src;
+      const targetUrl = loginFrame.dataset.target || ROBLOX_LOGIN;
       (async () => {
         let ready = false;
         try { ready = await ensureProxyRuntimeReady(); } catch {}
@@ -406,10 +439,26 @@ export async function mount(container, ctx) {
           setNote('The sign in could not start. Reload this page once and it will work.');
           return;
         }
-        loginFrame.src = target;
+        loginFrame.src = buildProxyUrl(targetUrl, state.loginEngine);
         setNote('Waiting for Roblox to finish signing you in.');
         startLoginWatch();
       })();
+    }
+
+    const reloadLoginBtn = container.querySelector('#rbxLoginReloadBtn');
+    if (reloadLoginBtn) {
+      reloadLoginBtn.onclick = async () => {
+        await ensureProxyRuntimeReady().catch(() => {});
+        const f = container.querySelector('#rbxLoginFrame');
+        if (f) f.src = buildProxyUrl(f.dataset.target || ROBLOX_LOGIN, state.loginEngine);
+      };
+    }
+    const switchLoginBtn = container.querySelector('#rbxLoginSwitchBtn');
+    if (switchLoginBtn) {
+      switchLoginBtn.onclick = () => {
+        state.loginEngine = state.loginEngine === 'scramjet' ? 'ultraviolet' : 'scramjet';
+        render();
+      };
     }
 
     const checkBtn = container.querySelector('#rbxLoginCheckBtn');
@@ -461,7 +510,9 @@ export async function mount(container, ctx) {
 
     // play step
     const playBtn = container.querySelector('#rbxPlayBtn');
-    if (playBtn) playBtn.onclick = () => openEngine();
+    if (playBtn) playBtn.onclick = () => openEngine(null, 'auto');
+    const easyBtn = container.querySelector('#rbxEasyBtn');
+    if (easyBtn) easyBtn.onclick = () => openEngine(null, 'easyfun');
     const goSigninBtn = container.querySelector('#rbxGoSigninBtn');
     if (goSigninBtn) goSigninBtn.onclick = () => { state.returning = false; state.step = 2; render(); };
     const signOutBtn = container.querySelector('#rbxSignOutBtn');

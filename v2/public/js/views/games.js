@@ -45,26 +45,37 @@ export async function mount(container, ctx) {
     ctx.openExternalUrl(gameUrl(g), { title: g.name || 'Game' });
   }
 
+  let visibleLimit = 120;
+
   function renderGames() {
     const q = (searchEl.value || '').trim().toLowerCase();
     const list = q ? cachedGames.filter((g) => (g.name || '').toLowerCase().includes(q)) : cachedGames;
+    const shown = list.slice(0, visibleLimit);
     sub.textContent = `${list.length} games ready`;
-    grid.innerHTML = list.slice(0, 120).map((g, idx) => {
+    grid.innerHTML = shown.map((g, idx) => {
       const thumb = String(g.cover || '').replace(/\{COVER_URL\}/g, GN_COVER_BASE);
       return `
         <div class="surface-card spot" style="cursor:pointer;" data-game-idx="${idx}">
-          ${thumb ? `<img class="game-thumb" src="${ctx.escapeHtml(thumb)}" loading="lazy" alt="" />` : ''}
+          ${thumb ? `<img class="game-thumb" src="${ctx.escapeHtml(thumb)}" loading="lazy" alt="" onerror="this.style.display='none'" />` : ''}
           <div style="font-size:14px;font-weight:700;color:var(--bright-text);">${ctx.escapeHtml(g.name || 'Game')}</div>
         </div>
       `;
-    }).join('');
+    }).join('') + (list.length > shown.length ? `
+      <div style="grid-column:1 / -1;display:flex;justify-content:center;padding:12px 0;">
+        <button type="button" class="btn btn-accent" id="gamesLoadMoreBtn">Load More (${list.length - shown.length} left)</button>
+      </div>
+    ` : '');
 
     grid.querySelectorAll('[data-game-idx]').forEach((card) => {
       card.onclick = () => openGame(list[Number(card.dataset.gameIdx)]);
     });
+    grid.querySelector('#gamesLoadMoreBtn')?.addEventListener('click', () => {
+      visibleLimit += 120;
+      renderGames();
+    });
   }
 
-  searchEl.oninput = renderGames;
+  searchEl.oninput = () => { visibleLimit = 120; renderGames(); };
   container.querySelector('#gamesRandomBtn').onclick = () => {
     if (!cachedGames.length) return;
     openGame(cachedGames[Math.floor(Math.random() * cachedGames.length)]);
@@ -74,7 +85,16 @@ export async function mount(container, ctx) {
     try {
       const r = await fetch('/api/games', { credentials: 'same-origin' });
       const arr = await r.json();
-      if (Array.isArray(arr)) cachedGames = arr.filter((x) => x && x.name && x.url);
+      if (Array.isArray(arr)) {
+        cachedGames = arr.filter((x) =>
+          x &&
+          x.name &&
+          x.url &&
+          (x.id === undefined || Number(x.id) >= 0) &&
+          !/discord\.gg/i.test(String(x.url)) &&
+          !/SUGGEST GAMES/i.test(String(x.name))
+        );
+      }
     } catch {}
   }
   renderGames();

@@ -66,11 +66,20 @@ export function isIvyUrl(url) {
   }
 }
 
+let navSeq = 0;
+let activeLoadHandler = null;
+
 // Per-URL hint WITHOUT mutating user's saved global engine preference!
 export function resolveEngineForUrl(url, explicitOverride = null) {
   if (explicitOverride === 'scramjet' || explicitOverride === 'ultraviolet') return explicitOverride;
+  if (isTikTokUrl(url)) return 'ultraviolet';
   if (isIvyUrl(url)) return 'scramjet';
   return proxyPrefs.engine === 'ultraviolet' ? 'ultraviolet' : 'scramjet';
+}
+
+export function createScramjetFrameFor(iframeEl) {
+  if (!iframeEl || !scramjetController || typeof scramjetController.createFrame !== 'function') return null;
+  try { return scramjetController.createFrame(iframeEl); } catch { return null; }
 }
 
 export function encodeXor(str) {
@@ -263,19 +272,67 @@ function idbWriteStore(dbName, storeName, entries, singleKey = null) {
   });
 }
 
+function hydrateUvCookieEntry(item) {
+  if (!item || typeof item !== 'object') return null;
+  const copy = { ...item };
+  if (copy.set !== undefined) {
+    const ds = copy.set instanceof Date ? copy.set : new Date(copy.set);
+    copy.set = Number.isNaN(ds.getTime()) ? new Date() : ds;
+  } else {
+    copy.set = new Date();
+  }
+  if (copy.expires !== undefined) {
+    const de = copy.expires instanceof Date ? copy.expires : new Date(copy.expires);
+    if (Number.isNaN(de.getTime())) delete copy.expires;
+    else copy.expires = de;
+  }
+  if (copy.maxAge !== undefined) {
+    const ma = Number(copy.maxAge);
+    if (Number.isFinite(ma)) copy.maxAge = ma;
+    else delete copy.maxAge;
+  }
+  return copy;
+}
+
+async function repairUvCookieDatesInIdb() {
+  const existing = await idbReadAll('__op', 'cookies', null);
+  if (!Array.isArray(existing) || !existing.length) return;
+  const needsRepair = existing.some(
+    (r) =>
+      r &&
+      typeof r === 'object' &&
+      ((r.set !== undefined && !(r.set instanceof Date)) ||
+        (r.expires !== undefined && !(r.expires instanceof Date)) ||
+        (r.maxAge !== undefined && typeof r.maxAge !== 'number'))
+  );
+  if (!needsRepair) return;
+  const fixed = existing.map(hydrateUvCookieEntry).filter(Boolean);
+  if (fixed.length) await idbWriteStore('__op', 'cookies', fixed, null);
+}
+
 export async function restoreProxyCookiesFromAccount() {
   try {
     const r = await fetch('/api/proxy/cookies', { credentials: 'same-origin' });
     if (!r.ok) return;
     const j = await r.json();
     const c = j && j.cookies;
-    if (!c) return;
+    if (!c) {
+      await repairUvCookieDatesInIdb();
+      return;
+    }
     if (c.scramjet) await idbWriteStore('$scramjet', 'cookies', c.scramjet, 'cookies');
-    if (Array.isArray(c.uv) && c.uv.length) await idbWriteStore('__op', 'cookies', c.uv, null);
+    if (Array.isArray(c.uv) && c.uv.length) {
+      const hydrated = c.uv.map(hydrateUvCookieEntry).filter(Boolean);
+      if (hydrated.length) await idbWriteStore('__op', 'cookies', hydrated, null);
+    } else {
+      await repairUvCookieDatesInIdb();
+    }
     if (Array.isArray(c.cobalt) && c.cobalt.length) {
       localStorage.setItem('cobalt-cookies', JSON.stringify(c.cobalt));
     }
-  } catch {}
+  } catch {
+    try { await repairUvCookieDatesInIdb(); } catch {}
+  }
 }
 
 let cookieSyncTimer = null;
@@ -432,7 +489,19 @@ export async function navigateFrameWithFallback(browserFrameEl, cleanUrl, option
     return;
   }
 
+  const seq = ++navSeq;
   clearTimeout(frameWatchdogTimer);
+  if (activeLoadHandler) {
+    try { browserFrameEl.removeEventListener('load', activeLoadHandler); } catch {}
+    activeLoadHandler = null;
+  }
+
+  let currentFrameHref = '';
+  try { currentFrameHref = browserFrameEl.contentWindow?.location?.href || ''; } catch {}
+  const targetProxyUrl = buildProxyUrl(cleanUrl, chosenEngine);
+  const prevEngine = browserFrameEl.dataset.loadedEngine || '';
+  const sameExactTarget = forceReload && currentFrameHref && currentFrameHref !== 'about:blank' && browserFrameEl.dataset.loadedUrl === cleanUrl && prevEngine === chosenEngine;
+
   browserFrameEl.dataset.loadedUrl = cleanUrl;
   browserFrameEl.dataset.loadedEngine = chosenEngine;
   onStatus({ loading: true, engine: chosenEngine, text: `Loading via ${chosenEngine}...` });
@@ -440,8 +509,16 @@ export async function navigateFrameWithFallback(browserFrameEl, cleanUrl, option
   const fallbackEngine = chosenEngine === 'scramjet' ? 'ultraviolet' : 'scramjet';
   const alreadyRetried = !!options._isFallback;
 
+  const detachLoad = () => {
+    if (activeLoadHandler) {
+      try { browserFrameEl.removeEventListener('load', activeLoadHandler); } catch {}
+      activeLoadHandler = null;
+    }
+  };
+
   const triggerFallback = (reason) => {
-    if (alreadyRetried) return;
+    if (alreadyRetried || seq !== navSeq) return;
+    detachLoad();
     onStatus({ loading: true, engine: fallbackEngine, text: `Retrying via ${fallbackEngine} (${reason})...` });
     navigateFrameWithFallback(browserFrameEl, cleanUrl, {
       forceReload: true,
@@ -453,35 +530,55 @@ export async function navigateFrameWithFallback(browserFrameEl, cleanUrl, option
   };
 
   frameWatchdogTimer = setTimeout(() => {
+    if (seq !== navSeq) return;
     try {
       const doc = browserFrameEl.contentDocument;
       const htmlLen = doc?.documentElement?.innerHTML?.length || 0;
       const bodyLen = (doc?.body?.innerText || '').trim().length;
-      if (!doc || browserFrameEl.contentWindow?.location?.href === 'about:blank' || (htmlLen < 180 && bodyLen === 0)) {
-        triggerFallback('stalled');
+      const hrefNow = browserFrameEl.contentWindow?.location?.href || '';
+      if (!doc || !hrefNow || hrefNow === 'about:blank' || (htmlLen < 180 && bodyLen === 0)) {
+        if (!alreadyRetried) {
+          triggerFallback('stalled');
+        } else {
+          detachLoad();
+          onStatus({ loading: false, engine: chosenEngine, text: '' });
+          onLoaded({ url: cleanUrl, engine: chosenEngine, title: doc?.title || '' });
+        }
       }
     } catch {
-      triggerFallback('blocked');
+      if (!alreadyRetried) {
+        triggerFallback('blocked');
+      } else {
+        detachLoad();
+        onStatus({ loading: false, engine: chosenEngine, text: '' });
+        onLoaded({ url: cleanUrl, engine: chosenEngine, title: '' });
+      }
     }
-  }, 8500);
+  }, 9500);
 
-  const onLoadOnce = () => {
+  activeLoadHandler = () => {
+    if (seq !== navSeq) return;
+    let hrefNow = '';
+    try { hrefNow = browserFrameEl.contentWindow?.location?.href || ''; } catch {}
+    if (!hrefNow || hrefNow === 'about:blank') return;
+
+    detachLoad();
     clearTimeout(frameWatchdogTimer);
     try {
       const doc = browserFrameEl.contentDocument;
       const bodyText = (doc?.body?.innerText || '').trim();
       const brokenProxy =
+        (doc?.title === 'Scramjet' && !!doc?.getElementById('errorTrace')) ||
         /Something went wrong\.\s*Refresh the page/i.test(bodyText) ||
         /could not reach site/i.test(bodyText) ||
-        /* ultraviolet's own failure page: the engine could not fetch the site,
-         * so the other engine gets a turn instead of leaving this on screen */
         /Error processing your request/i.test(bodyText) ||
-        /^Internal Server Error/i.test(bodyText);
+        /^Internal Server Error/i.test(bodyText) ||
+        (/Invalid URL/i.test(doc?.title || '') && /The requested URL/i.test(bodyText));
       if (!alreadyRetried && (brokenProxy || (doc && doc.readyState === 'complete' && (doc.body?.innerHTML || '').trim().length < 40 && !bodyText))) {
         triggerFallback('blank/error');
         return;
       }
-      const realLoc = decodeProxyClientUrl(browserFrameEl.contentWindow?.location?.href || '');
+      const realLoc = decodeProxyClientUrl(hrefNow);
       scheduleProxyCookieUpload();
       syncRobloxSession();
       onStatus({ loading: false, engine: chosenEngine, text: '' });
@@ -491,12 +588,25 @@ export async function navigateFrameWithFallback(browserFrameEl, cleanUrl, option
       onLoaded({ url: cleanUrl, engine: chosenEngine, title: '' });
     }
   };
-  browserFrameEl.addEventListener('load', onLoadOnce, { once: true });
+  browserFrameEl.addEventListener('load', activeLoadHandler);
 
-  if (chosenEngine === 'scramjet' && scramjetFrame) {
-    if (forceReload) browserFrameEl.src = 'about:blank';
-    scramjetFrame.go(cleanUrl);
+  if (sameExactTarget) {
+    try {
+      browserFrameEl.contentWindow.location.reload();
+      return;
+    } catch {}
+  }
+
+  if (chosenEngine === 'scramjet') {
+    if (!scramjetFrame && scramjetController) {
+      try { scramjetFrame = scramjetController.createFrame(browserFrameEl); } catch {}
+    }
+    if (scramjetFrame && prevEngine === 'scramjet' && !/\/uv\/service\//i.test(currentFrameHref)) {
+      scramjetFrame.go(cleanUrl);
+    } else {
+      browserFrameEl.src = targetProxyUrl;
+    }
   } else {
-    browserFrameEl.src = buildProxyUrl(cleanUrl, chosenEngine);
+    browserFrameEl.src = targetProxyUrl;
   }
 }

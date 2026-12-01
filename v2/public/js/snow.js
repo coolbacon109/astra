@@ -1,11 +1,22 @@
 // Astra Winter Snowfall - one lightweight canvas layer inside #bgStage.
-// ~50-90 flakes, DPR-aware, auto-pauses when the tab is hidden, and respects
-// prefers-reduced-motion. Zero dependencies, no layout thrash (transform-free 2D fill).
+// Capped DPR + ~30fps throttle, auto-pauses when hidden or browsing, and respects
+// prefers-reduced-motion / saveData.
+
+let snowExternalPaused = false;
+let snowPauseListeners = [];
+
+export function setSnowPaused(paused) {
+  snowExternalPaused = !!paused;
+  for (const fn of snowPauseListeners) {
+    try { fn(snowExternalPaused); } catch {}
+  }
+}
 
 export function startSnowfall() {
   const stage = document.getElementById('bgStage');
   if (!stage || stage.querySelector('.snow-canvas')) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (navigator.connection && navigator.connection.saveData) return;
 
   const canvas = document.createElement('canvas');
   canvas.className = 'snow-canvas';
@@ -14,22 +25,22 @@ export function startSnowfall() {
   const ctx = canvas.getContext('2d');
   if (!ctx) { canvas.remove(); return; }
 
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
   let w = 0;
   let h = 0;
   let flakes = [];
   let rafId = 0;
-  let running = true;
+  let running = !snowExternalPaused && !document.hidden;
   let last = performance.now();
 
   function makeFlake(fromTop) {
     return {
       x: Math.random() * w,
       y: fromTop ? -10 - Math.random() * 20 : Math.random() * h,
-      r: 0.9 + Math.random() * 2.2,
-      a: 0.22 + Math.random() * 0.58,
-      vy: 16 + Math.random() * 46,          // px per second
-      vx: -10 + Math.random() * 24,         // horizontal drift
+      r: 0.9 + Math.random() * 2.1,
+      a: 0.22 + Math.random() * 0.56,
+      vy: 16 + Math.random() * 46,
+      vx: -10 + Math.random() * 24,
       swayAmp: 8 + Math.random() * 16,
       phase: Math.random() * Math.PI * 2,
       swayFreq: 0.4 + Math.random() * 0.9
@@ -44,13 +55,29 @@ export function startSnowfall() {
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const count = Math.round(Math.min(90, Math.max(48, (w * h) / 24000)));
+    const count = Math.round(Math.min(55, Math.max(28, (w * h) / 36000)));
     flakes = Array.from({ length: count }, () => makeFlake(false));
+  }
+
+  function syncRunning() {
+    const shouldRun = !document.hidden && !snowExternalPaused;
+    if (shouldRun && !running) {
+      running = true;
+      last = performance.now();
+      rafId = requestAnimationFrame(tick);
+    } else if (!shouldRun && running) {
+      running = false;
+      cancelAnimationFrame(rafId);
+    }
   }
 
   function tick(now) {
     if (!running) return;
-    const dt = Math.min(0.05, (now - last) / 1000);
+    if (now - last < 30) {
+      rafId = requestAnimationFrame(tick);
+      return;
+    }
+    const dt = Math.min(0.06, (now - last) / 1000);
     last = now;
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#ffffff';
@@ -72,17 +99,8 @@ export function startSnowfall() {
 
   resize();
   window.addEventListener('resize', resize, { passive: true });
+  document.addEventListener('visibilitychange', syncRunning);
+  snowPauseListeners.push(syncRunning);
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      running = false;
-      cancelAnimationFrame(rafId);
-    } else if (!running) {
-      running = true;
-      last = performance.now();
-      rafId = requestAnimationFrame(tick);
-    }
-  });
-
-  rafId = requestAnimationFrame(tick);
+  if (running) rafId = requestAnimationFrame(tick);
 }

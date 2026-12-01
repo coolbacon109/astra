@@ -515,20 +515,29 @@ const DNS_PRESETS = {
 };
 
 const DEFAULT_MOTD_POOL = [
-  'I despise Mrs Wilson bro',
-  'DrCoconut merry christmas is for you',
-  'Top 10 Worst Teachers Mrs Wilson, Mrs Wilson, Did i say Mrs Wilson?',
-  'Astra so goated your grandma would be shocked',
-  "Claude's plan Claude's Plan",
-  'I am a demon with this- Woah..',
-  'Mr Fletcher really said no bathroom breaks',
-  'Mrs Wilson lost to DrCoconut again bro',
-  'Mr Fletcher caught 6 kids with Astra open',
-  'DrCoconut built different fr',
-  'Mrs Wilson is reading this rn, stay safe soldiers',
-  'Mr Fletcher give us the period back we did nothing'
+  'welcome to astra you skibidi toilet',
+  'BOIIII do you like CHICKENS',
+  'c o o l b a c o n is so goated right guys?',
+  'VRLegs more like VRArms 👀',
+  'scramjet told me that it had a error and i had to look at it like brodini your buggini',
+  'the proxy is geniunely code rot fricking dies after a week',
+  'Linewize must be destoryed NOW 😭',
+  'astra is so good you will see flying babies',
+  '"I alone, am the honored one for using astra"',
+  'Gojo uses this website BTW',
+  'Just saying this website better than anything i have ever used NO glaze',
+  'Subscribe to my youtube canel yea',
+  'why did the chicken go on astra? to be the goat',
+  'Better than achroma, froggie, cherri, bullshit i mean bull 33 and everything',
+  'astra.mogs hehe',
+  'did you know you can play roblox yea yea ok',
+  'im a progaymer i mean gamer',
+  'would you rather be gay or a gamer',
+  '"Its called being unblocked son."',
+  'Its called being the rizzity sonion'
 ];
 
+let wispDnsProbeSeq = 0;
 function applyWispDnsAndFilters(cfg) {
   try {
     wisp.logging.set_level(wisp.logging.WARN);
@@ -538,14 +547,29 @@ function applyWispDnsAndFilters(cfg) {
     wisp.server.options.dns_ttl = 300;
     wisp.server.options.dns_cache_size = 8192;
     wisp.server.options.dns_result_order = 'ipv4first';
+    wisp.server.options.dns_method = 'lookup';
+    wisp.server.options.dns_servers = null;
     const mode = cfg && DNS_PRESETS[cfg.dnsMode] !== undefined ? cfg.dnsMode : 'cloudflare';
     const servers = DNS_PRESETS[mode];
+    const probeSeq = ++wispDnsProbeSeq;
     if (Array.isArray(servers) && servers.length) {
-      wisp.server.options.dns_method = 'resolve';
-      wisp.server.options.dns_servers = servers;
-    } else {
-      wisp.server.options.dns_method = 'lookup';
-      wisp.server.options.dns_servers = null;
+      try {
+        const dnsPromises = require('dns').promises;
+        const resolver = new dnsPromises.Resolver({ timeout: 1200, tries: 1 });
+        resolver.setServers(servers);
+        resolver.resolve4('cloudflare.com').then((addrs) => {
+          if (probeSeq !== wispDnsProbeSeq) return;
+          if (Array.isArray(addrs) && addrs.length) {
+            wisp.server.options.dns_method = 'resolve';
+            wisp.server.options.dns_servers = servers;
+          }
+        }).catch(() => {
+          if (probeSeq !== wispDnsProbeSeq) return;
+          wisp.server.options.dns_method = 'lookup';
+          wisp.server.options.dns_servers = null;
+          console.warn(`[DNS] Custom DNS (${servers.join(', ')}) unreachable/blocked; keeping system lookup`);
+        });
+      } catch {}
     }
     if (cfg && cfg.dnsAdFilter !== false) {
       const blocked = [...AD_HOSTS, ...((Array.isArray(cfg.extraBlockedHosts) ? cfg.extraBlockedHosts : []))];
@@ -2612,11 +2636,30 @@ async function robloxTwoStepVerify(challengeId, code, fieldType) {
 }
 
 const WEBBLOX_S3_BASES = [
+  ...(process.env.WEBBLOX_MIRROR_URL ? [String(process.env.WEBBLOX_MIRROR_URL).replace(/\/?$/, '/')] : []),
   'https://s3.amazonaws.com/aphistory/3to1s93ve/',
   'https://themannastore.com/api/blox/3to1s93ve/',
   'https://21baseballacademy.com/api/blox/3to1s93ve/'
 ];
 const webbloxMemCache = new Map();
+const WEBBLOX_STATUS_CACHE = { at: 0, available: null };
+
+async function checkWebbloxMirrors() {
+  const now = Date.now();
+  if (WEBBLOX_STATUS_CACHE.available !== null && now - WEBBLOX_STATUS_CACHE.at < 300000) {
+    return WEBBLOX_STATUS_CACHE.available;
+  }
+  let ok = false;
+  for (const base of WEBBLOX_S3_BASES) {
+    try {
+      const r = await fetch(base + 'launcher/index.html', { method: 'HEAD', signal: AbortSignal.timeout(2500) });
+      if (r.ok) { ok = true; break; }
+    } catch {}
+  }
+  WEBBLOX_STATUS_CACHE.at = now;
+  WEBBLOX_STATUS_CACHE.available = ok;
+  return ok;
+}
 
 function extractRoblosecurityFromClientHeader(rawHeader) {
   if (!rawHeader || typeof rawHeader !== 'string') return '';
@@ -2866,6 +2909,39 @@ async function serveWebbloxAsset(subPathRaw, reqUrl, req, res) {
   }
 
   if (!upRes) {
+    WEBBLOX_STATUS_CACHE.at = Date.now();
+    WEBBLOX_STATUS_CACHE.available = false;
+    if (isLauncherHtml || isEngineIndex) {
+      const escMsg = String((lastErr && lastErr.message) || 'upstream mirror offline').replace(/[<>&"]/g, '');
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...extraHeaders });
+      return res.end(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roblox Launcher Offline</title>
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#07080d;color:#e2e6f3;font-family:Inter,system-ui,sans-serif;padding:20px;}
+  .card{max-width:440px;width:100%;background:#0d0f17;border:1px solid rgba(200,215,255,0.16);border-radius:18px;padding:26px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.65);}
+  h2{margin:0 0 8px;font-size:18px;color:#fff;}
+  p{margin:0 0 18px;font-size:13px;line-height:1.5;color:#8b93b0;}
+  .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
+  button{padding:10px 16px;border-radius:10px;border:1px solid rgba(200,215,255,0.2);background:#191d2d;color:#fff;font-weight:600;font-size:13px;cursor:pointer;}
+  button.primary{background:#7c8cff;border-color:#7c8cff;color:#07080f;}
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>WASM Player Mirror Offline</h2>
+  <p>The external LucideBlox asset mirror could not be reached (${escMsg}). Use Cloud Play or open Roblox directly inside Astra's proxy instead.</p>
+  <div class="row">
+    <button type="button" class="primary" onclick="try{window.parent.postMessage({type:'astra-roblox-fallback',action:'roblox'},location.origin)}catch{}">Open roblox.com</button>
+    <button type="button" onclick="window.open('https://www.easyfun.gg/games/roblox.html','_blank','noopener,noreferrer')">Cloud Play (EasyFun ↗)</button>
+    <button type="button" onclick="window.open('https://now.gg/apps/roblox-corporation/5349/roblox.html','_blank','noopener,noreferrer')">Cloud Play (Now.gg ↗)</button>
+  </div>
+</div>
+</body>
+</html>`);
+    }
     res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8', ...extraHeaders });
     return res.end(`Failed to load LucideBlox resource (${cleanSub}): ${(lastErr && lastErr.message) || 'upstream error'}`);
   }
@@ -3192,7 +3268,7 @@ function serveStaticFile(filePath, req, res, extraHeaders = {}) {
     if (!range && req.headers['if-none-match'] === etag && extraHeaders['Cache-Control'] !== 'no-store') {
       res.writeHead(304, {
         ETag: etag,
-        'Cache-Control': 'no-cache, must-revalidate',
+        'Cache-Control': extraHeaders['Cache-Control'] || 'no-cache, must-revalidate',
         ...extraHeaders
       });
       return res.end();
@@ -3305,7 +3381,67 @@ self.__uv$config = {
   client: '/uv/uv.client.js',
   bundle: '/uv/uv.bundle.js',
   config: '/uv/uv.config.js',
-  sw: '/uv/uv.sw.js'
+  sw: '/uv/uv.sw.js',
+  construct: function (uvInstance) {
+    try {
+      if (!uvInstance || !uvInstance.cookie || uvInstance.cookie.__astraSafe) return;
+      uvInstance.cookie.__astraSafe = true;
+      var origGetCookies = uvInstance.cookie.getCookies;
+      uvInstance.cookie.getCookies = async function (db) {
+        try {
+          if (!db || typeof db.getAll !== 'function') {
+            return typeof origGetCookies === 'function' ? await origGetCookies.call(this, db) : [];
+          }
+          var nowMs = Date.now();
+          var all = await db.getAll('cookies');
+          var kept = [];
+          for (var i = 0; i < all.length; i++) {
+            var r = all[i];
+            if (!r || typeof r !== 'object') continue;
+            var dirty = false;
+            if (r.set !== undefined && !(r.set instanceof Date)) {
+              var ds = new Date(r.set);
+              r.set = isNaN(ds.getTime()) ? new Date(nowMs) : ds;
+              dirty = true;
+            }
+            if (r.expires !== undefined && !(r.expires instanceof Date)) {
+              var de = new Date(r.expires);
+              if (isNaN(de.getTime())) delete r.expires;
+              else r.expires = de;
+              dirty = true;
+            }
+            if (r.maxAge !== undefined && typeof r.maxAge !== 'number') {
+              var ma = Number(r.maxAge);
+              if (Number.isFinite(ma)) r.maxAge = ma;
+              else delete r.maxAge;
+              dirty = true;
+            }
+            var expired = false;
+            if (r.set instanceof Date && r.maxAge) {
+              expired = r.set.getTime() + Number(r.maxAge) * 1000 < nowMs;
+            } else if (r.expires instanceof Date) {
+              expired = r.expires.getTime() < nowMs;
+            }
+            if (expired) {
+              try { if (r.id !== undefined) await db.delete('cookies', r.id); } catch {}
+              continue;
+            }
+            if (dirty) {
+              try { await db.put('cookies', r); } catch {}
+            }
+            kept.push(r);
+          }
+          return kept;
+        } catch {
+          try {
+            return typeof origGetCookies === 'function' ? await origGetCookies.call(this, db) : [];
+          } catch {
+            return [];
+          }
+        }
+      };
+    } catch {}
+  }
 };
 `;
 }
@@ -3330,30 +3466,66 @@ async function astraBareFetch(remote, init) {
   const opts = init || {};
   const method = String(opts.method || 'GET').toUpperCase();
   const srcHeaders = opts.headers;
-  const headerObj = srcHeaders instanceof Headers ? Object.fromEntries(srcHeaders.entries()) : (srcHeaders || {});
   const target = typeof remote === 'string' ? remote : (remote && remote.url) || String(remote || '');
+  const targetUrl = new URL(target);
+  const hopByHop = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'te', 'proxy-connection', 'host']);
+  const headerObj = {};
+  const entries = srcHeaders instanceof Headers ? srcHeaders.entries() : Object.entries(srcHeaders || {});
+  for (const [k, v] of entries) {
+    const lk = String(k || '').toLowerCase();
+    if (!lk || hopByHop.has(lk)) continue;
+    if (lk === 'content-length' && (method === 'GET' || method === 'HEAD')) continue;
+    headerObj[k] = String(v);
+  }
+  headerObj.host = targetUrl.host;
   let body;
   if (method !== 'GET' && method !== 'HEAD' && opts.body) {
     try { body = await new Response(opts.body).arrayBuffer(); } catch { body = undefined; }
   }
+  const outBareReqHdrs = { 'x-bare-url': target };
+  const reqHdrJson = JSON.stringify(headerObj);
+  if (reqHdrJson.length <= 3072) {
+    outBareReqHdrs['x-bare-headers'] = reqHdrJson;
+  } else {
+    for (let si = 0, ci = 0; si < reqHdrJson.length; si += 3072, ci++) {
+      outBareReqHdrs['x-bare-headers-' + ci] = ';' + reqHdrJson.slice(si, si + 3072);
+    }
+  }
   const res = await fetch('/bare/v3/', {
     method,
-    headers: { 'x-bare-url': target, 'x-bare-headers': JSON.stringify(headerObj) },
+    headers: outBareReqHdrs,
     body,
-    credentials: 'omit'
+    credentials: 'omit',
+    cache: 'no-store'
   });
+  let hdrStr = res.headers.get('x-bare-headers') || '';
+  if (!hdrStr) {
+    for (let hi = 0; res.headers.has('x-bare-headers-' + hi); hi++) {
+      const part = res.headers.get('x-bare-headers-' + hi) || '';
+      hdrStr += part.startsWith(';') ? part.slice(1) : part;
+    }
+  }
   let raw = {};
-  try { raw = JSON.parse(res.headers.get('x-bare-headers') || '{}'); } catch {}
+  try { raw = JSON.parse(hdrStr || '{}'); } catch {}
+  const cleanedRaw = {};
   const outHeaders = new Headers();
   for (const name of Object.keys(raw)) {
+    const lk = String(name || '').toLowerCase();
+    // fetch() already decoded transfer/content encoding for res.body, so forwarding
+    // content-encoding/content-length causes ERR_CONTENT_DECODING_FAILED on passthrough JS/CSS.
+    if (lk === 'content-encoding' || lk === 'content-length' || lk === 'transfer-encoding') continue;
     const val = raw[name];
+    cleanedRaw[name] = val;
     if (Array.isArray(val)) { for (const one of val) outHeaders.append(name, String(one)); }
     else outHeaders.set(name, String(val));
   }
-  const status = Number(res.headers.get('x-bare-status') || res.status) || 200;
+  const rawStatus = Number(res.headers.get('x-bare-status') || res.status) || 200;
+  const status = (rawStatus >= 200 && rawStatus <= 599) ? rawStatus : 200;
   const statusText = res.headers.get('x-bare-status-text') || '';
   const emptyBody = status === 204 || status === 205 || status === 304 || method === 'HEAD';
   const reply = new Response(emptyBody ? null : res.body, { status, statusText, headers: outHeaders });
+  reply.rawHeaders = cleanedRaw;
+  reply.rawResponse = res;
   try { reply.finalURL = res.headers.get('x-bare-url') || target; } catch {}
   return reply;
 }
@@ -3500,7 +3672,7 @@ function buildIdentitySpoofSnippet() {
 const ASTRA_COSMETIC_ADBLOCK_SNIPPET = ${JSON.stringify(
     '<style id="astraAdCosmetic">ins.adsbygoogle,[id^="google_ads_iframe"],[id^="div-gpt-ad"],[data-google-query-id],iframe[src*="doubleclick"],iframe[src*="googlesyndication"],iframe[src*="adsterra"],iframe[src*="highperformanceformat"],iframe[src*="profitableratecpm"],iframe[src*="effectivegatecpm"],iframe[src*="exoclick"],iframe[src*="propeller"],iframe[src*="monetag"],iframe[src*="palmyap"],iframe[src*="tagivi"],iframe[width="728"][height="90"],iframe[width="300"][height="250"],iframe[width="160"][height="600"],iframe[width="468"][height="60"],iframe[width="320"][height="50"],[id^="taboola-"],.taboola_wrap,.OUTBRAIN,[data-widget-id*="taboola"],.mgbox,[id^="M"][id*="Composite"],[id*="floating_ad"],.sticky-ad,.vast-blocker,.vast-skip-button,.ad-overlay,.ad-banner,.ad-slot,.advertisement-banner,.adsbox,.exo-native-widget,.adsbyexoclick,a[href*="highperformanceformat"],a[href*="profitableratecpm"],a[href*="effectivegatecpm"],a[href*="adsterra"],a[href*="palmyap"],a[href*="tagivi"],a[href*="1win"],a[href*="1xbet"],a[href*="betwinner"]{display:none!important;visibility:hidden!important;height:0!important;min-height:0!important;pointer-events:none!important;}</style><script data-astra-cosmetic-adblock="1">(function(){if(window.__astraCosmeticShield)return;window.__astraCosmeticShield=true;var hosts=' +
       JSON.stringify(getMergedAdHosts()) +
-      ';function isAdHref(u){if(!u||typeof u!=="string")return false;try{var x=new URL(u,location.href);var h=x.hostname.toLowerCase();return hosts.some(function(d){return h===d||h.endsWith("."+d);})||/(?:pop\\.js|popunder|pagead|adserver|clickadu|adsterra|highperformanceformat|profitableratecpm|effectivegatecpm|palmyap|tagivi|exoclick|monetag|propeller|vast|vpaid|1xbet|1win|betwinner|chaturbate|stripchat|bongacams|livejasmin|camsoda)/i.test(u);}catch(e){return false;}}try{if(window.Notification){Notification.requestPermission=function(){return Promise.resolve("denied");};}}catch(e){}function fakePopWin(u){return {closed:false,close:function(){},focus:function(){},blur:function(){},postMessage:function(){},opener:null,location:{href:String(u||""),replace:function(){},assign:function(){}},document:{write:function(){},writeln:function(){},open:function(){},close:function(){}}};}var blockedOpen=function(u,t,f){return fakePopWin(u);};try{Object.defineProperty(window,"open",{configurable:true,get:function(){return blockedOpen;},set:function(){}});}catch(e){try{window.open=blockedOpen;}catch(e2){}}try{var origAClick=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){var h=this.getAttribute("href")||this.href||"";if(isAdHref(h)||this.target==="_blank"||!this.innerText||this.innerText.trim().length===0)return;return origAClick.apply(this,arguments);};}catch(e){}function isTrapOverlay(el){if(!el||el.nodeType!==1)return false;var tag=el.tagName;if(tag!=="DIV"&&tag!=="A"&&tag!=="SPAN"&&tag!=="SECTION")return false;if(el.querySelector&&el.querySelector("video,audio,button,input,select,textarea,canvas"))return false;var cs=getComputedStyle(el);if(cs.pointerEvents==="none")return false;if(cs.position!=="fixed"&&cs.position!=="absolute")return false;var r=el.getBoundingClientRect();if(r.width<160||r.height<90)return false;var z=parseInt(cs.zIndex||"0",10);var op=parseFloat(cs.opacity||"1");var bg=cs.backgroundColor||"";var isClear=(op<=0.18||bg==="transparent"||bg==="rgba(0, 0, 0, 0)");var noTxt=!el.innerText||el.innerText.trim().length===0;var coverView=(r.width>=window.innerWidth*0.65&&r.height>=window.innerHeight*0.65);return (noTxt&&isClear&&(z>=40||coverView||(tag==="A"&&el.target==="_blank")));}function rIsEmpty(a){return !a.innerText||a.innerText.trim().length===0;}["pointerdown","mousedown","click","auxclick","touchend"].forEach(function(evtName){window.addEventListener(evtName,function(ev){try{var t=ev.target;if(isTrapOverlay(t)){ev.preventDefault();ev.stopPropagation();t.remove();return;}var a=t&&t.closest?t.closest("a[href]"):null;if(a){var hr=a.getAttribute("href")||"";var hasAdImg=!!(a.querySelector&&a.querySelector("img[src*=\\".gif\\"]"));if(isAdHref(hr)||(a.target==="_blank"&&(rIsEmpty(a)||hasAdImg||window.self!==window.top))){ev.preventDefault();ev.stopPropagation();if(isAdHref(hr)||hasAdImg)a.remove();}}}catch(e){}},true);});setInterval(function(){try{if(document.hidden||!document.body)return;var blanks=document.querySelectorAll("a[target=\\"_blank\\"]>img[src*=\\".gif\\"]");for(var j=0;j<blanks.length;j++){if(blanks[j].parentElement)blanks[j].parentElement.remove();}}catch(e){}},3000);})();</script>'
+      ';function isAdHref(u){if(!u||typeof u!=="string")return false;try{var x=new URL(u,location.href);var h=x.hostname.toLowerCase();return hosts.some(function(d){return h===d||h.endsWith("."+d);})||/(?:pop\\.js|popunder|pagead|adserver|clickadu|adsterra|highperformanceformat|profitableratecpm|effectivegatecpm|palmyap|tagivi|exoclick|monetag|propeller|vast|vpaid|1xbet|1win|betwinner|chaturbate|stripchat|bongacams|livejasmin|camsoda)/i.test(u);}catch(e){return false;}}try{if(window.Notification){Notification.requestPermission=function(){return Promise.resolve("denied");};}}catch(e){}function fakePopWin(u){return {closed:false,close:function(){},focus:function(){},blur:function(){},postMessage:function(){},opener:null,location:{href:String(u||""),replace:function(){},assign:function(){}},document:{write:function(){},writeln:function(){},open:function(){},close:function(){}}};}var safeOpen=function(u,t,f){if(!u||isAdHref(u))return fakePopWin(u);try{var resolved=new URL(String(u),location.href).href;if(t==="_self"){location.assign(resolved);return fakePopWin(resolved);}if(window.self!==window.top&&/^https?:/i.test(resolved)){window.parent.postMessage({type:"astra-open-tab",url:resolved},location.origin);return fakePopWin(resolved);}}catch(e){}return fakePopWin(u);};try{Object.defineProperty(window,"open",{configurable:true,get:function(){return safeOpen;},set:function(){}});}catch(e){try{window.open=safeOpen;}catch(e2){}}try{var origAClick=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){var h=this.getAttribute("href")||this.href||"";if(isAdHref(h))return;return origAClick.apply(this,arguments);};}catch(e){}function isTrapOverlay(el){if(!el||el.nodeType!==1)return false;var tag=el.tagName;if(tag!=="DIV"&&tag!=="A"&&tag!=="SPAN"&&tag!=="SECTION")return false;if(el.querySelector&&el.querySelector("video,audio,button,input,select,textarea,canvas"))return false;var cs=getComputedStyle(el);if(cs.pointerEvents==="none")return false;if(cs.position!=="fixed"&&cs.position!=="absolute")return false;var r=el.getBoundingClientRect();if(r.width<160||r.height<90)return false;var z=parseInt(cs.zIndex||"0",10);var op=parseFloat(cs.opacity||"1");var bg=cs.backgroundColor||"";var isClear=(op<=0.18||bg==="transparent"||bg==="rgba(0, 0, 0, 0)");var noTxt=!el.innerText||el.innerText.trim().length===0;var coverView=(r.width>=window.innerWidth*0.65&&r.height>=window.innerHeight*0.65);return (noTxt&&isClear&&(z>=40||coverView||(tag==="A"&&el.target==="_blank")));}function rIsEmpty(a){return !a.innerText||a.innerText.trim().length===0;}["pointerdown","mousedown","click","auxclick","touchend"].forEach(function(evtName){window.addEventListener(evtName,function(ev){try{var t=ev.target;if(isTrapOverlay(t)){ev.preventDefault();ev.stopPropagation();t.remove();return;}var a=t&&t.closest?t.closest("a[href]"):null;if(a){var hr=a.getAttribute("href")||"";var hasAdImg=!!(a.querySelector&&a.querySelector("img[src*=\\".gif\\"]"));if(isAdHref(hr)||hasAdImg||(a.target==="_blank"&&rIsEmpty(a))){ev.preventDefault();ev.stopPropagation();a.remove();return;}if(evtName==="click"&&a.target==="_blank"&&window.self!==window.top){if(ev.ctrlKey||ev.metaKey||ev.button===1){ev.preventDefault();ev.stopPropagation();try{window.parent.postMessage({type:"astra-open-tab",url:a.href},location.origin);}catch(e){}}else{a.target="_self";}}}}catch(e){}},true);});setInterval(function(){try{if(document.hidden||!document.body)return;var blanks=document.querySelectorAll("a[target=\\"_blank\\"]>img[src*=\\".gif\\"]");for(var j=0;j<blanks.length;j++){if(blanks[j].parentElement)blanks[j].parentElement.remove();}}catch(e){}},3000);})();</script>'
   )};
 const ASTRA_YT_ADBLOCK_SNIPPET = ${JSON.stringify(
     '<style id="astraYtAdShield">.ytp-ad-overlay-container,.ytp-ad-module,.ytp-ad-player-overlay,ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,ytd-display-ad-renderer,ytd-statement-banner-renderer,ytd-promoted-sparkles-web-renderer,.ytd-banner-promo-renderer,#masthead-ad,#player-ads,ytd-companion-slot-renderer,ytm-promoted-sparkles-web-renderer,ytm-companion-ad-renderer{display:none!important;}</style><script data-astra-yt-adblock="1">(function(){if(window.__astraYtAdShield)return;window.__astraYtAdShield=true;var wasAd=false;setInterval(function(){try{var p=document.querySelector(".html5-video-player");var v=document.querySelector("video");var sk=document.querySelector(".ytp-ad-skip-button,.ytp-skip-ad-button,.ytp-ad-skip-button-modern,.ytp-ad-skip-button-slot button");if(sk)sk.click();var adOn=!!(p&&p.classList.contains("ad-showing"));if(adOn&&v){wasAd=true;v.muted=true;try{v.playbackRate=16;}catch(e){}if(isFinite(v.duration)&&v.duration>0){v.currentTime=Math.max(0,v.duration-0.1);}}else if(wasAd&&!adOn&&v){wasAd=false;v.muted=false;try{v.playbackRate=1;}catch(e){}}}catch(e){}},250);})();</script>'
@@ -3554,7 +3726,10 @@ function normalizeTargetKey(uStr) {
 }
 
 function isLocalOriginUrl(uStr) {
-  return /^https?:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::\\d+)?(?:\\/|$)/i.test(String(uStr || ''));
+  const s = String(uStr || '');
+  if (!s) return false;
+  if (typeof location !== 'undefined' && location.origin && s.startsWith(location.origin)) return true;
+  return /^https?:\\/\\/(?:127\\.0\\.0\\.1|localhost)(?::\\d+)?(?:\\/|$)/i.test(s);
 }
 
 const pendingCtxByUrl = new Map();
@@ -3760,15 +3935,17 @@ function patchBareClientInstance(client) {
         if (unwrappedOrig) {
           try { curOrigin = new URL(unwrappedOrig).origin; } catch { curOrigin = ''; }
         } else {
-          curOrigin = '';
+          curOrigin = (ctx && ctx.origin) || '';
         }
       }
-      if (!curOrigin && ctx && ctx.origin) {
-        const sfMode = getHeaderCI('sec-fetch-mode').toLowerCase();
-        const method = String((init && init.method) || 'GET').toUpperCase();
-        if (sfMode === 'cors' || (method !== 'GET' && method !== 'HEAD')) {
-          curOrigin = ctx.origin;
-        }
+      const sfMode = getHeaderCI('sec-fetch-mode').toLowerCase();
+      const method = String((init && init.method) || 'GET').toUpperCase();
+      if (
+        !curOrigin &&
+        ((method !== 'GET' && method !== 'HEAD') ||
+          (sfMode === 'cors' && ctx && ctx.origin && ctx.origin !== targetUrl.origin))
+      ) {
+        curOrigin = (ctx && ctx.origin) || targetUrl.origin;
       }
       if (curOrigin) {
         setHeaderCI('origin', curOrigin);
@@ -4328,7 +4505,13 @@ function readProxyCookiesStore() {
 // every page with its own "Error processing your request" screen, which is what
 // made games look broken whenever the browser was set to Ultraviolet.
 const { createBareServer } = require('@tomphttp/bare-server-node');
-const bareServer = createBareServer('/bare/');
+const bareServer = createBareServer('/bare/', {
+  connectionLimiter: {
+    maxConnectionsPerIP: 10000,
+    windowDuration: 60,
+    blockDuration: 1
+  }
+});
 
 const server = http.createServer(async (req, res) => {
   const reqUrl = new URL(req.url, `http://127.0.0.1:${PORT}`);
@@ -4737,15 +4920,26 @@ const server = http.createServer(async (req, res) => {
     );
   }
 
+  const loginAttempts = global.__astraLoginAttempts || (global.__astraLoginAttempts = new Map());
   if (pathname === '/api/auth/login' && req.method === 'POST') {
     try {
+      const clientIp = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+      const now = Date.now();
+      const rec = loginAttempts.get(clientIp);
+      if (rec && now < rec.resetAt && rec.count >= 20) {
+        return sendJson(res, 429, { ok: false, error: 'Too many login attempts. Try again in a few minutes.' });
+      }
       const body = await readJsonBody(req);
       const uname = String(body.username || '').trim().toLowerCase();
       const pw = String(body.password || '');
       const record = authStore.users[uname];
       if (!record || !verifyPassword(pw, record)) {
+        const nextRec = (!rec || now >= rec.resetAt) ? { count: 1, resetAt: now + 5 * 60 * 1000 } : { count: rec.count + 1, resetAt: rec.resetAt };
+        loginAttempts.set(clientIp, nextRec);
+        if (loginAttempts.size > 2000) loginAttempts.clear();
         return sendJson(res, 401, { ok: false, error: 'invalid username or password' });
       }
+      loginAttempts.delete(clientIp);
       const remember = !!(body && body.remember);
       const token = signSessionToken(record.username);
       const isHttps = req.headers['x-forwarded-proto'] === 'https' || !!(req.socket && req.socket.encrypted);
@@ -4875,6 +5069,14 @@ const server = http.createServer(async (req, res) => {
       }
       return sendJson(res, 200, { ok: false, error: err.message || "Couldn't load Roblox charts" });
     }
+  }
+
+  if (pathname === '/api/roblox/engine-status') {
+    if (!sessionUser) {
+      return sendJson(res, 401, { ok: false, error: 'login required' });
+    }
+    const webbloxAvailable = await checkWebbloxMirrors();
+    return sendJson(res, 200, { ok: true, webbloxAvailable });
   }
 
   if (pathname === '/api/roblox/status') {
@@ -5398,6 +5600,38 @@ const server = http.createServer(async (req, res) => {
         all[sessionUser.username] = merged;
         fs.writeFileSync(plFile, JSON.stringify(all, null, 2), 'utf8');
         return sendJson(res, 200, { ok: true, playlists: merged });
+      }
+      if (action === 'create' && body && typeof body.name === 'string' && body.name.trim()) {
+        const created = {
+          id: 'pl-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+          name: body.name.trim().slice(0, 80),
+          coverUrl: '',
+          songs: []
+        };
+        userList.unshift(created);
+        all[sessionUser.username] = userList.slice(0, 50);
+        fs.writeFileSync(plFile, JSON.stringify(all, null, 2), 'utf8');
+        return sendJson(res, 200, { ok: true, playlist: created, playlists: all[sessionUser.username] });
+      }
+      if (action === 'add-song' && body && body.playlistId && body.song && body.song.id) {
+        const pl = userList.find((p) => p.id === body.playlistId);
+        if (!pl) return sendJson(res, 404, { ok: false, error: 'playlist not found' });
+        if (!Array.isArray(pl.songs)) pl.songs = [];
+        if (!pl.songs.some((s) => s && s.id === body.song.id)) {
+          pl.songs.push(body.song);
+          if (!pl.coverUrl && body.song.thumbnail) pl.coverUrl = body.song.thumbnail;
+        }
+        all[sessionUser.username] = userList;
+        fs.writeFileSync(plFile, JSON.stringify(all, null, 2), 'utf8');
+        return sendJson(res, 200, { ok: true, playlist: pl, playlists: userList });
+      }
+      if (action === 'remove-song' && body && body.playlistId && body.songId) {
+        const pl = userList.find((p) => p.id === body.playlistId);
+        if (!pl) return sendJson(res, 404, { ok: false, error: 'playlist not found' });
+        pl.songs = (pl.songs || []).filter((s) => s && s.id !== body.songId);
+        all[sessionUser.username] = userList;
+        fs.writeFileSync(plFile, JSON.stringify(all, null, 2), 'utf8');
+        return sendJson(res, 200, { ok: true, playlist: pl, playlists: userList });
       }
       if (action === 'update' && body && body.playlistId) {
         const pl = userList.find((p) => p.id === body.playlistId);
@@ -6366,20 +6600,29 @@ const server = http.createServer(async (req, res) => {
   };
 
   if (pathname.startsWith('/api/chat/uploads/') && req.method === 'GET') {
+    if (!sessionUser) {
+      res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('Login required');
+    }
     const fname = path.basename(pathname.slice('/api/chat/uploads/'.length));
     if (!/^[a-zA-Z0-9._-]+$/.test(fname)) {
       res.writeHead(400); res.end('Bad filename'); return;
     }
     const fpath = path.join(CHAT_UPLOADS_DIR, fname);
-    if (!fpath.startsWith(CHAT_UPLOADS_DIR) || !fs.existsSync(fpath)) {
+    if (!fpath.startsWith(CHAT_UPLOADS_DIR + path.sep) || !fs.existsSync(fpath)) {
       res.writeHead(404); res.end('Not found'); return;
     }
     const ext = path.extname(fname).toLowerCase();
     const mimeMap = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.mp4': 'video/mp4', '.webm': 'video/webm', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8' };
-    res.writeHead(200, {
+    const hdrs = {
       'Content-Type': mimeMap[ext] || 'application/octet-stream',
-      'Cache-Control': 'public, max-age=31536000, immutable'
-    });
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, max-age=86400'
+    };
+    if (ext === '.pdf' || ext === '.txt') {
+      hdrs['Content-Disposition'] = `attachment; filename="${fname}"`;
+    }
+    res.writeHead(200, hdrs);
     fs.createReadStream(fpath).pipe(res);
     return;
   }
@@ -6928,12 +7171,21 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  const isSafeExternalProbeUrl = (u) => {
+    if (!u || (u.protocol !== 'http:' && u.protocol !== 'https:')) return false;
+    const h = u.hostname.toLowerCase();
+    if (!h || h === 'localhost' || h.endsWith('.local') || h === '::1' || h === '[::1]') return false;
+    if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return false;
+    return true;
+  };
+
   if (pathname === '/api/anime/check' && req.method === 'GET') {
+    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
     const rawUrl = String(reqUrl.searchParams.get('url') || '').trim();
     let parsed = null;
     try { parsed = new URL(rawUrl); } catch {}
-    if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
-      return sendJson(res, 400, { ok: false, reachable: false, error: 'Valid http/https URL required' });
+    if (!isSafeExternalProbeUrl(parsed)) {
+      return sendJson(res, 400, { ok: false, reachable: false, error: 'Valid public http/https URL required' });
     }
     try {
       const ac = new AbortController();
@@ -6952,11 +7204,12 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/movies/check' && req.method === 'GET') {
+    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
     const rawUrl = String(reqUrl.searchParams.get('url') || '').trim();
     let parsed = null;
     try { parsed = new URL(rawUrl); } catch {}
-    if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
-      return sendJson(res, 400, { ok: false, reachable: false, error: 'Valid http/https URL required' });
+    if (!isSafeExternalProbeUrl(parsed)) {
+      return sendJson(res, 400, { ok: false, reachable: false, error: 'Valid public http/https URL required' });
     }
     try {
       const ac = new AbortController();
@@ -7233,6 +7486,14 @@ const server = http.createServer(async (req, res) => {
     if (serverConfig.maintenanceMode && sessionUser.role !== 'admin') {
       return sendJson(res, 503, { ok: false, error: 'maintenance mode enabled by admin' });
     }
+    if (global.__astraGamesCache && Date.now() - global.__astraGamesCache.ts < 10 * 60 * 1000) {
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'private, max-age=300',
+        'Access-Control-Allow-Origin': '*'
+      });
+      return res.end(global.__astraGamesCache.body);
+    }
     const mirrors = [
       'https://raw.githubusercontent.com/gn-math/assets/main/zones.json',
       'https://raw.githack.com/gn-math/assets/main/zones.json'
@@ -7241,13 +7502,20 @@ const server = http.createServer(async (req, res) => {
       try {
         const json = await fetchJsonWithTimeout(mirror, 4500);
         if (Array.isArray(json) && json.length > 0) {
+          const payload = JSON.stringify(json);
+          global.__astraGamesCache = { ts: Date.now(), body: payload };
           res.writeHead(200, {
             'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'private, max-age=300',
             'Access-Control-Allow-Origin': '*'
           });
-          return res.end(JSON.stringify(json));
+          return res.end(payload);
         }
       } catch {}
+    }
+    if (global.__astraGamesCache) {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+      return res.end(global.__astraGamesCache.body);
     }
     res.writeHead(502, {
       'Content-Type': 'application/json; charset=utf-8',
@@ -7361,6 +7629,78 @@ const server = http.createServer(async (req, res) => {
   const SPA_APP_ROUTES = new Set(['/', '/index.html', '/h', '/b', '/g', '/m', '/a', '/music', '/chat', '/roblox', '/ai', '/s', '/admin', '/login']);
   // deep links like /v2a (ai) or /v2b (browse) open the same app shell
   if (SPA_APP_ROUTES.has(pathname) || pathname === '/v2' || /^\/v2[a-z0-9]*$/i.test(pathname)) {
+    const isProtectedAppRoute =
+      pathname !== '/' &&
+      pathname !== '/index.html' &&
+      pathname !== '/login';
+    if (isProtectedAppRoute && !sessionUser) {
+      res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clever</title>
+<link rel="icon" href="/clever-cloak/Clever_files/favicon-32.png" />
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:Inter,system-ui,-apple-system,sans-serif}
+  body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#050507;background-image:radial-gradient(rgba(255,255,255,0.07) 1.15px,transparent 1.15px);background-size:24px 24px;color:#e7e7ee}
+  .card{width:100%;max-width:390px;padding:28px;border-radius:18px;background:#0b0b0f;border:1px solid rgba(255,255,255,0.13);box-shadow:0 20px 50px rgba(0,0,0,0.72);display:flex;flex-direction:column;gap:14px}
+  .title{font-size:21px;font-weight:800;letter-spacing:-0.02em;color:#fff}
+  .sub{font-size:12.5px;color:#8a8a99;margin-top:2px}
+  .inp{width:100%;height:40px;padding:0 12px;border-radius:10px;background:#111116;border:1px solid rgba(255,255,255,0.12);color:#fff;font-size:13.5px;outline:none}
+  .inp:focus{border-color:rgba(255,255,255,0.4)}
+  .btn{width:100%;height:40px;border-radius:10px;border:none;background:#f4f4f7;color:#08080c;font-weight:700;font-size:13.5px;cursor:pointer}
+  .btn:hover{opacity:0.92}
+  .err{font-size:12px;color:#fda4af;min-height:16px}
+</style>
+</head>
+<body>
+  <form class="card" id="gateForm">
+    <div>
+      <div class="title">astra</div>
+      <div class="sub">verification required &mdash; sign in to continue</div>
+    </div>
+    <input class="inp" id="gUser" type="text" placeholder="Username" autocomplete="username" required />
+    <input class="inp" id="gPass" type="password" placeholder="Password" autocomplete="current-password" required />
+    <div class="err" id="gErr"></div>
+    <button type="submit" class="btn" id="gBtn">Verify &amp; Sign in</button>
+  </form>
+  <script>
+    document.getElementById('gateForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var err = document.getElementById('gErr');
+      var btn = document.getElementById('gBtn');
+      err.textContent = '';
+      btn.disabled = true;
+      btn.textContent = 'Verifying...';
+      try {
+        var r = await fetch('/api/auth/login', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: document.getElementById('gUser').value.trim(),
+            password: document.getElementById('gPass').value
+          })
+        });
+        var j = await r.json().catch(function () { return {}; });
+        if (!r.ok || !j.ok) {
+          err.textContent = j.error || 'Invalid username or password';
+          btn.disabled = false;
+          btn.textContent = 'Verify & Sign in';
+          return;
+        }
+        location.reload();
+      } catch {
+        err.textContent = 'Network error';
+        btn.disabled = false;
+        btn.textContent = 'Verify & Sign in';
+      }
+    });
+  </script>
+</body>
+</html>`);
+    }
     const publicHtml = path.join(PUBLIC_DIR, 'index.html');
     if (fs.existsSync(publicHtml)) {
       return serveStaticFile(publicHtml, req, res, { 'Cache-Control': 'no-store' });
@@ -7369,16 +7709,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname.startsWith('/css/') || pathname.startsWith('/js/')) {
-    const safeSub = path.normalize(pathname).replace(/^(\.\.[/\\])+/, '');
-    // no-cache (revalidate via ETag) so UI edits show up on reload instead of 5 minutes later
-    return serveStaticFile(path.join(PUBLIC_DIR, safeSub), req, res, { 'Cache-Control': 'no-cache, must-revalidate' });
+    return serveFromDir(PUBLIC_DIR, pathname, req, res, { 'Cache-Control': 'no-cache, must-revalidate' });
   }
 
   if (pathname.startsWith('/clever-cloak/')) {
-    let decodedSub = pathname;
-    try { decodedSub = decodeURIComponent(pathname); } catch {}
-    const safeSub = path.normalize(decodedSub).replace(/^(\.\.[/\\])+/, '');
-    return serveStaticFile(path.join(ROOT_DIR, safeSub), req, res);
+    return serveFromDir(path.join(ROOT_DIR, 'clever-cloak'), pathname.slice('/clever-cloak/'.length), req, res, { 'Cache-Control': 'public, max-age=86400' });
   }
 
   // Referer-based fallback for root-relative assets/chunks requested by proxied pages
@@ -7388,8 +7723,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname.startsWith('/assets/')) {
-    const safeSub = path.normalize(pathname).replace(/^(\.\.[/\\])+/, '');
-    return serveStaticFile(path.join(ROOT_DIR, safeSub), req, res);
+    return serveFromDir(path.join(ROOT_DIR, 'assets'), pathname.slice('/assets/'.length), req, res, { 'Cache-Control': 'public, max-age=86400' });
   }
 
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -7426,6 +7760,7 @@ server.on('upgrade', (req, socket, head) => {
           return;
         }
       }
+      try { socket.setNoDelay(true); socket.setKeepAlive(true, 15000); } catch {}
       wisp.server.routeRequest(req, socket, head);
       return;
     }

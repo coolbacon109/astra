@@ -1,8 +1,7 @@
 // Lazy-loaded Movies Provider Selection Hub (/m) - opens providers THROUGH the proxy
 const BUILTIN_PROVIDERS = [
-  { id: 'streamex', name: 'StreamEx', url: 'https://www.streamex.hn', description: 'The main movie site Astra has always opened.', order: 1, enabled: true, hue: 350 },
-  { id: 'literaryhub', name: 'LiteraryHub', url: 'https://s3.amazonaws.com/angelfern/index.html?route=%2Fsearch%3Fquery%3DaHR0cHM6Ly9tLmZlcm4uYmVzdA%253D%253D%26v%3D%25221%2522', description: 'Opens the fern search with movies ready to browse.', order: 2, enabled: true, hue: 205 },
-  { id: 'youshows', name: 'YouShows', url: 'https://youshows.org', description: 'Movies and shows, found inside the ACH site.', order: 3, enabled: true, hue: 24 }
+  { id: 'literaryhub', name: 'LiteraryHub', url: 'https://s3.amazonaws.com/angelfern/index.html?route=%2Fsearch%3Fquery%3DaHR0cHM6Ly9tLmZlcm4uYmVzdA%253D%253D%26v%3D%25221%2522', description: 'Opens the fern search with movies ready to browse.', order: 1, enabled: true, hue: 205 },
+  { id: 'youshows', name: 'YouShows', url: 'https://youshows.org', description: 'Movies and shows, found inside the ACH site.', order: 2, enabled: true, hue: 24 }
 ];
 
 const initialsFor = (name) => {

@@ -1,15 +1,16 @@
 // Lazy-loaded Rewritten Cherri-Style Music Hub (/music) - YouTube Music First
 import {
-  subscribeMusic, formatTime, setQueueAndPlay, togglePlayPause,
-  nextTrack, prevTrack, seekPercent, setVolume, toggleShuffle,
+  subscribeMusic, formatTime, setQueueAndPlay, playAtIndex, togglePlayPause,
+  nextTrack, prevTrack, seekPercent, setVolume, toggleShuffle, toggleRepeat,
   stopAndExitMusic, isSongLiked, toggleLikeSong, loadLibraryData, getState,
-  getAudioElement
+  getAudioElement, clearRecentTracks, setSleepTimer
 } from '/js/music-engine.js';
 
 let homeCatalog = { quickPicks: [], newReleases: [], topHits: [] };
 let searchResults = [];
 let searchEmpty = false; // a real search ran and returned nothing
-let musicTab = 'search'; // search | library | playlist:<id>
+let musicTab = 'search'; // search | library | recent | playlist:<id>
+let discoverSubTab = 'for-you'; // for-you | hot-new | editors-picks
 let musicSource = 'ytmusic'; // ytmusic | youtube | soundcloud
 
 export async function mount(container, ctx) {
@@ -18,16 +19,23 @@ export async function mount(container, ctx) {
   container.innerHTML = `
     <div class="music-shell">
       <div class="music-workspace">
-        <aside class="music-subnav">
-          <div class="music-subnav-title">Music</div>
+        <aside class="music-subnav" id="musicSubnav">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div class="music-subnav-title">Music</div>
+            <button type="button" class="tb-icon-btn" id="musicCollapseNavBtn" title="Toggle sidebar">‹</button>
+          </div>
           <nav class="music-nav-list">
             <button type="button" class="music-nav-link active" data-mtab="search">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <span>Search</span>
+              <span>Discover</span>
             </button>
             <button type="button" class="music-nav-link" data-mtab="library">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
               <span>Your Library</span>
+            </button>
+            <button type="button" class="music-nav-link" data-mtab="recent">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+              <span>Recent</span>
             </button>
           </nav>
 
@@ -46,8 +54,8 @@ export async function mount(container, ctx) {
         <section class="music-stage" id="musicStageMount"></section>
 
         <aside class="music-lyrics-pane" id="musicLyricsPane">
-          <div style="display:flex;align-items:center;justify-content:space-between;">
-            <span style="font-size:14px;font-weight:700;color:var(--bright-text);">Lyrics</span>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span id="musicDrawerTitle" style="font-size:14px;font-weight:700;color:var(--bright-text);">Lyrics</span>
             <button type="button" class="tb-icon-btn" id="musicCloseLyricsBtn">✕</button>
           </div>
           <div class="music-lyrics-scroll" id="musicLyricsMount">
@@ -72,6 +80,7 @@ export async function mount(container, ctx) {
             <button type="button" class="tb-icon-btn" id="mpPrevBtn" title="Previous">◀◀</button>
             <button type="button" class="music-play-btn" id="mpPlayBtn" title="Play / Pause">▶</button>
             <button type="button" class="tb-icon-btn" id="mpNextBtn" title="Next">▶▶</button>
+            <button type="button" class="tb-icon-btn" id="mpRepeatBtn" title="Repeat">↻</button>
           </div>
           <div class="music-prog-row">
             <span id="mpCurTime">0:00</span>
@@ -81,6 +90,9 @@ export async function mount(container, ctx) {
         </div>
 
         <div class="music-np-right">
+          <button type="button" class="tb-icon-btn" id="mpDownloadBtn" title="Download current track">⬇</button>
+          <button type="button" class="btn" id="mpSleepBtn" style="height:30px;padding:0 9px;font-size:12px;" title="Sleep Timer">Sleep</button>
+          <button type="button" class="btn" id="mpQueueBtn" style="height:30px;padding:0 11px;font-size:12px;">Queue</button>
           <button type="button" class="btn" id="mpLyricsBtn" style="height:30px;padding:0 11px;font-size:12px;">Lyrics</button>
           <input type="range" class="music-range" id="mpVolBar" min="0" max="100" value="85" style="max-width:90px;" title="Volume" />
           <button type="button" class="music-exit-pill" id="mpExitBtn" title="Stop &amp; unload track">✕ Exit</button>
@@ -93,6 +105,8 @@ export async function mount(container, ctx) {
   const plMount = container.querySelector('#musicPlMount');
   const lyricsPane = container.querySelector('#musicLyricsPane');
   const lyricsMount = container.querySelector('#musicLyricsMount');
+  const drawerTitle = container.querySelector('#musicDrawerTitle');
+  let drawerMode = 'lyrics'; // lyrics | queue
   let activeLyricTrackId = '';
 
   let lyricsLines = []; // parsed {time, endTime, text, words:[{time,endTime,text}]}
@@ -255,7 +269,69 @@ export async function mount(container, ctx) {
     `;
   }
 
-  function renderRows(list, emptyMsg) {
+  function openAddToPlaylistModal(song) {
+    if (!song || !song.id) return;
+    const pls = getState().playlists || [];
+    ctx.openModal(`
+      <div class="modal-head"><span>Add to Playlist</span><button type="button" class="tb-icon-btn" id="mClose">✕</button></div>
+      <div style="font-size:12.5px;color:var(--text-muted);">${ctx.escapeHtml(song.title)} &mdash; ${ctx.escapeHtml(song.artist || '')}</div>
+      <div style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto;">
+        ${pls.length ? pls.map((p) => `
+          <button type="button" class="btn" style="justify-content:space-between;" data-pick-pl="${ctx.escapeHtml(p.id)}">
+            <span>${ctx.escapeHtml(p.name)}</span>
+            <span style="font-size:11.5px;color:var(--text-muted);">${(p.songs || []).length} tracks</span>
+          </button>
+        `).join('') : `<div style="font-size:12.5px;color:var(--text-muted);padding:8px 0;">No playlists yet. Create one first!</div>`}
+      </div>
+    `, (card) => {
+      card.querySelector('#mClose').onclick = ctx.closeModal;
+      card.querySelectorAll('[data-pick-pl]').forEach((b) => {
+        b.onclick = async () => {
+          const r = await fetch('/api/music/playlists', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'add-song', playlistId: b.dataset.pickPl, song })
+          });
+          if (r.ok) {
+            await loadLibraryData();
+            ctx.closeModal();
+            ctx.showToast('Added to playlist');
+          } else {
+            ctx.showToast('Could not add song');
+          }
+        };
+      });
+    });
+  }
+
+  function renderQueuePane(st) {
+    if (drawerMode !== 'queue') return;
+    const q = Array.isArray(st.queue) ? st.queue : [];
+    if (drawerTitle) drawerTitle.textContent = `Up Next (${q.length})`;
+    if (!q.length) {
+      lyricsMount.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);">Queue is empty. Pick a song to start playing.</div>`;
+      return;
+    }
+    lyricsMount.innerHTML = q.map((s, idx) => {
+      const isCur = idx === st.queueIndex;
+      return `
+        <button type="button" class="music-pl-row ${isCur ? 'active' : ''}" data-q-idx="${idx}" style="width:100%;text-align:left;">
+          <img class="music-pl-thumb" src="${ctx.escapeHtml(s.thumbnail || '/assets/astra-logo.png')}" alt="" />
+          <div style="min-width:0;flex:1;">
+            <div class="music-pl-name">${ctx.escapeHtml(s.title || '')}</div>
+            <div class="music-pl-count">${ctx.escapeHtml(s.artist || '')}</div>
+          </div>
+          <span style="font-size:11px;color:var(--accent);">${isCur ? 'Playing' : ''}</span>
+        </button>
+      `;
+    }).join('');
+    lyricsMount.querySelectorAll('[data-q-idx]').forEach((b) => {
+      b.onclick = () => playAtIndex(Number(b.dataset.qIdx));
+    });
+  }
+
+  function renderRows(list, emptyMsg, opts = {}) {
     if (!list || !list.length) {
       return `<div style="padding:28px;text-align:center;color:var(--text-muted);font-size:13px;">${ctx.escapeHtml(emptyMsg)}</div>`;
     }
@@ -271,7 +347,9 @@ export async function mount(container, ctx) {
             <div class="music-row-artist">${ctx.escapeHtml(s.artist)}</div>
           </div>
           <span class="music-row-dur">${ctx.escapeHtml(s.duration || '')}</span>
+          <button type="button" class="tb-icon-btn" data-addpl-idx="${idx}" title="Add to playlist">+</button>
           <button type="button" class="tb-icon-btn" data-like-idx="${idx}" style="color:${liked ? 'var(--accent)' : 'var(--text-muted)'};">${liked ? '♥' : '♡'}</button>
+          ${opts.playlistId ? `<button type="button" class="tb-icon-btn" data-rmpl-idx="${idx}" title="Remove from playlist">✕</button>` : ''}
           <span style="font-size:12px;color:var(--text-muted);">${isCur && !st.paused ? '⏸' : '▶'}</span>
         </div>
       `;
@@ -301,17 +379,45 @@ export async function mount(container, ctx) {
     if (musicTab === 'search') {
       const hasResults = searchResults.length > 0;
       const shelvesLoaded = homeCatalog.quickPicks.length || homeCatalog.topHits.length;
-      const shelves = (!hasResults && !searchEmpty && shelvesLoaded)
-        ? renderCarousel('Quick Picks', homeCatalog.quickPicks) +
-          renderCarousel('New Releases', homeCatalog.newReleases) +
-          renderCarousel('Top Hits', homeCatalog.topHits)
-        : '';
+      const renderGrid = (shelfName, list) => {
+        if (!list || !list.length) return '';
+        return `
+          <div class="music-album-grid">
+            ${list.map((s, idx) => {
+              const isCur = st.track && st.track.id === s.id;
+              return `
+                <div class="music-card ${isCur ? 'playing' : ''}" data-play-shelf="${ctx.escapeHtml(shelfName)}" data-idx="${idx}" style="width:auto;">
+                  <div class="music-card-art-wrap">
+                    <img class="music-card-art" src="${ctx.escapeHtml(s.thumbnail)}" loading="lazy" alt="" />
+                    <button type="button" class="music-card-play">${isCur && !st.paused ? '⏸' : '▶'}</button>
+                  </div>
+                  <div class="music-card-title">${ctx.escapeHtml(s.title)}</div>
+                  <div class="music-card-artist">${ctx.escapeHtml(s.artist)}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      };
+      let shelves = '';
+      if (!hasResults && !searchEmpty && shelvesLoaded) {
+        if (discoverSubTab === 'hot-new') shelves = renderGrid('New Releases', homeCatalog.newReleases);
+        else if (discoverSubTab === 'editors-picks') shelves = renderGrid('Top Hits', homeCatalog.topHits);
+        else {
+          shelves = renderCarousel('Quick Picks', homeCatalog.quickPicks) +
+            renderCarousel('New Releases', homeCatalog.newReleases) +
+            renderCarousel('Top Hits', homeCatalog.topHits);
+        }
+      }
       stage.innerHTML = `
-        <h1 class="music-stage-title">Search</h1>
+        <div class="music-stage-head">
+          <h1 class="music-stage-title">${(hasResults || searchEmpty) ? 'Search Results' : 'Discover'}</h1>
+          ${(hasResults || searchEmpty) ? `<button type="button" class="btn" id="msClearBtn" style="height:30px;padding:0 12px;font-size:12px;">Back to Discover</button>` : ''}
+        </div>
         <form class="music-search-row" id="msForm">
           <div class="music-search-box">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input id="msInput" type="text" placeholder="What do you want to listen to?" value="${ctx.escapeHtml(lastSearchQuery)}" autocomplete="off" />
+            <input id="msInput" type="text" placeholder="Search for tracks, artists, albums..." value="${ctx.escapeHtml(lastSearchQuery)}" autocomplete="off" />
           </div>
           <select class="music-source-select" id="msSource">
             <option value="ytmusic" ${musicSource === 'ytmusic' ? 'selected' : ''}>YouTube Music</option>
@@ -325,12 +431,30 @@ export async function mount(container, ctx) {
             <button type="button" class="music-chip" data-chip-q="${ctx.escapeHtml(c)}">${ctx.escapeHtml(c)}</button>
           `).join('')}
         </div>
+        ${(!hasResults && !searchEmpty) ? `
+          <div class="music-discover-tabs">
+            <button type="button" class="music-dtab ${discoverSubTab === 'for-you' ? 'active' : ''}" data-dtab="for-you">Home</button>
+            <button type="button" class="music-dtab ${discoverSubTab === 'hot-new' ? 'active' : ''}" data-dtab="hot-new">Hot &amp; New</button>
+            <button type="button" class="music-dtab ${discoverSubTab === 'editors-picks' ? 'active' : ''}" data-dtab="editors-picks">Editor's Picks</button>
+          </div>
+        ` : ''}
         <div id="msMount">
           ${(hasResults || searchEmpty)
             ? renderRows(searchResults, 'No results found. Try another search.')
             : (shelves || `<div style="padding:28px;color:var(--text-muted);font-size:13px;">Loading shelves...</div>`)}
         </div>
       `;
+      stage.querySelectorAll('[data-dtab]').forEach((b) => {
+        b.onclick = () => {
+          discoverSubTab = b.dataset.dtab;
+          renderMainStage(getState(), lastSearchQuery);
+        };
+      });
+      stage.querySelector('#msClearBtn')?.addEventListener('click', () => {
+        searchResults = [];
+        searchEmpty = false;
+        renderMainStage(getState(), '');
+      });
       stage.querySelector('#msForm').onsubmit = (e) => {
         e.preventDefault();
         runSearch(stage.querySelector('#msInput').value);
@@ -348,13 +472,11 @@ export async function mount(container, ctx) {
       });
       stage.querySelectorAll('[data-row-idx]').forEach((row) => {
         row.onclick = (e) => {
+          const addBtn = e.target.closest('[data-addpl-idx]');
           const likeBtn = e.target.closest('[data-like-idx]');
           const idx = Number(row.dataset.rowIdx);
-          if (likeBtn) {
-            e.stopPropagation();
-            toggleLikeSong(searchResults[idx]);
-            return;
-          }
+          if (addBtn) { e.stopPropagation(); openAddToPlaylistModal(searchResults[idx]); return; }
+          if (likeBtn) { e.stopPropagation(); toggleLikeSong(searchResults[idx]); return; }
           setQueueAndPlay(searchResults, idx);
         };
       });
@@ -371,14 +493,52 @@ export async function mount(container, ctx) {
     if (musicTab === 'library') {
       const list = st.likedSongs || [];
       stage.innerHTML = `
-        <h1 class="music-stage-title">Your Library</h1>
-        <div style="font-size:13px;color:var(--text-muted);">${list.length} liked songs</div>
+        <div class="music-stage-head">
+          <div>
+            <h1 class="music-stage-title">Your Library</h1>
+            <div style="font-size:13px;color:var(--text-muted);">${list.length} liked songs</div>
+          </div>
+          ${list.length ? `<button type="button" class="btn btn-accent" id="playLibAllBtn">Play All</button>` : ''}
+        </div>
         ${renderRows(list, 'Heart any track to save it to Your Library.')}
       `;
+      stage.querySelector('#playLibAllBtn')?.addEventListener('click', () => setQueueAndPlay(list, 0));
       stage.querySelectorAll('[data-row-idx]').forEach((row) => {
         row.onclick = (e) => {
+          const addBtn = e.target.closest('[data-addpl-idx]');
           const likeBtn = e.target.closest('[data-like-idx]');
           const idx = Number(row.dataset.rowIdx);
+          if (addBtn) { e.stopPropagation(); openAddToPlaylistModal(list[idx]); return; }
+          if (likeBtn) { e.stopPropagation(); toggleLikeSong(list[idx]); return; }
+          setQueueAndPlay(list, idx);
+        };
+      });
+      return;
+    }
+
+    if (musicTab === 'recent') {
+      const list = st.recentTracks || [];
+      stage.innerHTML = `
+        <div class="music-stage-head">
+          <div>
+            <h1 class="music-stage-title">Recent</h1>
+            <div style="font-size:13px;color:var(--text-muted);">${list.length} recently played tracks</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            ${list.length ? `<button type="button" class="btn btn-accent" id="playRecentAllBtn">Play All</button>` : ''}
+            ${list.length ? `<button type="button" class="btn" id="clearRecentBtn">Clear</button>` : ''}
+          </div>
+        </div>
+        ${renderRows(list, 'Songs you play will show up here.')}
+      `;
+      stage.querySelector('#playRecentAllBtn')?.addEventListener('click', () => setQueueAndPlay(list, 0));
+      stage.querySelector('#clearRecentBtn')?.addEventListener('click', () => { clearRecentTracks(); renderMainStage(getState()); });
+      stage.querySelectorAll('[data-row-idx]').forEach((row) => {
+        row.onclick = (e) => {
+          const addBtn = e.target.closest('[data-addpl-idx]');
+          const likeBtn = e.target.closest('[data-like-idx]');
+          const idx = Number(row.dataset.rowIdx);
+          if (addBtn) { e.stopPropagation(); openAddToPlaylistModal(list[idx]); return; }
           if (likeBtn) { e.stopPropagation(); toggleLikeSong(list[idx]); return; }
           setQueueAndPlay(list, idx);
         };
@@ -396,13 +556,53 @@ export async function mount(container, ctx) {
             <h1 class="music-stage-title">${ctx.escapeHtml(pl ? pl.name : 'Playlist')}</h1>
             <div style="font-size:12.5px;color:var(--text-muted);">${list.length} songs</div>
           </div>
-          ${list.length ? `<button type="button" class="btn btn-accent" id="playPlAllBtn">Play All</button>` : ''}
+          <div style="display:flex;gap:8px;align-items:center;">
+            ${list.length ? `<button type="button" class="btn btn-accent" id="playPlAllBtn">Play All</button>` : ''}
+            ${pl ? `<button type="button" class="btn" id="delPlBtn" style="color:#fda4af;border-color:rgba(251,113,133,0.35);">Delete</button>` : ''}
+          </div>
         </div>
-        ${renderRows(list, 'No songs in this playlist.')}
+        ${renderRows(list, 'No songs in this playlist. Click + on any song to add it.', { playlistId: pid })}
       `;
       stage.querySelector('#playPlAllBtn')?.addEventListener('click', () => setQueueAndPlay(list, 0));
+      stage.querySelector('#delPlBtn')?.addEventListener('click', async () => {
+        const r = await fetch('/api/music/playlists', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete', playlistId: pid })
+        });
+        if (r.ok) {
+          musicTab = 'search';
+          renderNavHighlight();
+          await loadLibraryData();
+          renderMainStage(getState());
+          ctx.showToast('Playlist deleted');
+        }
+      });
       stage.querySelectorAll('[data-row-idx]').forEach((row) => {
-        row.onclick = () => setQueueAndPlay(list, Number(row.dataset.rowIdx));
+        row.onclick = async (e) => {
+          const addBtn = e.target.closest('[data-addpl-idx]');
+          const likeBtn = e.target.closest('[data-like-idx]');
+          const rmBtn = e.target.closest('[data-rmpl-idx]');
+          const idx = Number(row.dataset.rowIdx);
+          if (addBtn) { e.stopPropagation(); openAddToPlaylistModal(list[idx]); return; }
+          if (likeBtn) { e.stopPropagation(); toggleLikeSong(list[idx]); return; }
+          if (rmBtn && list[idx]) {
+            e.stopPropagation();
+            const r = await fetch('/api/music/playlists', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'remove-song', playlistId: pid, songId: list[idx].id })
+            });
+            if (r.ok) {
+              await loadLibraryData();
+              renderMainStage(getState());
+            }
+            return;
+          }
+          setQueueAndPlay(list, idx);
+        };
       });
     }
   }
@@ -419,9 +619,34 @@ export async function mount(container, ctx) {
     const likeBtn = container.querySelector('#mpLikeBtn');
     const exitBtn = container.querySelector('#mpExitBtn');
     const shufBtn = container.querySelector('#mpShuffleBtn');
+    const repBtn = container.querySelector('#mpRepeatBtn');
+    const sleepBtn = container.querySelector('#mpSleepBtn');
+    const dlBtn = container.querySelector('#mpDownloadBtn');
+
+    if (sleepBtn) {
+      if (st.sleepAfterTrack) {
+        sleepBtn.textContent = '1 track';
+        sleepBtn.style.color = 'var(--accent)';
+      } else if (st.sleepEndAt > Date.now()) {
+        const minsLeft = Math.max(1, Math.ceil((st.sleepEndAt - Date.now()) / 60000));
+        sleepBtn.textContent = `${minsLeft}m`;
+        sleepBtn.style.color = 'var(--accent)';
+      } else {
+        sleepBtn.textContent = 'Sleep';
+        sleepBtn.style.color = '';
+      }
+    }
+    if (dlBtn) {
+      dlBtn.disabled = !st.track;
+      dlBtn.style.opacity = st.track ? '1' : '0.4';
+    }
 
     if (titleEl) titleEl.textContent = st.track ? st.track.title : 'Not playing';
-    if (artistEl) artistEl.textContent = st.track ? st.track.artist : 'Select a track from YouTube Music';
+    if (artistEl) {
+      if (st.track && st.status === 'loading') artistEl.textContent = `${st.track.artist} • Loading audio...`;
+      else if (st.track && st.status === 'error') artistEl.textContent = `${st.track.artist} • Stream error (try next)`;
+      else artistEl.textContent = st.track ? st.track.artist : 'Select a track from YouTube Music';
+    }
     if (artEl) {
       artEl.src = st.track?.thumbnail || '/assets/astra-logo.png';
       artEl.style.opacity = st.track ? '1' : '0.35';
@@ -437,12 +662,18 @@ export async function mount(container, ctx) {
     }
     if (exitBtn) exitBtn.style.display = st.track ? 'inline-flex' : 'none';
     if (shufBtn) shufBtn.style.color = st.shuffleOn ? 'var(--accent)' : 'var(--text-muted)';
+    if (repBtn) repBtn.style.color = st.repeatOn ? 'var(--accent)' : 'var(--text-muted)';
 
     renderPlaylistsSidebar(st);
-    if (lyricsPane.classList.contains('open') && st.track) {
-      loadLyricsFor(st.track);
-      syncLyrics(st.currentTime || 0);
-      ensureLyricTicker();
+    if (lyricsPane.classList.contains('open')) {
+      if (drawerMode === 'queue') {
+        renderQueuePane(st);
+      } else if (st.track) {
+        if (drawerTitle) drawerTitle.textContent = 'Lyrics';
+        loadLyricsFor(st.track);
+        syncLyrics(st.currentTime || 0);
+        ensureLyricTicker();
+      }
     }
   });
 
@@ -458,6 +689,7 @@ export async function mount(container, ctx) {
   container.querySelector('#mpNextBtn').onclick = () => nextTrack();
   container.querySelector('#mpPrevBtn').onclick = () => prevTrack();
   container.querySelector('#mpShuffleBtn').onclick = () => toggleShuffle();
+  container.querySelector('#mpRepeatBtn').onclick = () => toggleRepeat();
   container.querySelector('#mpExitBtn').onclick = () => stopAndExitMusic();
   container.querySelector('#mpSeekBar').oninput = (e) => seekPercent(e.target.value);
   container.querySelector('#mpVolBar').oninput = (e) => setVolume(Number(e.target.value) / 100);
@@ -465,16 +697,73 @@ export async function mount(container, ctx) {
     const tr = getState().track;
     if (tr) toggleLikeSong(tr);
   };
-  container.querySelector('#mpLyricsBtn').onclick = () => {
-    lyricsPane.classList.toggle('open');
+  container.querySelector('#musicCollapseNavBtn')?.addEventListener('click', () => {
+    const nav = container.querySelector('#musicSubnav');
+    const btn = container.querySelector('#musicCollapseNavBtn');
+    if (nav && btn) {
+      const collapsed = nav.classList.toggle('collapsed');
+      btn.textContent = collapsed ? '›' : '‹';
+    }
+  });
+  container.querySelector('#mpDownloadBtn')?.addEventListener('click', () => {
     const tr = getState().track;
-    if (lyricsPane.classList.contains('open')) {
-      if (tr?.thumbnail) lyricsPane.style.setProperty('--lyr-art', `url("${String(tr.thumbnail).replace(/["\\]/g, '')}")`);
-      if (tr) {
-        loadLyricsFor(tr);
-        syncLyrics(getState().currentTime || 0);
-        ensureLyricTicker();
-      }
+    if (!tr || !tr.id) return ctx.showToast('Play a track first');
+    const params = new URLSearchParams({ title: tr.title || 'track', artist: tr.artist || '' });
+    const a = document.createElement('a');
+    a.href = `/api/music/audio/${encodeURIComponent(tr.id)}?${params.toString()}`;
+    a.download = `${(tr.title || 'track').replace(/[^a-z0-9._ -]/gi, '_')}.m4a`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+  container.querySelector('#mpSleepBtn')?.addEventListener('click', () => {
+    ctx.openModal(`
+      <div class="modal-head"><span>Sleep Timer</span><button type="button" class="tb-icon-btn" id="mClose">✕</button></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="btn" data-sleep="0">Off</button>
+        <button type="button" class="btn" data-sleep="track">End of track</button>
+        <button type="button" class="btn" data-sleep="15">15 min</button>
+        <button type="button" class="btn" data-sleep="30">30 min</button>
+        <button type="button" class="btn" data-sleep="45">45 min</button>
+        <button type="button" class="btn" data-sleep="60">60 min</button>
+      </div>
+    `, (card) => {
+      card.querySelector('#mClose').onclick = ctx.closeModal;
+      card.querySelectorAll('[data-sleep]').forEach((b) => {
+        b.onclick = () => {
+          setSleepTimer(b.dataset.sleep);
+          ctx.closeModal();
+          ctx.showToast(b.dataset.sleep === '0' ? 'Sleep timer off' : `Sleep timer set (${b.textContent})`);
+        };
+      });
+    });
+  });
+  container.querySelector('#mpQueueBtn').onclick = () => {
+    if (lyricsPane.classList.contains('open') && drawerMode === 'queue') {
+      lyricsPane.classList.remove('open');
+      return;
+    }
+    drawerMode = 'queue';
+    lyricsPane.classList.add('open');
+    renderQueuePane(getState());
+  };
+  container.querySelector('#mpLyricsBtn').onclick = () => {
+    if (lyricsPane.classList.contains('open') && drawerMode === 'lyrics') {
+      lyricsPane.classList.remove('open');
+      return;
+    }
+    drawerMode = 'lyrics';
+    if (drawerTitle) drawerTitle.textContent = 'Lyrics';
+    lyricsPane.classList.add('open');
+    const tr = getState().track;
+    if (tr?.thumbnail) lyricsPane.style.setProperty('--lyr-art', `url("${String(tr.thumbnail).replace(/["\\]/g, '')}")`);
+    if (tr) {
+      activeLyricTrackId = '';
+      loadLyricsFor(tr);
+      syncLyrics(getState().currentTime || 0);
+      ensureLyricTicker();
+    } else {
+      lyricsMount.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);">Play a song to view synced lyrics.</div>`;
     }
   };
   container.querySelector('#musicCloseLyricsBtn').onclick = () => lyricsPane.classList.remove('open');
@@ -482,20 +771,40 @@ export async function mount(container, ctx) {
   // New Playlist / Spotify Import Modal
   container.querySelector('#musicNewPlBtn').onclick = () => {
     ctx.openModal(`
-      <div class="modal-head"><span>Import Spotify Playlist</span><button type="button" class="tb-icon-btn" id="mClose">✕</button></div>
+      <div class="modal-head"><span>New Playlist</span><button type="button" class="tb-icon-btn" id="mClose">✕</button></div>
       <div style="display:flex;flex-direction:column;gap:10px;">
-        <label style="font-size:12px;color:var(--text-muted);">Public Spotify Playlist URL</label>
+        <label style="font-size:12px;color:var(--text-muted);">Create Custom Playlist</label>
+        <div style="display:flex;gap:8px;">
+          <input class="field-input" id="customPlNameInput" placeholder="My Favorites" style="flex:1;" />
+          <button type="button" class="btn btn-accent" id="mCreatePl">Create</button>
+        </div>
+        <div style="border-top:1px solid var(--border-3);margin:4px 0;"></div>
+        <label style="font-size:12px;color:var(--text-muted);">Or Import Public Spotify Playlist</label>
         <input class="field-input" id="spUrlInput" placeholder="https://open.spotify.com/playlist/..." />
-        <label style="font-size:12px;color:var(--text-muted);">Custom Name (optional)</label>
-        <input class="field-input" id="spNameInput" placeholder="My Playlist" />
+        <input class="field-input" id="spNameInput" placeholder="Custom Name (optional)" />
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="button" class="btn" id="mCancel">Cancel</button>
-        <button type="button" class="btn btn-accent" id="mImport">Import</button>
+        <button type="button" class="btn btn-accent" id="mImport">Import Spotify</button>
       </div>
     `, (card) => {
       card.querySelector('#mClose').onclick = ctx.closeModal;
       card.querySelector('#mCancel').onclick = ctx.closeModal;
+      card.querySelector('#mCreatePl').onclick = async () => {
+        const name = card.querySelector('#customPlNameInput').value.trim();
+        if (!name) return ctx.showToast('Enter a playlist name');
+        const r = await fetch('/api/music/playlists', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'create', name })
+        });
+        const j = await r.json();
+        if (!r.ok || !j.ok) return ctx.showToast(j.error || 'Could not create playlist');
+        await loadLibraryData();
+        ctx.closeModal();
+        ctx.showToast(`Created "${j.playlist.name}"!`);
+      };
       card.querySelector('#mImport').onclick = async () => {
         const url = card.querySelector('#spUrlInput').value.trim();
         const customName = card.querySelector('#spNameInput').value.trim();

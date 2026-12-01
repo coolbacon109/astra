@@ -7,9 +7,10 @@
   flex-direction: column;
   gap: 20px;
   /* frosted glass over the wallpaper */
-  background: color-mix(in srgb, var(--bg-1-base) 58%, transparent);
-  backdrop-filter: blur(20px) saturate(1.2);
-  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  background: color-mix(in srgb, var(--bg-1-base) 68%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  contain: layout style;
   border-radius: 18px;
   border: 1px solid color-mix(in srgb, var(--border-3) 60%, transparent);
 }
@@ -37,6 +38,10 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 14px;
+}
+.cards-grid > * {
+  content-visibility: auto;
+  contain-intrinsic-size: 220px;
 }
 .surface-card {
   padding: 16px;

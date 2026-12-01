@@ -561,9 +561,10 @@
   justify-content: center;
   padding: 20px;
   background: rgba(6, 4, 6, 0.88);
-  backdrop-filter: blur(18px);
+  backdrop-filter: blur(10px);
 }
 .auth-gate.hidden { display: none; }
+.astra-shell.hidden { display: none !important; }
 .auth-card {
   width: 100%;
   max-width: 390px;

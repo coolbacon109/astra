@@ -1,6 +1,6 @@
 // Astra v2 Core Shell & Lazy Route Orchestrator
 import { applyRailIcons } from '/js/icons.js';
-import { startSnowfall } from '/js/snow.js';
+import { startSnowfall, setSnowPaused } from '/js/snow.js';
 import {
   subscribeMusic, togglePlayPause, nextTrack, prevTrack, stopAndExitMusic, loadLibraryData
 } from '/js/music-engine.js';
@@ -127,30 +127,41 @@ export function applyWallpaper(mode) {
   const vidOpacity = {
     'achromaon-bg': '0.62'
   };
+  const saveData = !!(navigator.connection && navigator.connection.saveData);
   if (appState.wallpaper === 'yt-video') {
     const vid = appState.wallpaperVideo;
-    if (vid && vid.id && bgVideo) {
+    if (vid && vid.id && bgVideo && !saveData) {
       // Streamed straight from Astra's server (raw progressive mp4) - no YouTube
       // player, so no ads, no tracking pixels, muted + looped.
       bgVideo.src = `/api/wallpaper/video/${encodeURIComponent(vid.id)}`;
       bgVideo.style.display = 'block';
-      bgVideo.play().catch(() => {});
+      if (!browseStage?.classList.contains('visible')) bgVideo.play().catch(() => {});
     } else {
       appState.wallpaper = 'dot-grid';
     }
   } else if (imgMap[appState.wallpaper]) {
     bgStage.classList.add('custom-image');
     bgStage.style.backgroundImage = `linear-gradient(rgba(8,6,10,0.45), rgba(8,6,10,0.65)), url("${imgMap[appState.wallpaper]}")`;
-  } else if (vidMap[appState.wallpaper] && bgVideo) {
+  } else if (vidMap[appState.wallpaper] && bgVideo && !saveData) {
     bgVideo.src = vidMap[appState.wallpaper];
     bgVideo.style.opacity = vidOpacity[appState.wallpaper] || '';
     bgVideo.style.display = 'block';
-    bgVideo.play().catch(() => {});
+    if (!browseStage?.classList.contains('visible')) bgVideo.play().catch(() => {});
   } else if (appState.wallpaper !== 'dot-grid' && appState.wallpaper !== 'yt-video') {
     /* A saved wallpaper that is no longer shipped falls back to the default
      * instead of leaving the page with no active choice. */
     appState.wallpaper = 'dot-grid';
   }
+}
+
+function setStageBackgroundActive(active) {
+  setSnowPaused(!active);
+  const bgVideo = document.getElementById('bgVideoLayer');
+  if (!bgVideo || !bgVideo.getAttribute('src')) return;
+  try {
+    if (active) bgVideo.play().catch(() => {});
+    else bgVideo.pause();
+  } catch {}
 }
 
 let saveStateTimer = null;
@@ -373,6 +384,7 @@ export async function syncActiveTabView(forceReload = false) {
   updateOmniboxAndRail(tab);
 
   if (tab.url) {
+    setStageBackgroundActive(false);
     if (currentViewCleanup) { try { currentViewCleanup(); } catch {} currentViewCleanup = null; }
     routeMount.classList.add('hidden');
     routeMount.innerHTML = '';
@@ -414,6 +426,7 @@ export async function syncActiveTabView(forceReload = false) {
   };
   const modName = routeToModule[tab.route] || 'home';
   if (modName === 'browse') {
+    setStageBackgroundActive(false);
     // Empty /b opens home search or quick starter cleanly
     if (currentViewCleanup) { try { currentViewCleanup(); } catch {} currentViewCleanup = null; }
     routeMount.classList.add('hidden');
@@ -432,6 +445,8 @@ export async function syncActiveTabView(forceReload = false) {
     });
     return;
   }
+
+  setStageBackgroundActive(true);
 
   const mod = await loadRouteModule(modName);
   currentViewCleanup = (await mod.mount(routeMount, ctxApi())) || null;
@@ -542,6 +557,37 @@ document.getElementById('railLogoutBtn')?.addEventListener('click', async () => 
   location.reload();
 });
 
+// Handle proxied frame open-tab & Roblox game/cloud fallback messages safely
+window.addEventListener('message', (ev) => {
+  if (ev.origin !== location.origin || !ev.data || typeof ev.data !== 'object') return;
+  if (ev.data.type === 'astra-open-tab' && typeof ev.data.url === 'string' && /^https?:\/\//i.test(ev.data.url)) {
+    const clean = ev.data.url;
+    createNewTab('/b');
+    openExternalUrl(clean, { routeTag: '/b', forceReload: true });
+    return;
+  }
+  if (ev.data.type === 'astra-roblox-launch' && ev.data.placeId) {
+    openExternalUrl(`https://www.roblox.com/games/${encodeURIComponent(String(ev.data.placeId))}`, {
+      routeTag: '/b',
+      title: 'Roblox Game',
+      engineOverride: 'scramjet'
+    });
+    return;
+  }
+  if (ev.data.type === 'astra-roblox-fallback') {
+    const ov = document.querySelector('.rbx-app-overlay');
+    if (ov) ov.remove();
+    const act = ev.data.action;
+    if (act === 'nowgg') {
+      window.open('https://now.gg/apps/roblox-corporation/5349/roblox.html', '_blank', 'noopener,noreferrer');
+    } else if (act === 'easyfun') {
+      window.open('https://www.easyfun.gg/games/roblox.html', '_blank', 'noopener,noreferrer');
+    } else {
+      openExternalUrl('https://www.roblox.com/home', { routeTag: '/b', title: 'Roblox', engineOverride: 'scramjet' });
+    }
+  }
+});
+
 // Sync Top Mini Music Pill globally
 subscribeMusic((st) => {
   const pill = document.getElementById('topMiniMusic');
@@ -600,6 +646,7 @@ async function onAuthenticated(userData, srvCfg) {
   appState.user = userData;
   if (srvCfg) appState.serverConfig = srvCfg;
   authGate?.classList.add('hidden');
+  document.getElementById('astraShell')?.classList.remove('hidden');
   const adminBtn = document.getElementById('railAdminBtn');
   if (adminBtn) adminBtn.style.display = userData.role === 'admin' ? 'inline-flex' : 'none';
 

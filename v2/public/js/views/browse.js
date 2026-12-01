@@ -49,6 +49,7 @@ export function mountBrowse({ frame, url, forceReload, engineOverride, onTabMeta
     switchNowBtn.onclick = () => {
       const curEng = frame.dataset.loadedEngine || 'scramjet';
       const alt = curEng === 'scramjet' ? 'ultraviolet' : 'scramjet';
+      if (onTabMeta) onTabMeta({ engine: alt, loading: true });
       navigateFrameWithFallback(frame, url, {
         forceReload: true,
         engineOverride: alt,
@@ -101,7 +102,8 @@ export function mountBrowse({ frame, url, forceReload, engineOverride, onTabMeta
   }, 900);
 
   if (forceReload) delete frame.dataset.hasRendered;
-  hideFrame(frame);
+  if (forceReload || frame.dataset.loadedUrl !== url) hideFrame(frame);
+  else revealFrame(frame);
   syncRobloxSession();
   navigateFrameWithFallback(frame, url, {
     forceReload,
