@@ -88,6 +88,10 @@ export async function mount(container, ctx) {
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
             <span>Join Astra Community <span class="muted">for links &amp; updates</span></span>
           </button>
+          <button type="button" class="status-pill spot" id="homeChangelogBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M12 3l1.9 4.5L18.5 9l-4.6 1.5L12 15l-1.9-4.5L5.5 9l4.6-1.5L12 3z"/></svg>
+            <span>Changelog <span class="muted">v2.1</span></span>
+          </button>
         </div>
 
       </div>
@@ -208,6 +212,56 @@ export async function mount(container, ctx) {
   renderApps();
 
   container.querySelector('#homeCommunityBtn')?.addEventListener('click', () => ctx.navigateRoute('/chat'));
+  container.querySelector('#homeChangelogBtn')?.addEventListener('click', () => {
+    const entries = [
+      {
+        ver: 'v2.1',
+        date: 'Dec 2026',
+        title: 'Morphy UI, Monochrome Music & Security',
+        items: [
+          'Added fluid Astra OS morph animations across views, cards, tabs, and modals',
+          'Added Changelog modal on the Home screen',
+          'Upgraded Music with Recent history, Sleep Timer, Download, Repeat, Queue, Custom Playlists & Discover tabs',
+          'Locked down /h and protected routes with server-side verification + SSRF & upload hardening'
+        ]
+      },
+      {
+        ver: 'v2.0.5',
+        date: 'Nov 2026',
+        title: 'Proxy, TikTok, Games & Roblox Hub Fixes',
+        items: [
+          'Fixed Scramjet Wisp DNS auto-fallback when custom UDP DNS is unreachable',
+          'Fixed Ultraviolet cookie Date hydration so TikTok loads and plays cleanly',
+          'Fixed Roblox Step 2 sign-in service worker claim, Trending charts & direct Cloud Play',
+          'Removed StreamEx, filtered Discord promo cards from Games, and added Load More for all 877 games'
+        ]
+      }
+    ];
+    ctx.openModal(`
+      <div class="modal-head">
+        <span>What's New in Astra</span>
+        <button type="button" class="tb-icon-btn" id="mClose">✕</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;max-height:60vh;overflow:auto;padding-right:2px;">
+        ${entries.map((e) => `
+          <div style="padding:12px 14px;border-radius:12px;background:var(--bg-2-base);border:1px solid var(--border-3);display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="badge-pill">${ctx.escapeHtml(e.ver)}</span>
+                <strong style="font-size:13.5px;color:var(--bright-text);">${ctx.escapeHtml(e.title)}</strong>
+              </div>
+              <span style="font-size:11.5px;color:var(--text-muted);">${ctx.escapeHtml(e.date)}</span>
+            </div>
+            <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--text);line-height:1.45;">
+              ${e.items.map((it) => `<li>${ctx.escapeHtml(it)}</li>`).join('')}
+            </ul>
+          </div>
+        `).join('')}
+      </div>
+    `, (card) => {
+      card.querySelector('#mClose').onclick = ctx.closeModal;
+    });
+  });
 
   // Live time + date, sitting in the gap between the wordmark and the notes
   const updateClock = () => {

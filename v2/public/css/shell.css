@@ -30,17 +30,50 @@
  * there: no slide, no zoom, no bounce. Route pages, the browser stage and the
  * proxied site inside it all use the same timing, so every page you enter
  * fades in the same way. */
-@keyframes astraFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+@keyframes astraMorphIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modalMorphIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 #routeMount.view-enter {
-  animation: astraFadeIn 0.24s cubic-bezier(0.33, 0.7, 0.4, 1) both;
+  animation: astraMorphIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .browse-stage.visible {
-  animation: astraFadeIn 0.24s cubic-bezier(0.33, 0.7, 0.4, 1) both;
+  animation: astraMorphIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal-backdrop.open .modal-card {
+  animation: modalMorphIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rail-btn, .tab-pill, .btn, .tb-icon-btn {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.22s ease;
+}
+.rail-btn:active, .btn:active, .tb-icon-btn:active {
+  transform: scale(0.94);
+}
+@media (prefers-reduced-motion: reduce) {
+  #routeMount.view-enter, .browse-stage.visible, .modal-backdrop.open .modal-card {
+    animation: none;
+  }
 }
 
 /* The shell comes up once when the app opens. */
