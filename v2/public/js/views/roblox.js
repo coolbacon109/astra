@@ -429,16 +429,17 @@ export async function mount(container, ctx) {
     if (loginFrame) {
       const targetUrl = loginFrame.dataset.target || ROBLOX_LOGIN;
       (async () => {
-        let ready = false;
-        try { ready = await ensureProxyRuntimeReady(); } catch {}
-        for (let i = 0; i < 24 && !navigator.serviceWorker.controller; i++) {
-          await new Promise((r) => setTimeout(r, 150));
+        try { await ensureProxyRuntimeReady(); } catch {}
+        if (!navigator.serviceWorker?.controller && navigator.serviceWorker?.getRegistration) {
+          try {
+            const reg = await navigator.serviceWorker.getRegistration('/');
+            reg?.active?.postMessage({ type: 'CLAIM_CLIENTS' });
+          } catch {}
+          for (let i = 0; i < 12 && !navigator.serviceWorker.controller; i++) {
+            await new Promise((r) => setTimeout(r, 150));
+          }
         }
         if (!document.body.contains(loginFrame) || state.step !== 2) return;
-        if (!ready || !navigator.serviceWorker.controller) {
-          setNote('The sign in could not start. Reload this page once and it will work.');
-          return;
-        }
         loginFrame.src = buildProxyUrl(targetUrl, state.loginEngine);
         setNote('Waiting for Roblox to finish signing you in.');
         startLoginWatch();

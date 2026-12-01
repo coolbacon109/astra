@@ -170,6 +170,7 @@ export async function ensureProxyRuntimeReady(browserFrameEl = null) {
           }
           await navigator.serviceWorker.ready;
           if (!navigator.serviceWorker.controller) {
+            try { reg.active?.postMessage({ type: 'CLAIM_CLIENTS' }); } catch {}
             await new Promise((r) => {
               navigator.serviceWorker.addEventListener('controllerchange', r, { once: true });
               setTimeout(r, 2000);

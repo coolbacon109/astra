@@ -4164,6 +4164,8 @@ self.addEventListener('message', (event) => {
     };
   } else if (event && event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
+  } else if (event && event.data && event.data.type === 'CLAIM_CLIENTS') {
+    try { self.clients.claim(); } catch {}
   } else if (event && event.data && event.data.type === 'astra-get-roblox-cookie' && event.ports && event.ports[0]) {
     event.waitUntil((async () => {
       try {
