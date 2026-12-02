@@ -30,12 +30,12 @@
       <stop offset="100%" stop-color="#818cf8" stop-opacity="0.24" />
     </linearGradient>
 
-    <!-- Split ellipse cleanly behind & in front of the 4-point star -->
+    <!-- Split ellipse cleanly along its rotated major axis (-22 deg) -->
     <clipPath id="backRing">
-      <path d="M 0 0 L 256 0 L 256 84 L 0 172 Z" />
+      <path d="M 0 0 L 256 0 L 256 76 L 0 180 Z" />
     </clipPath>
     <clipPath id="frontRing">
-      <path d="M 0 172 L 256 84 L 256 256 L 0 256 Z" />
+      <path d="M 0 180 L 256 76 L 256 256 L 0 256 Z" />
     </clipPath>
 
     <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
@@ -65,13 +65,15 @@
     <path d="M 0 -28 L 28 0 L 0 28 L -28 0 Z" fill="#ffffff" opacity="0.45" />
   </g>
 
-  <!-- Front Half of Orbital Ring (wraps over star) -->
-  <g clip-path="url(#frontRing)" filter="url(#glow)">
-    <ellipse cx="128" cy="128" rx="96" ry="26" transform="rotate(-22 128 128)" stroke="url(#ringGrad)" stroke-width="5.5" />
+  <!-- Front Half of Orbital Ring (wraps over star; filter on outer group so glow isn't clipped) -->
+  <g filter="url(#glow)">
+    <g clip-path="url(#frontRing)">
+      <ellipse cx="128" cy="128" rx="96" ry="26" transform="rotate(-22 128 128)" stroke="url(#ringGrad)" stroke-width="5.5" />
+    </g>
   </g>
 
-  <!-- Orbiting Micro-Star Node -->
-  <circle cx="212" cy="96" r="4.5" fill="#ffffff" filter="url(#glow)">
+  <!-- Orbiting Micro-Star Node sitting directly on the ellipse -->
+  <circle cx="217" cy="92" r="4.5" fill="#ffffff" filter="url(#glow)">
     <animate attributeName="opacity" values="0.6;1;0.6" dur="2.4s" repeatCount="indefinite" />
   </circle>
 </svg>
