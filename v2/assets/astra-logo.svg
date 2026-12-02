@@ -1,75 +1,109 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
   <defs>
-    <radialGradient id="astraBg" cx="35%" cy="25%" r="85%">
-      <stop offset="0%" stop-color="#181924" />
-      <stop offset="55%" stop-color="#0b0c12" />
-      <stop offset="100%" stop-color="#050507" />
+    <!-- Deep obsidian cosmic backdrop -->
+    <radialGradient id="voidCore" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#1e1b38" />
+      <stop offset="45%" stop-color="#0d0d16" />
+      <stop offset="100%" stop-color="#040406" />
     </radialGradient>
-    <linearGradient id="astraMetal" x1="48" y1="40" x2="208" y2="216" gradientUnits="userSpaceOnUse">
+
+    <!-- Nebula accent glow -->
+    <radialGradient id="nebulaGlow" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.34" />
+      <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Chrome / ice-silver blade gradients -->
+    <linearGradient id="bladeLeft" x1="56" y1="42" x2="132" y2="210" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="55%" stop-color="#e3e6f5" />
-      <stop offset="100%" stop-color="#9ca3c9" />
+      <stop offset="48%" stop-color="#dbeafe" />
+      <stop offset="100%" stop-color="#818cf8" />
     </linearGradient>
-    <linearGradient id="astraOrbit" x1="36" y1="164" x2="220" y2="96" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.1" />
-      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.95" />
-      <stop offset="100%" stop-color="#a5b4fc" stop-opacity="0.2" />
+    <linearGradient id="bladeRight" x1="128" y1="42" x2="204" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8fafc" />
+      <stop offset="52%" stop-color="#c7d2fe" />
+      <stop offset="100%" stop-color="#6366f1" />
     </linearGradient>
-    <linearGradient id="astraBorder" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24" />
-      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.05" />
+
+    <!-- Plasma orbital ring gradients -->
+    <linearGradient id="ringA" x1="24" y1="176" x2="232" y2="80" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0" />
+      <stop offset="30%" stop-color="#38bdf8" stop-opacity="0.85" />
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="1" />
+      <stop offset="80%" stop-color="#a855f7" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0" />
     </linearGradient>
-    <filter id="astraGlow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="5" result="blur" />
+    <linearGradient id="ringB" x1="28" y1="88" x2="228" y2="168" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0" />
+      <stop offset="50%" stop-color="#e0e7ff" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Outer glassmorphic bevel border -->
+    <linearGradient id="rimStroke" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.34" />
+      <stop offset="45%" stop-color="#818cf8" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.28" />
+    </linearGradient>
+
+    <filter id="softBloom" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="5.5" result="b" />
       <feMerge>
-        <feMergeNode in="blur" />
+        <feMergeNode in="b" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <filter id="starBloom" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="7" result="b" />
+      <feMerge>
+        <feMergeNode in="b" />
         <feMergeNode in="SourceGraphic" />
       </feMerge>
     </filter>
   </defs>
 
-  <!-- Obsidian Squircle Base -->
-  <rect x="10" y="10" width="236" height="236" rx="56" fill="url(#astraBg)" stroke="url(#astraBorder)" stroke-width="2" />
+  <!-- Obsidian Squircle Shell -->
+  <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#voidCore)" stroke="url(#rimStroke)" stroke-width="2" />
+  <rect x="14" y="14" width="228" height="228" rx="52" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1" />
 
-  <!-- Subtle Ambient Halo -->
-  <circle cx="128" cy="122" r="76" fill="#ffffff" opacity="0.03" />
+  <!-- Cosmic Nebula + Micro Starfield -->
+  <circle cx="128" cy="126" r="98" fill="url(#nebulaGlow)" />
+  <g fill="#ffffff" opacity="0.55">
+    <circle cx="52" cy="58" r="1.4" />
+    <circle cx="206" cy="54" r="1.6" />
+    <circle cx="44" cy="196" r="1.2" />
+    <circle cx="210" cy="194" r="1.4" />
+    <circle cx="182" cy="40" r="1" opacity="0.6" />
+    <circle cx="76" cy="214" r="1.1" opacity="0.6" />
+  </g>
 
-  <!-- Back Half of Orbital Ring -->
-  <path
-    d="M 44 154 C 72 114, 152 84, 212 104"
-    stroke="url(#astraOrbit)"
-    stroke-width="4.5"
-    stroke-linecap="round"
-    opacity="0.45"
-  />
+  <!-- Secondary Counter-Orbit -->
+  <ellipse cx="128" cy="134" rx="92" ry="30" transform="rotate(20 128 134)" stroke="url(#ringB)" stroke-width="2.2" stroke-dasharray="10 8" />
 
-  <!-- Geometric A Monogram -->
-  <path
-    d="M 128 46 L 64 204 H 90 L 128 106 L 166 204 H 192 L 128 46 Z"
-    fill="url(#astraMetal)"
-  />
+  <!-- Back Half of Primary Orbit -->
+  <path d="M 32 162 C 62 110, 158 76, 224 102" stroke="url(#ringA)" stroke-width="3.5" stroke-linecap="round" opacity="0.38" />
 
-  <!-- Crossbar Cutout / Accent -->
-  <path
-    d="M 94 156 H 162"
-    stroke="url(#astraMetal)"
-    stroke-width="14"
-    stroke-linecap="round"
-  />
+  <!-- Split-Blade Futuristic "A" Monogram -->
+  <!-- Left Wing -->
+  <path d="M 126 38 L 54 206 L 84 206 L 126 102 Z" fill="url(#bladeLeft)" />
+  <!-- Right Wing -->
+  <path d="M 130 38 L 202 206 L 172 206 L 130 102 Z" fill="url(#bladeRight)" />
+  <!-- Inner Energy Chevron Core -->
+  <path d="M 88 164 L 128 138 L 168 164 L 156 176 L 128 156 L 100 176 Z" fill="#ffffff" opacity="0.9" filter="url(#softBloom)" />
 
-  <!-- Front Sweeping Orbital Arc -->
-  <path
-    d="M 38 158 C 82 186, 178 154, 218 100"
-    stroke="url(#astraOrbit)"
-    stroke-width="5.5"
-    stroke-linecap="round"
-    filter="url(#astraGlow)"
-  />
+  <!-- Front Sweeping Plasma Orbit -->
+  <path d="M 28 164 C 78 198, 184 164, 228 96" stroke="url(#ringA)" stroke-width="5" stroke-linecap="round" filter="url(#softBloom)" />
 
-  <!-- 4-Point Astra Star Spark -->
-  <path
-    d="M 128 78 Q 128 102 152 102 Q 128 102 128 126 Q 128 102 104 102 Q 128 102 128 78 Z"
-    fill="#ffffff"
-    filter="url(#astraGlow)"
-  />
+  <!-- Orbiting Satellite Node -->
+  <circle cx="212" cy="116" r="4.5" fill="#ffffff" filter="url(#starBloom)">
+    <animate attributeName="opacity" values="0.65;1;0.65" dur="2.6s" repeatCount="indefinite" />
+  </circle>
+
+  <!-- Apex Supernova 4-Point Star -->
+  <g transform="translate(128 74)" filter="url(#starBloom)">
+    <path d="M 0 -24 Q 0 0 24 0 Q 0 0 0 24 Q 0 0 -24 0 Q 0 0 0 -24 Z" fill="#ffffff">
+      <animateTransform attributeName="transform" type="scale" values="0.94;1.08;0.94" dur="3.2s" repeatCount="indefinite" />
+    </path>
+  </g>
 </svg>
