@@ -95,7 +95,7 @@ export async function mount(container, ctx) {
           <button type="button" class="btn" id="mpSleepBtn" style="height:30px;padding:0 9px;font-size:12px;" title="Sleep Timer">Sleep</button>
           <button type="button" class="btn" id="mpQueueBtn" style="height:30px;padding:0 11px;font-size:12px;">Queue</button>
           <button type="button" class="btn" id="mpLyricsBtn" style="height:30px;padding:0 11px;font-size:12px;">Lyrics</button>
-          <button type="button" class="btn music-boost-btn" id="mpBoostBtn" style="height:30px;padding:0 9px;font-size:12px;" title="Volume Booster &amp; Extensions">🔊 100%</button>
+          <button type="button" class="btn music-boost-btn" id="mpBoostBtn" style="height:30px;padding:0 9px;font-size:12px;" title="Volume Booster &amp; Extensions">Boost 100%</button>
           <input type="range" class="music-range" id="mpVolBar" min="0" max="100" value="85" style="max-width:90px;" title="Volume" />
           <button type="button" class="music-exit-pill" id="mpExitBtn" title="Stop &amp; unload track">✕ Exit</button>
         </div>
@@ -427,7 +427,7 @@ export async function mount(container, ctx) {
             <div class="music-hero-actions">
               <button type="button" class="btn btn-accent" id="heroPlayBtn">${st.paused ? '▶ Resume' : '⏸ Pause'}</button>
               <button type="button" class="btn" id="heroLyricsBtn">Lyrics</button>
-              <button type="button" class="btn" id="heroBoostBtn">🔊 Boost ${getExtensions().volumeBoost}%</button>
+              <button type="button" class="btn" id="heroBoostBtn">Boost ${getExtensions().volumeBoost}%</button>
             </div>
           </div>
         </div>
@@ -801,10 +801,10 @@ export async function mount(container, ctx) {
     const b1 = container.querySelector('#mpBoostBtn');
     const b2 = container.querySelector('#heroBoostBtn');
     if (b1) {
-      b1.textContent = `🔊 ${ext.volumeBoost}%`;
+      b1.textContent = `Boost ${ext.volumeBoost}%`;
       b1.classList.toggle('btn-accent', ext.volumeBoost > 100 || ext.bassBoost);
     }
-    if (b2) b2.textContent = `🔊 Boost ${ext.volumeBoost}%`;
+    if (b2) b2.textContent = `Boost ${ext.volumeBoost}%`;
   };
   syncBoostLabels();
   const onExtChanged = () => syncBoostLabels();

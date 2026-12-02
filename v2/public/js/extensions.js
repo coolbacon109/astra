@@ -204,7 +204,7 @@ export function openExtensionsModal({ openModal, closeModal, showToast }) {
       <div class="ext-card ext-card-boost">
         <div class="ext-card-head">
           <div>
-            <div class="ext-card-title">🔊 Volume Booster</div>
+            <div class="ext-card-title">Volume Booster</div>
             <div class="ext-card-sub">Boost audio up to 400% on Music &amp; proxied sites</div>
           </div>
           <span class="ext-boost-pill" id="extBoostReadout">${s.volumeBoost}%</span>
@@ -221,7 +221,7 @@ export function openExtensionsModal({ openModal, closeModal, showToast }) {
 
       <label class="ext-card ext-toggle-card">
         <div>
-          <div class="ext-card-title">🌙 Force Dark Mode</div>
+          <div class="ext-card-title">Force Dark Mode</div>
           <div class="ext-card-sub">Invert bright white sites inside the proxy</div>
         </div>
         <input type="checkbox" class="ext-switch" id="extDarkChk" ${s.forceDark ? 'checked' : ''} />
@@ -229,7 +229,7 @@ export function openExtensionsModal({ openModal, closeModal, showToast }) {
 
       <label class="ext-card ext-toggle-card">
         <div>
-          <div class="ext-card-title">🛡️ Ad &amp; Popup Shield</div>
+          <div class="ext-card-title">Ad &amp; Popup Shield</div>
           <div class="ext-card-sub">Hide ad banners &amp; tracking frames in pages</div>
         </div>
         <input type="checkbox" class="ext-switch" id="extAdChk" ${s.adShield ? 'checked' : ''} />
@@ -237,7 +237,7 @@ export function openExtensionsModal({ openModal, closeModal, showToast }) {
 
       <label class="ext-card ext-toggle-card">
         <div>
-          <div class="ext-card-title">📊 FPS &amp; Boost HUD</div>
+          <div class="ext-card-title">FPS &amp; Boost HUD</div>
           <div class="ext-card-sub">Show live FPS &amp; volume boost overlay while browsing</div>
         </div>
         <input type="checkbox" class="ext-switch" id="extHudChk" ${s.fpsHud ? 'checked' : ''} />

@@ -40,15 +40,17 @@ export async function mount(container, ctx) {
   const userName = ctx.appState.user?.displayName || ctx.appState.user?.username || '';
   const greeting = getTimeGreeting(userName);
   const STAR_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent);flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>`;
+  const SCREEN_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`;
+  const EDIT_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
 
   container.innerHTML = `
-    <div style="display:flex;height:100%;min-height:0;overflow:hidden;">
+    <div style="display:flex;margin:-16px -20px;height:calc(100% + 32px);min-height:0;overflow:hidden;">
       <aside id="aiSidebar" style="width:248px;flex-shrink:0;border-right:1px solid var(--border-4);background:color-mix(in srgb,var(--bg-1-base) 86%,transparent);display:flex;flex-direction:column;padding:12px 10px;gap:10px;">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 6px;">
           <div style="display:flex;align-items:center;gap:7px;font-size:14px;font-weight:800;color:var(--bright-text);">
             ${STAR_SVG}<span>Astra AI</span>
           </div>
-          <button type="button" class="tb-icon-btn" id="aiNewChatBtn" title="New Chat" style="width:28px;height:28px;">✎</button>
+          <button type="button" class="tb-icon-btn" id="aiNewChatBtn" title="New Chat" style="width:28px;height:28px;">${EDIT_SVG}</button>
         </div>
         <input type="text" id="aiSearchInput" class="field-input" placeholder="Search chats..." style="height:32px;font-size:12px;border-radius:9px;" />
         <div style="font-size:10.5px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-muted);padding:2px 6px 0;">Chats</div>
@@ -71,7 +73,7 @@ export async function mount(container, ctx) {
             <button type="button" class="tb-icon-btn" id="aiToggleSideBtn" title="Toggle sidebar">☰</button>
             <span id="aiChatTitle" style="font-size:13.5px;font-weight:700;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Welcome to Astra AI.</span>
           </div>
-          <button type="button" class="btn" id="aiShareScreenBtn" style="height:30px;padding:0 11px;font-size:12px;border-radius:999px;" title="Share screen">🖥️ Share Screen</button>
+          <button type="button" class="btn" id="aiShareScreenBtn" style="height:30px;padding:0 11px;font-size:12px;border-radius:999px;gap:6px;" title="Share screen">${SCREEN_SVG}<span>Share Screen</span></button>
         </div>
 
         <div id="aiScreenBar" style="display:none;align-items:center;gap:12px;padding:8px 12px;border-radius:14px;max-width:820px;width:100%;margin:0 auto 8px;background:color-mix(in srgb,var(--accent) 10%,var(--bg-2-base));border:1px solid color-mix(in srgb,var(--accent) 36%,transparent);">
@@ -100,7 +102,7 @@ export async function mount(container, ctx) {
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
               <div style="display:flex;align-items:center;gap:4px;">
                 <button type="button" class="tb-icon-btn" id="aiAttachBtn" title="Attach image" style="width:30px;height:30px;border-radius:8px;font-size:16px;">+</button>
-                <button type="button" class="tb-icon-btn" id="aiQuickScreenBtn" title="Share screen" style="width:30px;height:30px;border-radius:8px;font-size:14px;">🖥️</button>
+                <button type="button" class="tb-icon-btn" id="aiQuickScreenBtn" title="Share screen" style="width:30px;height:30px;border-radius:8px;">${SCREEN_SVG}</button>
               </div>
               <div style="display:flex;align-items:center;gap:6px;">
                 <button type="button" id="aiModelBtn" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--border-4);background:#202028;color:var(--bright-text);font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
@@ -292,7 +294,7 @@ export async function mount(container, ctx) {
     if (screenBar) screenBar.style.display = 'none';
     if (shareBtn) {
       shareBtn.classList.remove('btn-accent');
-      shareBtn.textContent = '🖥️ Share Screen';
+      shareBtn.innerHTML = `${SCREEN_SVG}<span>Share Screen</span>`;
     }
   }
 
@@ -325,7 +327,7 @@ export async function mount(container, ctx) {
       if (screenBar) screenBar.style.display = 'flex';
       if (shareBtn) {
         shareBtn.classList.add('btn-accent');
-        shareBtn.textContent = '🖥️ Sharing';
+        shareBtn.innerHTML = `${SCREEN_SVG}<span>Sharing</span>`;
       }
     } catch {
       ctx.showToast('Screen share cancelled');

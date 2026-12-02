@@ -23,7 +23,7 @@ export async function mount(container, ctx) {
             <div style="font-size:12.5px;font-weight:700;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="chatMeName">${ctx.escapeHtml(ctx.appState.user?.displayName || ctx.appState.user?.username || 'user')}</div>
             <div style="font-size:10.5px;color:var(--text-muted);">online</div>
           </div>
-          <button type="button" class="tb-icon-btn" id="chatMembersToggleBtn" title="Toggle Members">👥</button>
+          <button type="button" class="tb-icon-btn" id="chatMembersToggleBtn" title="Toggle Members"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></button>
         </div>
       </aside>
 
@@ -35,7 +35,7 @@ export async function mount(container, ctx) {
             <span id="chatChTopic" style="font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;">
-            <button type="button" class="btn" id="chatLinksBtn" style="height:26px;padding:0 10px;font-size:11.5px;" title="Auto-collect &amp; extract non-social website links">🔗 Links</button>
+            <button type="button" class="btn" id="chatLinksBtn" style="height:26px;padding:0 10px;font-size:11.5px;gap:5px;" title="Auto-collect &amp; extract non-social website links"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Links</span></button>
             <span id="chatWsPill" class="badge-pill">connecting</span>
           </div>
         </div>
