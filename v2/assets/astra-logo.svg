@@ -1,27 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
   <defs>
-    <radialGradient id="bgGrad" cx="50%" cy="28%" r="78%">
+    <radialGradient id="bgGrad" cx="50%" cy="32%" r="76%">
       <stop offset="0%" stop-color="#19192b" />
       <stop offset="55%" stop-color="#0b0b12" />
       <stop offset="100%" stop-color="#050508" />
     </radialGradient>
 
-    <radialGradient id="auraGrad" cx="50%" cy="48%" r="44%">
-      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.26" />
-      <stop offset="65%" stop-color="#38bdf8" stop-opacity="0.07" />
+    <radialGradient id="auraGrad" cx="50%" cy="50%" r="44%">
+      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.32" />
+      <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.1" />
       <stop offset="100%" stop-color="#000000" stop-opacity="0" />
     </radialGradient>
 
-    <linearGradient id="aGrad" x1="128" y1="48" x2="128" y2="208" gradientUnits="userSpaceOnUse">
+    <linearGradient id="starGrad" x1="56" y1="56" x2="200" y2="200" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="65%" stop-color="#e8ecfb" />
+      <stop offset="55%" stop-color="#eef2ff" />
       <stop offset="100%" stop-color="#a5b4fc" />
-    </linearGradient>
-
-    <linearGradient id="orbitGrad" x1="34" y1="170" x2="222" y2="100" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#38bdf8" />
-      <stop offset="50%" stop-color="#ffffff" />
-      <stop offset="100%" stop-color="#818cf8" />
     </linearGradient>
 
     <linearGradient id="bevelGrad" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
@@ -30,15 +24,8 @@
       <stop offset="100%" stop-color="#818cf8" stop-opacity="0.22" />
     </linearGradient>
 
-    <clipPath id="frontOrbitClip">
-      <path d="M 0 138 L 256 96 L 256 256 L 0 256 Z" />
-    </clipPath>
-    <clipPath id="backOrbitClip">
-      <path d="M 0 0 L 256 0 L 256 96 L 0 138 Z" />
-    </clipPath>
-
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="4" result="blur" />
+    <filter id="starGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="6" result="blur" />
       <feMerge>
         <feMergeNode in="blur" />
         <feMergeNode in="SourceGraphic" />
@@ -48,30 +35,12 @@
 
   <!-- Obsidian Squircle -->
   <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#bgGrad)" stroke="url(#bevelGrad)" stroke-width="2" />
-  <circle cx="128" cy="126" r="90" fill="url(#auraGrad)" />
+  <circle cx="128" cy="128" r="88" fill="url(#auraGrad)" />
 
-  <!-- Back half of orbital ring -->
-  <g clip-path="url(#backOrbitClip)" opacity="0.32">
-    <ellipse cx="128" cy="144" rx="92" ry="25" transform="rotate(-15 128 144)" stroke="url(#orbitGrad)" stroke-width="4.5" />
-  </g>
-
-  <!-- Clean, Bold, Perfectly Proportioned Geometric "A" -->
-  <path
-    fill-rule="evenodd"
-    clip-rule="evenodd"
-    d="M 114 50 L 142 50 L 198 206 L 168 206 L 156 172 L 100 172 L 88 206 L 58 206 Z M 128 84 L 108 146 L 148 146 Z"
-    fill="url(#aGrad)"
-  />
-
-  <!-- Front half of orbital ring -->
-  <g clip-path="url(#frontOrbitClip)" filter="url(#glow)">
-    <ellipse cx="128" cy="144" rx="92" ry="25" transform="rotate(-15 128 144)" stroke="url(#orbitGrad)" stroke-width="5" />
-  </g>
-
-  <!-- Crisp 4-point Astra Star right on the top-right corner -->
-  <g transform="translate(204 52)" filter="url(#glow)">
-    <path d="M 0 -22 Q 0 0 22 0 Q 0 0 0 22 Q 0 0 -22 0 Q 0 0 0 -22 Z" fill="#ffffff">
-      <animateTransform attributeName="transform" type="scale" values="0.9;1.08;0.9" dur="3s" repeatCount="indefinite" />
+  <!-- Centered 4-Point Astra Star -->
+  <g transform="translate(128 128)" filter="url(#starGlow)">
+    <path d="M 0 -84 Q 0 0 84 0 Q 0 0 0 84 Q 0 0 -84 0 Q 0 0 0 -84 Z" fill="url(#starGrad)">
+      <animateTransform attributeName="transform" type="scale" values="0.96;1.04;0.96" dur="3.4s" repeatCount="indefinite" />
     </path>
   </g>
 </svg>
