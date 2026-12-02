@@ -187,15 +187,14 @@ export async function mount(container, ctx) {
       return;
     }
 
+    const STAR_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent);flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>`;
     msgsEl.innerHTML = msgs.map((m) => {
       const isUser = m.role === 'user';
-      return `
-        <div style="align-self:${isUser ? 'flex-end' : 'flex-start'};max-width:${isUser ? '78%' : '88%'};padding:${isUser ? '10px 14px' : '12px 16px'};border-radius:16px;background:${isUser ? 'color-mix(in srgb,var(--accent) 18%,var(--bg-3-base))' : 'color-mix(in srgb,var(--bg-2-base) 80%,transparent)'};border:1px solid ${isUser ? 'color-mix(in srgb,var(--accent) 36%,transparent)' : 'var(--border-4)'};color:var(--bright-text);font-size:13.8px;line-height:1.58;word-break:break-word;">
-          <div style="font-size:10.5px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;">${isUser ? 'You' : '✦ Astra AI'}</div>
-          <div>${isUser ? ctx.escapeHtml(m.text) : formatAiText(m.text)}</div>
-        </div>
-      `;
-    }).join('') + (busy ? `<div style="align-self:flex-start;padding:10px 14px;border-radius:14px;background:var(--bg-2-base);border:1px solid var(--border-4);color:var(--text-muted);font-size:13px;">✦ Thinking...</div>` : '');
+      if (isUser) {
+        return `<div style="align-self:flex-end;max-width:76%;padding:10px 14px;border-radius:16px;background:color-mix(in srgb,var(--accent) 18%,var(--bg-3-base));border:1px solid color-mix(in srgb,var(--accent) 36%,transparent);color:var(--bright-text);font-size:13.8px;line-height:1.5;word-break:break-word;white-space:pre-wrap;">${ctx.escapeHtml(m.text)}</div>`;
+      }
+      return `<div style="align-self:flex-start;max-width:88%;padding:12px 16px;border-radius:16px;background:color-mix(in srgb,var(--bg-2-base) 82%,transparent);border:1px solid var(--border-4);color:var(--bright-text);font-size:13.8px;line-height:1.58;word-break:break-word;"><div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;">${STAR_SVG}<span style="font-size:11.5px;font-weight:700;color:var(--text-muted);">Astra AI</span></div><div>${formatAiText(m.text)}</div></div>`;
+    }).join('') + (busy ? `<div style="align-self:flex-start;display:flex;align-items:center;gap:7px;padding:10px 14px;border-radius:14px;background:var(--bg-2-base);border:1px solid var(--border-4);color:var(--text-muted);font-size:13px;">${STAR_SVG}<span>Thinking...</span></div>` : '');
     msgsEl.scrollTop = msgsEl.scrollHeight;
   }
 
@@ -392,8 +391,13 @@ export async function mount(container, ctx) {
         })
       });
       const j = await r.json().catch(() => ({}));
+      if (r.status === 401) {
+        ctx.showToast('Session expired — reload and sign in again');
+      }
       if (j && j.usage) updateUsageUi(j.usage);
-      const reply = (r.ok && j && j.ok && j.reply) ? j.reply : (j.error || `Error (${r.status})`);
+      const reply = (r.ok && j && j.ok && j.reply)
+        ? j.reply
+        : (r.status === 401 ? 'Your session expired after a server update. Reload the page and sign back in to continue.' : (j.error || `Error (${r.status})`));
       cur.messages.push({ role: 'model', text: reply, reasoning_details: j.reasoning_details || undefined });
       cur.updatedAt = Date.now();
       saveThreadsToServer();
