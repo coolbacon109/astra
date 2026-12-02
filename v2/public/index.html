@@ -23,12 +23,9 @@
   <div class="auth-gate" id="authGate">
     <form class="auth-card" id="authForm">
       <div style="display:flex;align-items:center;justify-content:space-between;">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <img src="/assets/astra-logo.svg" alt="Astra" style="width:36px;height:36px;border-radius:10px;flex-shrink:0;" />
-          <div>
-            <div style="font-size:21px;font-weight:800;letter-spacing:-0.02em;color:var(--bright-text);">astra</div>
-            <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">sign in to sync cookies, music &amp; chat</div>
-          </div>
+        <div>
+          <div style="font-size:21px;font-weight:800;letter-spacing:-0.02em;color:var(--bright-text);">astra</div>
+          <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">sign in to sync cookies, music &amp; chat</div>
         </div>
         <button type="button" class="tb-icon-btn" id="openCloakBtn" title="Switch to Clever Cloak">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -47,10 +44,6 @@
   <div class="astra-shell hidden" id="astraShell">
     <aside class="rail" id="sideRail">
       <div class="rail-group">
-        <button type="button" class="rail-btn" id="railBrandBtn" title="Astra Home" style="padding:4px;" onclick="document.querySelector('.rail-btn[data-route=\'/h\']')?.click()">
-          <img src="/assets/astra-logo.svg" alt="Astra" style="width:28px;height:28px;border-radius:8px;display:block;" />
-        </button>
-        <div class="rail-divider"></div>
         <button type="button" class="rail-btn" data-route="/h" title="Home">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1V9.5z"/></svg>
         </button>

@@ -38,7 +38,7 @@
       <path d="M 0 180 L 256 76 L 256 256 L 0 256 Z" />
     </clipPath>
 
-    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
       <feGaussianBlur stdDeviation="5.5" result="blur" />
       <feMerge>
         <feMergeNode in="blur" />
