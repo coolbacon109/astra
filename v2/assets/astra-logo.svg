@@ -1,52 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
   <defs>
-    <!-- Deep obsidian cosmic base -->
-    <radialGradient id="bgGrad" cx="50%" cy="30%" r="78%">
-      <stop offset="0%" stop-color="#171728" />
+    <radialGradient id="bgGrad" cx="50%" cy="28%" r="78%">
+      <stop offset="0%" stop-color="#19192b" />
       <stop offset="55%" stop-color="#0b0b12" />
       <stop offset="100%" stop-color="#050508" />
     </radialGradient>
 
-    <!-- Subtle ambient aura behind emblem -->
     <radialGradient id="auraGrad" cx="50%" cy="48%" r="44%">
-      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.28" />
-      <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.08" />
+      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.26" />
+      <stop offset="65%" stop-color="#38bdf8" stop-opacity="0.07" />
       <stop offset="100%" stop-color="#000000" stop-opacity="0" />
     </radialGradient>
 
-    <!-- Crisp metallic chrome-to-silver gradient for the unified A -->
-    <linearGradient id="aFill" x1="64" y1="42" x2="192" y2="206" gradientUnits="userSpaceOnUse">
+    <linearGradient id="aGrad" x1="128" y1="48" x2="128" y2="208" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="52%" stop-color="#e5e9f7" />
-      <stop offset="100%" stop-color="#9aa6d6" />
+      <stop offset="65%" stop-color="#e8ecfb" />
+      <stop offset="100%" stop-color="#a5b4fc" />
     </linearGradient>
 
-    <!-- Inner facet shading for depth -->
-    <linearGradient id="aShade" x1="128" y1="42" x2="196" y2="206" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.12" />
-      <stop offset="100%" stop-color="#4f46e5" stop-opacity="0.28" />
-    </linearGradient>
-
-    <!-- Continuous orbital ring gradient -->
-    <linearGradient id="orbitGrad" x1="32" y1="168" x2="224" y2="104" gradientUnits="userSpaceOnUse">
+    <linearGradient id="orbitGrad" x1="34" y1="170" x2="222" y2="100" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#38bdf8" />
       <stop offset="50%" stop-color="#ffffff" />
       <stop offset="100%" stop-color="#818cf8" />
     </linearGradient>
 
-    <!-- Squircle glass bevel -->
     <linearGradient id="bevelGrad" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28" />
-      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.08" />
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.07" />
       <stop offset="100%" stop-color="#818cf8" stop-opacity="0.22" />
     </linearGradient>
 
-    <!-- Clip front half of the orbital ellipse so it wraps cleanly around the A -->
     <clipPath id="frontOrbitClip">
-      <path d="M 0 132 L 256 96 L 256 256 L 0 256 Z" />
+      <path d="M 0 138 L 256 96 L 256 256 L 0 256 Z" />
     </clipPath>
     <clipPath id="backOrbitClip">
-      <path d="M 0 0 L 256 0 L 256 96 L 0 132 Z" />
+      <path d="M 0 0 L 256 0 L 256 96 L 0 138 Z" />
     </clipPath>
 
     <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
@@ -60,36 +48,30 @@
 
   <!-- Obsidian Squircle -->
   <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#bgGrad)" stroke="url(#bevelGrad)" stroke-width="2" />
-  <circle cx="128" cy="124" r="92" fill="url(#auraGrad)" />
+  <circle cx="128" cy="126" r="90" fill="url(#auraGrad)" />
 
-  <!-- Back half of continuous orbital ring (behind A) -->
-  <g clip-path="url(#backOrbitClip)" opacity="0.38">
-    <ellipse cx="128" cy="136" rx="92" ry="26" transform="rotate(-16 128 136)" stroke="url(#orbitGrad)" stroke-width="4.5" />
+  <!-- Back half of orbital ring -->
+  <g clip-path="url(#backOrbitClip)" opacity="0.32">
+    <ellipse cx="128" cy="144" rx="92" ry="25" transform="rotate(-15 128 144)" stroke="url(#orbitGrad)" stroke-width="4.5" />
   </g>
 
-  <!-- Unified Geometric "A" (all vertices mathematically connected, evenodd cutout) -->
+  <!-- Clean, Bold, Perfectly Proportioned Geometric "A" -->
   <path
     fill-rule="evenodd"
     clip-rule="evenodd"
-    d="M 128 40 L 196 206 L 166 206 L 151 168 L 105 168 L 90 206 L 60 206 Z M 128 96 L 113 144 L 143 144 Z"
-    fill="url(#aFill)"
+    d="M 114 50 L 142 50 L 198 206 L 168 206 L 156 172 L 100 172 L 88 206 L 58 206 Z M 128 84 L 108 146 L 148 146 Z"
+    fill="url(#aGrad)"
   />
 
-  <!-- Subtle right-facet bevel for 3D dimension -->
-  <path
-    d="M 128 40 L 196 206 L 166 206 L 128 96 Z"
-    fill="url(#aShade)"
-  />
-
-  <!-- Front half of continuous orbital ring (wraps over A) -->
+  <!-- Front half of orbital ring -->
   <g clip-path="url(#frontOrbitClip)" filter="url(#glow)">
-    <ellipse cx="128" cy="136" rx="92" ry="26" transform="rotate(-16 128 136)" stroke="url(#orbitGrad)" stroke-width="5" />
+    <ellipse cx="128" cy="144" rx="92" ry="25" transform="rotate(-15 128 144)" stroke="url(#orbitGrad)" stroke-width="5" />
   </g>
 
-  <!-- Crisp 4-point Astra Star centered in the upper A apex -->
-  <g transform="translate(128 124)" filter="url(#glow)">
-    <path d="M 0 -16 Q 0 0 16 0 Q 0 0 0 16 Q 0 0 -16 0 Q 0 0 0 -16 Z" fill="#ffffff">
-      <animateTransform attributeName="transform" type="scale" values="0.92;1.06;0.92" dur="3s" repeatCount="indefinite" />
+  <!-- Crisp 4-point Astra Star at upper-right orbit peak -->
+  <g transform="translate(198 74)" filter="url(#glow)">
+    <path d="M 0 -18 Q 0 0 18 0 Q 0 0 0 18 Q 0 0 -18 0 Q 0 0 0 -18 Z" fill="#ffffff">
+      <animateTransform attributeName="transform" type="scale" values="0.9;1.08;0.9" dur="3s" repeatCount="indefinite" />
     </path>
   </g>
 </svg>
