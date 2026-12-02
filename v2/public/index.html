@@ -92,6 +92,11 @@
 
     <div class="workspace">
       <header class="tabstrip" id="tabStrip">
+        <button type="button" class="workspace-pill" id="workspaceBtn" title="Workspaces / Tab Groups">
+          <span class="ws-dot"></span>
+          <span id="workspaceLabel">Main</span>
+          <span style="opacity:0.6;font-size:10px;">▾</span>
+        </button>
         <div id="tabList" style="display:flex;align-items:center;gap:6px;"></div>
         <button type="button" class="tab-add-btn" id="newTabBtn" title="New Tab">+</button>
       </header>
@@ -139,6 +144,9 @@
           <button type="button" class="tb-icon-btn ext-toolbar-btn" id="extensionsBtn" title="Extensions &amp; Volume Booster">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/></svg>
           </button>
+          <button type="button" class="tb-icon-btn" id="splitViewBtn" title="Split Screen">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+          </button>
           <button type="button" class="tb-icon-btn" id="popoutBlankBtn" title="Open in about:blank cloak">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
           </button>
@@ -148,20 +156,37 @@
         </div>
       </div>
 
-      <main class="view-stage" id="viewStage">
-        <div class="route-mount" id="routeMount"></div>
-        <div class="browse-stage" id="browseStage">
-          <div class="browse-frame-wrap" id="browseFrameWrap">
-            <div class="browse-loading-bar" id="browseLoadingBar"></div>
-            <div class="browse-status-banner" id="browseStatusBanner">
-              <div class="tab-pill-spinner" style="width:24px;height:24px;color:var(--accent);"></div>
-              <div id="browseStatusText" style="font-size:13.5px;color:var(--bright-text);font-weight:600;">Connecting...</div>
-              <button type="button" class="btn" id="browseSwitchNowBtn" style="margin-top:4px;">Switch Engine</button>
+      <div class="stage-split-row" id="stageSplitRow">
+        <main class="view-stage" id="viewStage">
+          <div class="route-mount" id="routeMount"></div>
+          <div class="browse-stage" id="browseStage">
+            <div class="browse-frame-wrap" id="browseFrameWrap">
+              <div class="browse-loading-bar" id="browseLoadingBar"></div>
+              <div class="browse-status-banner" id="browseStatusBanner">
+                <div class="tab-pill-spinner" style="width:24px;height:24px;color:var(--accent);"></div>
+                <div id="browseStatusText" style="font-size:13.5px;color:var(--bright-text);font-weight:600;">Connecting...</div>
+                <button type="button" class="btn" id="browseSwitchNowBtn" style="margin-top:4px;">Switch Engine</button>
+              </div>
+              <iframe id="browserFrame" allow="display-capture *; camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *; autoplay *" allowfullscreen></iframe>
             </div>
-            <iframe id="browserFrame" allow="display-capture *; camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *; autoplay *" allowfullscreen></iframe>
           </div>
-        </div>
-      </main>
+        </main>
+        <div class="split-resizer" id="splitResizer" title="Drag to resize"></div>
+        <aside class="split-pane" id="splitPane">
+          <div class="split-pane-head">
+            <div class="split-quick-btns">
+              <button type="button" class="btn split-qbtn" data-split-target="/chat">Chat</button>
+              <button type="button" class="btn split-qbtn" data-split-target="/music">Music</button>
+              <button type="button" class="btn split-qbtn" data-split-target="/ai">Gemini</button>
+            </div>
+            <form class="split-url-form" id="splitUrlForm">
+              <input type="text" class="split-url-input" id="splitUrlInput" placeholder="Open URL or site..." autocomplete="off" />
+            </form>
+            <button type="button" class="tb-icon-btn" id="splitCloseBtn" title="Close Split Screen">✕</button>
+          </div>
+          <iframe id="splitFrame" class="split-frame" allow="display-capture *; camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *; autoplay *" allowfullscreen></iframe>
+        </aside>
+      </div>
     </div>
   </div>
 

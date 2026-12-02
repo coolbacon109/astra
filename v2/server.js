@@ -7576,6 +7576,7 @@ const server = http.createServer(async (req, res) => {
         const next = { ...prev };
         for (const key of [
           'settings', 'adblock', 'recentGames', 'tabs', 'activeTabId',
+          'workspaces', 'activeWorkspaceId',
           'aiThreads', 'aiUsage', 'lastTrack', 'recentTracks', 'shortcuts',
           'identity', 'cloak', 'guard', 'savedPcs', 'extensions'
         ]) {

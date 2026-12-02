@@ -7,12 +7,12 @@ import {
 } from '/js/music-engine.js';
 import {
   proxyPrefs, ensureProxyRuntimeReady, restoreProxyCookiesFromAccount,
-  syncIdentityToSw, resolveEngineForUrl, decodeProxyClientUrl, syncRobloxSession
+  syncIdentityToSw, resolveEngineForUrl, decodeProxyClientUrl, syncRobloxSession, buildProxyUrl
 } from '/js/proxy-engine.js';
 import { initTabCloak, applyCloak, getCloak, hydrateCloak } from '/js/cloak.js';
 import { initGuard, guardOn, setGuard } from '/js/guard.js';
 import {
-  getExtensions, hydrateExtensions, openExtensionsModal, applyAllExtensions
+  getExtensions, hydrateExtensions, openExtensionsModal, applyAllExtensions, applyExtensionsToFrame
 } from '/js/extensions.js';
 
 // The tab reads as the saved cloak (Clever by default) from the first paint.
@@ -29,6 +29,8 @@ export const appState = {
   tabs: [{ id: 1, route: '/h', title: 'Home', url: null, loading: false, engine: null }],
   activeTabId: 1,
   nextTabId: 2,
+  workspaces: [{ id: 'main', name: 'Main', tabs: [{ id: 1, route: '/h', title: 'Home', url: null, loading: false, engine: null }], activeTabId: 1 }],
+  activeWorkspaceId: 'main',
   onlineCount: 1,
   bootStartMs: performance.now()
 };
@@ -169,6 +171,127 @@ function setStageBackgroundActive(active) {
   } catch {}
 }
 
+function syncCurrentWorkspaceSnapshot() {
+  if (!Array.isArray(appState.workspaces) || !appState.workspaces.length) {
+    appState.workspaces = [{ id: 'main', name: 'Main', tabs: [], activeTabId: appState.activeTabId }];
+    appState.activeWorkspaceId = 'main';
+  }
+  const cleanTabs = Array.isArray(appState.tabs)
+    ? appState.tabs.slice(0, 12).map((t) => ({
+        id: Number(t.id) || 1,
+        route: String(t.route || '/h'),
+        title: String(t.title || 'Home').slice(0, 48),
+        url: t.url || null,
+        engine: t.engine || null
+      }))
+    : [];
+  const cur = appState.workspaces.find((w) => w && w.id === appState.activeWorkspaceId) || appState.workspaces[0];
+  if (cur) {
+    cur.tabs = cleanTabs;
+    cur.activeTabId = appState.activeTabId;
+  }
+  return appState.workspaces.slice(0, 8);
+}
+
+function updateWorkspacePill() {
+  const lbl = document.getElementById('workspaceLabel');
+  const cur = (appState.workspaces || []).find((w) => w && w.id === appState.activeWorkspaceId) || appState.workspaces?.[0];
+  if (lbl && cur) lbl.textContent = cur.name || 'Main';
+}
+
+function switchWorkspace(id) {
+  syncCurrentWorkspaceSnapshot();
+  const target = (appState.workspaces || []).find((w) => w && w.id === id);
+  if (!target) return;
+  appState.activeWorkspaceId = target.id;
+  const restored = Array.isArray(target.tabs) && target.tabs.length
+    ? target.tabs.filter((t) => t && ROUTE_TITLES[t.route]).map((t) => ({
+        id: Number(t.id) || appState.nextTabId++,
+        route: t.route,
+        title: t.title || ROUTE_TITLES[t.route],
+        url: t.url || null,
+        loading: false,
+        engine: t.engine || null
+      }))
+    : [{ id: appState.nextTabId++, route: '/h', title: 'Home', url: null, loading: false, engine: null }];
+  appState.tabs = restored;
+  const maxId = Math.max(...restored.map((t) => t.id));
+  appState.nextTabId = Math.max(appState.nextTabId, maxId + 1);
+  appState.activeTabId = restored.some((t) => t.id === target.activeTabId) ? target.activeTabId : restored[0].id;
+  updateWorkspacePill();
+  renderTabs();
+  syncActiveTabView();
+  saveUserState();
+}
+
+function openWorkspacesModal() {
+  syncCurrentWorkspaceSnapshot();
+  const renderList = (card) => {
+    const listEl = card.querySelector('#wsList');
+    if (!listEl) return;
+    listEl.innerHTML = appState.workspaces.map((w) => {
+      const isAct = w.id === appState.activeWorkspaceId;
+      const count = Array.isArray(w.tabs) ? w.tabs.length : 0;
+      return `
+        <div class="ws-card ${isAct ? 'active' : ''}" data-ws-id="${escapeHtml(w.id)}">
+          <div>
+            <div style="font-size:13.5px;font-weight:700;color:var(--bright-text);">${escapeHtml(w.name)}</div>
+            <div style="font-size:11.5px;color:var(--text-muted);">${count} tab${count === 1 ? '' : 's'} ${isAct ? '• Active' : ''}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            ${appState.workspaces.length > 1 ? `<button type="button" class="tb-icon-btn" data-ws-del="${escapeHtml(w.id)}" title="Delete workspace">✕</button>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+    listEl.querySelectorAll('[data-ws-id]').forEach((el) => {
+      el.onclick = (e) => {
+        const del = e.target.closest('[data-ws-del]');
+        if (del) {
+          e.stopPropagation();
+          const delId = del.dataset.wsDel;
+          if (appState.workspaces.length <= 1) return;
+          appState.workspaces = appState.workspaces.filter((w) => w.id !== delId);
+          if (appState.activeWorkspaceId === delId) switchWorkspace(appState.workspaces[0].id);
+          else { updateWorkspacePill(); saveUserState(); }
+          renderList(card);
+          return;
+        }
+        switchWorkspace(el.dataset.wsId);
+        closeModal();
+      };
+    });
+  };
+  openModal(`
+    <div class="modal-head"><span>Tab Workspaces</span><button type="button" class="tb-icon-btn" id="wsCloseBtn">✕</button></div>
+    <div style="font-size:12px;color:var(--text-muted);">Group and switch tab sets (e.g. School, Gaming, Music) synced across devices.</div>
+    <div class="ws-list" id="wsList"></div>
+    <form id="wsAddForm" style="display:flex;gap:8px;margin-top:4px;">
+      <input type="text" class="field-input" id="wsNewName" placeholder="New workspace (e.g. Gaming)..." maxlength="24" style="flex:1;" />
+      <button type="submit" class="btn btn-accent">+ Create</button>
+    </form>
+  `, (card) => {
+    renderList(card);
+    card.querySelector('#wsCloseBtn').onclick = closeModal;
+    card.querySelector('#wsAddForm').onsubmit = (e) => {
+      e.preventDefault();
+      const name = card.querySelector('#wsNewName').value.trim();
+      if (!name) return;
+      const id = 'ws-' + Date.now().toString(36);
+      const tabId = appState.nextTabId++;
+      appState.workspaces.push({
+        id,
+        name: name.slice(0, 24),
+        tabs: [{ id: tabId, route: '/h', title: 'Home', url: null, loading: false, engine: null }],
+        activeTabId: tabId
+      });
+      switchWorkspace(id);
+      closeModal();
+      showToast(`Switched to "${name}"`);
+    };
+  });
+}
+
 let saveStateTimer = null;
 export function saveUserState() {
   if (!appState.user) return;
@@ -212,7 +335,9 @@ export function saveUserState() {
         savedPcs: Array.isArray(savedPcs) ? savedPcs.slice(0, 12) : [],
         extensions: getExtensions(),
         tabs: cleanTabs,
-        activeTabId: appState.activeTabId
+        activeTabId: appState.activeTabId,
+        workspaces: syncCurrentWorkspaceSnapshot(),
+        activeWorkspaceId: appState.activeWorkspaceId
       })
     }).catch(() => {});
   }, 500);
@@ -567,6 +692,76 @@ bookmarkBtn?.addEventListener('click', () => {
 document.getElementById('extensionsBtn')?.addEventListener('click', () => {
   openExtensionsModal({ openModal, closeModal, showToast });
 });
+document.getElementById('workspaceBtn')?.addEventListener('click', openWorkspacesModal);
+
+// Split Screen Side-by-Side View
+const stageSplitRow = document.getElementById('stageSplitRow');
+const splitPane = document.getElementById('splitPane');
+const splitFrame = document.getElementById('splitFrame');
+const splitUrlInput = document.getElementById('splitUrlInput');
+const splitViewBtn = document.getElementById('splitViewBtn');
+const splitResizer = document.getElementById('splitResizer');
+
+async function openSplitTarget(raw) {
+  if (!splitFrame || !stageSplitRow) return;
+  const target = String(raw || '').trim() || '/chat';
+  stageSplitRow.classList.add('split-open');
+  splitViewBtn?.classList.add('active');
+  if (target.startsWith('/')) {
+    if (splitUrlInput) splitUrlInput.value = `astra://${target.slice(1)}`;
+    splitFrame.src = target;
+    return;
+  }
+  const cleanUrl = /^https?:\/\//i.test(target)
+    ? target
+    : (target.includes('.') && !/\s/.test(target) ? `https://${target}` : `https://duckduckgo.com/?q=${encodeURIComponent(target)}`);
+  if (splitUrlInput) splitUrlInput.value = cleanUrl;
+  await ensureProxyRuntimeReady();
+  splitFrame.src = buildProxyUrl(cleanUrl);
+}
+
+splitFrame?.addEventListener('load', () => {
+  applyExtensionsToFrame(splitFrame);
+});
+splitViewBtn?.addEventListener('click', () => {
+  if (!stageSplitRow) return;
+  if (stageSplitRow.classList.contains('split-open')) {
+    stageSplitRow.classList.remove('split-open');
+    splitViewBtn.classList.remove('active');
+  } else {
+    openSplitTarget(splitFrame?.src && splitFrame.src !== 'about:blank' ? splitUrlInput?.value : '/chat');
+  }
+});
+document.getElementById('splitCloseBtn')?.addEventListener('click', () => {
+  stageSplitRow?.classList.remove('split-open');
+  splitViewBtn?.classList.remove('active');
+});
+document.querySelectorAll('.split-qbtn').forEach((b) => {
+  b.addEventListener('click', () => openSplitTarget(b.dataset.splitTarget));
+});
+document.getElementById('splitUrlForm')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (splitUrlInput) openSplitTarget(splitUrlInput.value);
+});
+if (splitResizer && splitPane && stageSplitRow) {
+  splitResizer.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    splitResizer.classList.add('dragging');
+    const onMove = (ev) => {
+      const rect = stageSplitRow.getBoundingClientRect();
+      const rightW = rect.right - ev.clientX;
+      const pct = Math.min(72, Math.max(22, (rightW / rect.width) * 100));
+      splitPane.style.width = `${pct.toFixed(1)}%`;
+    };
+    const onUp = () => {
+      splitResizer.classList.remove('dragging');
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  });
+}
 document.getElementById('popoutBlankBtn')?.addEventListener('click', () => {
   const win = window.open('about:blank', '_blank');
   if (!win) return showToast('Allow popups to open about:blank cloak');
@@ -718,6 +913,12 @@ async function onAuthenticated(userData, srvCfg) {
         try { localStorage.setItem('astra.pc.saved', JSON.stringify(sj.state.savedPcs.slice(0, 12))); } catch {}
       }
       if (sj?.state?.extensions) hydrateExtensions(sj.state.extensions);
+      if (Array.isArray(sj?.state?.workspaces) && sj.state.workspaces.length) {
+        appState.workspaces = sj.state.workspaces.slice(0, 8);
+        if (sj.state.activeWorkspaceId && appState.workspaces.some((w) => w.id === sj.state.activeWorkspaceId)) {
+          appState.activeWorkspaceId = sj.state.activeWorkspaceId;
+        }
+      }
       if (Array.isArray(sj?.state?.tabs) && sj.state.tabs.length) {
         const restored = sj.state.tabs
           .filter((t) => t && ROUTE_TITLES[t.route])
@@ -732,6 +933,7 @@ async function onAuthenticated(userData, srvCfg) {
       }
     }
   } catch {}
+  updateWorkspacePill();
   applyAllExtensions(browserFrame);
 
   loadLibraryData();
