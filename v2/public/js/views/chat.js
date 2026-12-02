@@ -1,5 +1,65 @@
-// Lazy-loaded Persistent Chat & Voice Room View (/chat)
+// Lazy-loaded Persistent Chat, Direct Messages, Profiles & Discord Decorations (/chat)
 let chatWs = null;
+
+const DECORATIONS = [
+  { id: '', label: 'None', c1: 'transparent', c2: 'transparent', kind: 'none' },
+  { id: 'dc-phoenix', label: 'Phoenix', c1: '#f97316', c2: '#ef4444', kind: 'flame' },
+  { id: 'dc-flaming-sword', label: 'Flaming Sword', c1: '#fb7185', c2: '#f59e0b', kind: 'flame' },
+  { id: 'dc-akuma', label: 'Akuma', c1: '#dc2626', c2: '#7f1d1d', kind: 'horns' },
+  { id: 'dc-black-hole', label: 'Black Hole', c1: '#a855f7', c2: '#3b82f6', kind: 'orbit' },
+  { id: 'dc-sakura-warrior', label: 'Sakura Warrior', c1: '#f472b6', c2: '#fda4af', kind: 'petals' },
+  { id: 'dc-cat-ears', label: 'Cat Ears', c1: '#f472b6', c2: '#c084fc', kind: 'ears' },
+  { id: 'dc-straw-hat', label: 'Straw Hat', c1: '#facc15', c2: '#ef4444', kind: 'halo' },
+  { id: 'dc-potion', label: 'Potion', c1: '#34d399', c2: '#a855f7', kind: 'spark' },
+  { id: 'dc-ramen', label: 'Ramen', c1: '#fb923c', c2: '#fde047', kind: 'halo' },
+  { id: 'dc-butterflies', label: 'Butterflies', c1: '#38bdf8', c2: '#c084fc', kind: 'petals' },
+  { id: 'dc-bubble-tea', label: 'Bubble Tea', c1: '#f9a8d4', c2: '#fde68a', kind: 'spark' },
+  { id: 'dc-witch-hat', label: 'Witch Hat', c1: '#9333ea', c2: '#f59e0b', kind: 'horns' },
+  { id: 'dc-ufo', label: 'UFO', c1: '#4ade80', c2: '#22d3ee', kind: 'orbit' },
+  { id: 'dc-snowglobe', label: 'Snowglobe', c1: '#bae6fd', c2: '#ffffff', kind: 'spark' },
+  { id: 'dc-rainbow', label: 'Rainbow', c1: '#f43f5e', c2: '#38bdf8', kind: 'rainbow' },
+  { id: 'dc-candlelight', label: 'Candlelight', c1: '#fbbf24', c2: '#fb923c', kind: 'flame' },
+  { id: 'dc-heartbloom', label: 'Heartbloom', c1: '#fb7185', c2: '#f472b6', kind: 'petals' },
+  { id: 'dc-mirage', label: 'Mirage', c1: '#2dd4bf', c2: '#818cf8', kind: 'orbit' },
+  { id: 'dc-firecrackers', label: 'Firecrackers', c1: '#ef4444', c2: '#facc15', kind: 'spark' },
+  { id: 'dc-owlbear', label: 'Owlbear', c1: '#a3e635', c2: '#fbbf24', kind: 'ears' },
+  { id: 'astra-halo', label: 'Astra Halo', c1: '#818cf8', c2: '#38bdf8', kind: 'orbit' },
+  { id: 'cyber-neon', label: 'Cyber Neon', c1: '#22d3ee', c2: '#e879f9', kind: 'orbit' },
+  { id: 'crimson-flame', label: 'Crimson Flame', c1: '#ef4444', c2: '#f97316', kind: 'flame' },
+  { id: 'emerald-matrix', label: 'Emerald Matrix', c1: '#22c55e', c2: '#10b981', kind: 'spark' },
+  { id: 'starlight-orbit', label: 'Starlight Orbit', c1: '#fde047', c2: '#a855f7', kind: 'orbit' },
+  { id: 'royal-crown', label: 'Royal Crown', c1: '#fbbf24', c2: '#f59e0b', kind: 'halo' },
+  { id: 'void-prism', label: 'Void Prism', c1: '#a855f7', c2: '#1e1b4b', kind: 'horns' },
+  { id: 'cherry-bloom', label: 'Cherry Bloom', c1: '#fb7185', c2: '#fbcfe8', kind: 'petals' }
+];
+
+const DECO_MAP = new Map(DECORATIONS.map((d) => [d.id, d]));
+
+function renderDecoOverlay(decoId, uid = '') {
+  const d = DECO_MAP.get(decoId || '');
+  if (!d || !d.id) return '';
+  const gid = `dg_${d.id}_${uid}`.replace(/[^a-zA-Z0-9_]/g, '');
+  let extra = '';
+  if (d.kind === 'ears') {
+    extra = `<path d="M9 12 L11 3 L19 9 Z" fill="${d.c1}" opacity="0.9"/><path d="M39 12 L37 3 L29 9 Z" fill="${d.c2}" opacity="0.9"/>`;
+  } else if (d.kind === 'horns') {
+    extra = `<path d="M10 13 Q6 4 14 6 L16 10 Z" fill="${d.c1}"/><path d="M38 13 Q42 4 34 6 L32 10 Z" fill="${d.c2}"/>`;
+  } else if (d.kind === 'flame') {
+    extra = `<path d="M24 2 Q28 7 24 10 Q20 7 24 2 Z" fill="${d.c2}"/><path d="M41 18 Q46 21 42 25" stroke="${d.c1}" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M7 18 Q2 21 6 25" stroke="${d.c2}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  } else if (d.kind === 'petals') {
+    extra = `<circle cx="9" cy="11" r="3" fill="${d.c1}" opacity="0.9"/><circle cx="39" cy="12" r="2.8" fill="${d.c2}" opacity="0.9"/><circle cx="38" cy="37" r="2.5" fill="${d.c1}" opacity="0.85"/>`;
+  } else if (d.kind === 'spark') {
+    extra = `<path d="M10 6 L11 9 L14 10 L11 11 L10 14 L9 11 L6 10 L9 9 Z" fill="${d.c1}"/><path d="M38 32 L39 35 L42 36 L39 37 L38 40 L37 37 L34 36 L37 35 Z" fill="${d.c2}"/>`;
+  } else if (d.kind === 'orbit') {
+    extra = `<ellipse cx="24" cy="24" rx="22" ry="9" transform="rotate(-24 24 24)" fill="none" stroke="url(#${gid})" stroke-width="2" opacity="0.85"/>`;
+  } else if (d.kind === 'halo') {
+    extra = `<ellipse cx="24" cy="6" rx="12" ry="3.2" fill="none" stroke="${d.c1}" stroke-width="2.4"/>`;
+  }
+  const strokeDef = d.kind === 'rainbow'
+    ? `<linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#f43f5e"/><stop offset="33%" stop-color="#facc15"/><stop offset="66%" stop-color="#4ade80"/><stop offset="100%" stop-color="#38bdf8"/></linearGradient>`
+    : `<linearGradient id="${gid}" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${d.c1}"/><stop offset="100%" stop-color="${d.c2}"/></linearGradient>`;
+  return `<span class="chat-av-deco"><svg viewBox="0 0 48 48"><defs>${strokeDef}</defs><circle cx="24" cy="24" r="20.5" fill="none" stroke="url(#${gid})" stroke-width="3"/>${extra}</svg></span>`;
+}
 
 export async function mount(container, ctx) {
   ctx.ensureCssLoaded('/css/chat.css');
@@ -8,7 +68,18 @@ export async function mount(container, ctx) {
   let channels = [];
   let messages = [];
   let members = [];
+  let dmPeers = [];
   let replyTarget = null;
+  let mentionStartIdx = -1;
+
+  try {
+    dmPeers = JSON.parse(localStorage.getItem('astra.chat.dms') || '[]');
+    if (!Array.isArray(dmPeers)) dmPeers = [];
+  } catch { dmPeers = []; }
+
+  const CLOSE_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+  const EDIT_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+  const AT_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></svg>`;
 
   container.innerHTML = `
     <div class="chat-shell" id="chatShellGrid">
@@ -18,24 +89,29 @@ export async function mount(container, ctx) {
           <button type="button" class="tb-icon-btn" id="chatNewChBtn" title="New channel">+</button>
         </div>
         <div class="chat-ch-scroll" id="chatChList"></div>
-        <div class="chat-me-bar">
-          <div style="min-width:0;">
-            <div style="font-size:12.5px;font-weight:700;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="chatMeName">${ctx.escapeHtml(ctx.appState.user?.displayName || ctx.appState.user?.username || 'user')}</div>
-            <div style="font-size:10.5px;color:var(--text-muted);">online</div>
+        <div class="chat-me-bar" id="chatMeBar" title="Edit Profile, PFP, Status &amp; Discord Decorations">
+          <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1;">
+            <div id="chatMeAv" class="chat-av-wrap" style="width:32px;height:32px;"></div>
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:12.5px;font-weight:700;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="chatMeName">${ctx.escapeHtml(ctx.appState.user?.displayName || ctx.appState.user?.username || 'user')}</div>
+              <div style="font-size:10.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="chatMeStatus">online</div>
+            </div>
           </div>
-          <button type="button" class="tb-icon-btn" id="chatMembersToggleBtn" title="Toggle Members"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></button>
+          <div style="display:flex;align-items:center;gap:2px;">
+            <button type="button" class="tb-icon-btn" id="chatEditProfileBtn" title="Edit Profile">${EDIT_SVG}</button>
+            <button type="button" class="tb-icon-btn" id="chatMembersToggleBtn" title="Toggle Members"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></button>
+          </div>
         </div>
       </aside>
 
       <section class="chat-main-col">
         <div class="chat-head-bar">
           <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-            <span style="color:var(--accent);font-weight:800;">#</span>
+            <span id="chatChIcon" style="color:var(--accent);font-weight:800;">#</span>
             <span id="chatChTitle" style="font-weight:700;color:var(--bright-text);">general</span>
             <span id="chatChTopic" style="font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;">
-            <button type="button" class="btn" id="chatLinksBtn" style="height:26px;padding:0 10px;font-size:11.5px;gap:5px;" title="Auto-collect &amp; extract non-social website links"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Links</span></button>
             <span id="chatWsPill" class="badge-pill">connecting</span>
           </div>
         </div>
@@ -49,18 +125,20 @@ export async function mount(container, ctx) {
 
         <div class="chat-reply-strip" id="chatReplyStrip">
           <span id="chatReplyLabel">Replying...</span>
-          <button type="button" class="chat-act-btn" id="chatCancelReply">✕</button>
+          <button type="button" class="chat-act-btn" id="chatCancelReply">${CLOSE_SVG}</button>
         </div>
 
-        <div class="chat-composer-wrap">
+        <div class="chat-composer-wrap" style="position:relative;">
+          <div class="chat-mention-pop" id="chatMentionPop"></div>
           <div class="chat-pending-attach" id="chatPendingAttach">
             <span id="chatPendingName">Attachment ready</span>
-            <button type="button" class="chat-act-btn" id="chatPendingRm">✕</button>
+            <button type="button" class="chat-act-btn" id="chatPendingRm">${CLOSE_SVG}</button>
           </div>
           <form class="chat-composer" id="chatForm">
             <input type="file" id="chatFileInput" accept="image/*,video/mp4,video/webm,.pdf,.txt" style="display:none;" />
             <button type="button" class="tb-icon-btn" id="chatUploadBtn" title="Upload image or file" style="width:30px;height:30px;font-size:16px;font-weight:800;">+</button>
-            <input type="text" id="chatInput" placeholder="Message #general" autocomplete="off" />
+            <input type="text" id="chatInput" placeholder="Message #general (use @ to ping)" autocomplete="off" />
+            <button type="button" class="tb-icon-btn" id="chatPingBtn" title="Ping someone" style="width:30px;height:30px;">${AT_SVG}</button>
             <button type="button" class="tb-icon-btn" id="chatEmojiBtn" title="Insert emoji" style="width:30px;height:30px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg></button>
             <button type="submit" class="btn btn-accent" style="height:30px;padding:0 12px;font-size:12px;">Send</button>
           </form>
@@ -79,24 +157,70 @@ export async function mount(container, ctx) {
   const pinText = container.querySelector('#chatPinText');
   const replyStrip = container.querySelector('#chatReplyStrip');
   const replyLabel = container.querySelector('#chatReplyLabel');
+  const mentionPop = container.querySelector('#chatMentionPop');
+  const chatInput = container.querySelector('#chatInput');
 
-  const BLOCKED_SOCIAL_HOSTS = [
-    'youtube.com', 'youtu.be', 'tiktok.com', 'instagram.com', 'facebook.com',
-    'fb.com', 'fb.watch', 'twitter.com', 'x.com', 't.co', 'reddit.com', 'redd.it',
-    'discord.com', 'discord.gg', 'discordapp.com', 'twitch.tv', 'snapchat.com',
-    'pinterest.com', 'pin.it', 'linkedin.com', 'threads.net', 'bsky.app', 'tumblr.com'
-  ];
-
-  function isSocialUrl(raw) {
-    try {
-      const h = new URL(raw).hostname.toLowerCase();
-      return BLOCKED_SOCIAL_HOSTS.some((d) => h === d || h.endsWith('.' + d));
-    } catch { return false; }
+  function cleanDisplay(m) {
+    return String(m?.displayName || m?.username || 'user').replace(/^admin\s+/i, '').trim() || 'user';
   }
 
-  function extractSiteUrls(text) {
-    const matches = String(text || '').match(/https?:\/\/[^\s<>"']+/gi) || [];
-    return [...new Set(matches.filter((u) => !isSocialUrl(u)))];
+  function dmChannelId(userA, userB) {
+    return `dm:${[String(userA).toLowerCase(), String(userB).toLowerCase()].sort().join(':')}`;
+  }
+
+  function saveDmPeers() {
+    try { localStorage.setItem('astra.chat.dms', JSON.stringify(dmPeers.slice(0, 20))); } catch {}
+  }
+
+  function openDmWith(username) {
+    const me = ctx.appState.user?.username;
+    if (!me || !username || username === me) return;
+    if (!dmPeers.includes(username)) {
+      dmPeers.unshift(username);
+      saveDmPeers();
+    }
+    loadChannel(dmChannelId(me, username));
+  }
+
+  function insertPing(username) {
+    if (!chatInput || !username) return;
+    const cur = chatInput.value;
+    const sep = cur && !cur.endsWith(' ') ? ' ' : '';
+    chatInput.value = `${cur}${sep}@${username} `;
+    chatInput.focus();
+  }
+
+  function renderAvatarHtml(opts = {}) {
+    const size = opts.size || 36;
+    const name = String(opts.name || 'U');
+    const initial = ctx.escapeHtml((name[0] || 'U').toUpperCase());
+    const inner = opts.avatar
+      ? `<img src="${ctx.escapeHtml(opts.avatar)}" alt="" />`
+      : `<span>${initial}</span>`;
+    const deco = opts.decoration ? renderDecoOverlay(opts.decoration, opts.uid || '') : '';
+    const dot = opts.showDot ? `<span class="chat-av-status-dot ${opts.online ? 'online' : ''}"></span>` : '';
+    return `<span class="chat-av-wrap" style="width:${size}px;height:${size}px;font-size:${Math.max(11, Math.round(size * 0.4))}px;"><span class="chat-av-core">${inner}</span>${deco}${dot}</span>`;
+  }
+
+  function syncMeBar() {
+    const me = ctx.appState.user || {};
+    const meObj = members.find((m) => m.username === me.username) || me;
+    const nameEl = container.querySelector('#chatMeName');
+    const stEl = container.querySelector('#chatMeStatus');
+    const avEl = container.querySelector('#chatMeAv');
+    if (nameEl) nameEl.textContent = cleanDisplay(meObj);
+    if (stEl) stEl.textContent = meObj.customStatus || 'online';
+    if (avEl) {
+      avEl.outerHTML = `<div id="chatMeAv" class="chat-av-wrap" style="width:32px;height:32px;">${renderAvatarHtml({
+        size: 32,
+        name: cleanDisplay(meObj),
+        avatar: meObj.avatar,
+        decoration: meObj.decoration,
+        showDot: true,
+        online: true,
+        uid: 'mebar'
+      }).replace(/^<span class="chat-av-wrap"[^>]*>|<\/span>$/g, '')}</div>`;
+    }
   }
 
   function formatSegment(seg) {
@@ -104,7 +228,7 @@ export async function mount(container, ctx) {
     h = h.replace(/`([^`]+)`/g, '<code class="chat-code-inline">$1</code>');
     h = h.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     h = h.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-    h = h.replace(/(^|\s)(@[a-zA-Z0-9_.-]{2,24})/g, '$1<span class="chat-mention">$2</span>');
+    h = h.replace(/(^|\s)(@[a-zA-Z0-9_.-]{2,24})/g, '$1<span class="chat-mention" data-ping-user="$2">$2</span>');
     return h;
   }
 
@@ -117,118 +241,200 @@ export async function mount(container, ctx) {
     while ((m = re.exec(text)) !== null) {
       out += formatSegment(text.slice(last, m.index));
       const url = m[1];
-      if (isSocialUrl(url)) {
-        out += `<span style="color:var(--text-muted);">${ctx.escapeHtml(url)}</span>`;
-      } else {
-        out += `<a href="#" class="chat-link" data-open-proxy="${ctx.escapeHtml(url)}" style="color:var(--accent);text-decoration:underline;">${ctx.escapeHtml(url)}</a>`;
-      }
+      out += `<a href="#" class="chat-link" data-open-proxy="${ctx.escapeHtml(url)}" style="color:var(--accent);text-decoration:underline;">${ctx.escapeHtml(url)}</a>`;
       last = m.index + m[0].length;
     }
     out += formatSegment(text.slice(last));
     return out;
   }
 
-  async function openLinksModal(initialUrl = '') {
-    const channelLinks = [];
-    const seen = new Set();
-    for (let i = messages.length - 1; i >= 0; i--) {
-      for (const u of extractSiteUrls(messages[i].text)) {
-        if (!seen.has(u)) {
-          seen.add(u);
-          channelLinks.push({ url: u, author: cleanDisplay(messages[i]) });
-        }
-      }
-    }
+  function openUserCard(username) {
+    const u = members.find((m) => m.username === username);
+    if (!u) return;
+    const isMe = ctx.appState.user?.username === u.username;
+    const decoMeta = DECO_MAP.get(u.decoration || '');
     ctx.openModal(`
-      <div class="modal-head"><span>Website Links (No Social Media)</span><button type="button" class="tb-icon-btn" id="mClose">✕</button></div>
-      <div style="font-size:12px;color:var(--text-muted);">Automatically collects website links from chat &amp; extracts links from any site (YouTube &amp; social media filtered out).</div>
-      <form id="chatExtractForm" style="display:flex;gap:8px;margin-top:4px;">
-        <input type="text" class="field-input" id="chatExtractUrl" placeholder="https://exam.127broadband.net/" value="${ctx.escapeHtml(initialUrl || 'https://exam.127broadband.net/')}" style="flex:1;" />
-        <button type="submit" class="btn btn-accent" id="chatExtractGo">Get Links</button>
-      </form>
-      <div id="chatExtractOut" style="display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;margin-top:6px;">
-        ${channelLinks.length
-          ? channelLinks.map((item) => `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--bg-2-base);border:1px solid var(--border-3);">
-              <div style="min-width:0;flex:1;">
-                <div style="font-size:12.5px;font-weight:600;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(item.url)}</div>
-                <div style="font-size:11px;color:var(--text-muted);">Shared by ${ctx.escapeHtml(item.author)}</div>
-              </div>
-              <button type="button" class="btn" data-scan-site="${ctx.escapeHtml(item.url)}" style="height:26px;padding:0 8px;font-size:11px;">Scan</button>
-              <button type="button" class="btn btn-accent" data-open-site="${ctx.escapeHtml(item.url)}" style="height:26px;padding:0 10px;font-size:11px;">Open</button>
-            </div>
-          `).join('')
-          : `<div style="font-size:12.5px;color:var(--text-muted);padding:12px 4px;">No non-social links in #${ctx.escapeHtml(activeChannel)} yet. Paste a website URL above to scan its links.</div>`
-        }
+      <div class="modal-head"><span>Profile</span><button type="button" class="tb-icon-btn" id="mClose">${CLOSE_SVG}</button></div>
+      <div style="display:flex;align-items:center;gap:14px;padding:6px 0;">
+        ${renderAvatarHtml({ size: 64, name: cleanDisplay(u), avatar: u.avatar, decoration: u.decoration, showDot: true, online: u.online, uid: 'card_' + u.username })}
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:17px;font-weight:800;color:var(--bright-text);">${ctx.escapeHtml(cleanDisplay(u))}</div>
+          <div style="font-size:12px;color:var(--text-muted);">@${ctx.escapeHtml(u.username)}${u.role === 'admin' ? ' · Admin' : u.isBot ? ' · Bot' : ''}</div>
+          ${u.customStatus ? `<div style="margin-top:4px;font-size:12px;color:var(--accent);font-weight:600;">${ctx.escapeHtml(u.customStatus)}</div>` : ''}
+        </div>
       </div>
-    `, (card) => {
-      card.querySelector('#mClose').onclick = ctx.closeModal;
-      const outEl = card.querySelector('#chatExtractOut');
-      const urlInput = card.querySelector('#chatExtractUrl');
+      ${u.bio ? `<div style="padding:10px 12px;border-radius:10px;background:var(--bg-2-base);border:1px solid var(--border-4);font-size:12.5px;color:var(--text);line-height:1.45;">${ctx.escapeHtml(u.bio)}</div>` : ''}
+      ${decoMeta && decoMeta.id ? `<div style="font-size:11.5px;color:var(--text-muted);">Decoration: <strong style="color:var(--bright-text);">${ctx.escapeHtml(decoMeta.label)}</strong></div>` : ''}
+      <div style="display:flex;gap:8px;margin-top:6px;">
+        ${isMe
+          ? `<button type="button" class="btn btn-accent" id="uCardEdit" style="flex:1;justify-content:center;">Edit My Profile</button>`
+          : `
+            <button type="button" class="btn" id="uCardPing" style="flex:1;justify-content:center;">Ping @${ctx.escapeHtml(u.username)}</button>
+            ${!u.isBot ? `<button type="button" class="btn btn-accent" id="uCardDm" style="flex:1;justify-content:center;">Message</button>` : ''}
+          `}
+      </div>
+    `);
+    document.getElementById('mClose')?.addEventListener('click', ctx.closeModal);
+    document.getElementById('uCardEdit')?.addEventListener('click', () => { ctx.closeModal(); openEditProfileModal(); });
+    document.getElementById('uCardPing')?.addEventListener('click', () => { ctx.closeModal(); insertPing(u.username); });
+    document.getElementById('uCardDm')?.addEventListener('click', () => { ctx.closeModal(); openDmWith(u.username); });
+  }
 
-      const bindOutBtns = () => {
-        outEl.querySelectorAll('[data-open-site]').forEach((b) => {
-          b.onclick = () => { ctx.closeModal(); ctx.openExternalUrl(b.dataset.openSite); };
-        });
-        outEl.querySelectorAll('[data-scan-site]').forEach((b) => {
-          b.onclick = () => runExtract(b.dataset.scanSite);
-        });
+  function openEditProfileModal() {
+    const me = ctx.appState.user || {};
+    const meObj = members.find((m) => m.username === me.username) || me;
+    let draftAvatar = meObj.avatar || '';
+    let draftDeco = meObj.decoration || '';
+
+    ctx.openModal(`
+      <div class="modal-head"><span>Edit Profile &amp; Decorations</span><button type="button" class="tb-icon-btn" id="mClose">${CLOSE_SVG}</button></div>
+      <div style="display:flex;align-items:center;gap:14px;padding:4px 0 8px;">
+        <div id="epPreviewAv">${renderAvatarHtml({ size: 64, name: cleanDisplay(meObj), avatar: draftAvatar, decoration: draftDeco, showDot: true, online: true, uid: 'ep_prev' })}</div>
+        <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:0;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <input type="file" id="epPfpFile" accept="image/*" style="display:none;" />
+            <button type="button" class="btn" id="epUploadPfpBtn" style="height:28px;font-size:11.5px;">Upload PFP</button>
+            <button type="button" class="btn" id="epClearPfpBtn" style="height:28px;font-size:11.5px;">Remove</button>
+          </div>
+          <input type="text" class="field-input" id="epPfpUrl" placeholder="Or paste image / GIF URL..." value="${ctx.escapeHtml(draftAvatar.startsWith('data:') ? '' : draftAvatar)}" style="height:30px;font-size:11.5px;" />
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div>
+          <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:4px;">Display Name</label>
+          <input type="text" class="field-input" id="epDisplay" maxlength="32" value="${ctx.escapeHtml(cleanDisplay(meObj))}" style="height:32px;font-size:12.5px;" />
+        </div>
+        <div>
+          <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:4px;">Custom Status</label>
+          <input type="text" class="field-input" id="epStatus" maxlength="48" placeholder="Playing, studying, AFK..." value="${ctx.escapeHtml(meObj.customStatus || '')}" style="height:32px;font-size:12.5px;" />
+        </div>
+      </div>
+      <div>
+        <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:4px;">Bio</label>
+        <input type="text" class="field-input" id="epBio" maxlength="140" placeholder="Tell people about yourself..." value="${ctx.escapeHtml(meObj.bio || '')}" style="height:32px;font-size:12.5px;" />
+      </div>
+
+      <div>
+        <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:6px;">Discord &amp; Astra Avatar Decorations</label>
+        <div class="chat-deco-grid" id="epDecoGrid">
+          ${DECORATIONS.map((d) => `
+            <button type="button" class="chat-deco-card ${d.id === draftDeco ? 'active' : ''}" data-pick-deco="${ctx.escapeHtml(d.id)}">
+              ${renderAvatarHtml({ size: 36, name: cleanDisplay(meObj), avatar: draftAvatar, decoration: d.id, uid: 'grid_' + d.id })}
+              <span>${ctx.escapeHtml(d.label)}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
+        <button type="button" class="btn" id="epCancel">Cancel</button>
+        <button type="button" class="btn btn-accent" id="epSave">Save Profile</button>
+      </div>
+    `);
+
+    const refreshPreview = () => {
+      const prev = document.getElementById('epPreviewAv');
+      const disp = document.getElementById('epDisplay')?.value.trim() || cleanDisplay(meObj);
+      if (prev) prev.innerHTML = renderAvatarHtml({ size: 64, name: disp, avatar: draftAvatar, decoration: draftDeco, showDot: true, online: true, uid: 'ep_prev' });
+    };
+
+    document.getElementById('mClose')?.addEventListener('click', ctx.closeModal);
+    document.getElementById('epCancel')?.addEventListener('click', ctx.closeModal);
+    document.getElementById('epUploadPfpBtn')?.addEventListener('click', () => document.getElementById('epPfpFile')?.click());
+    document.getElementById('epClearPfpBtn')?.addEventListener('click', () => { draftAvatar = ''; document.getElementById('epPfpUrl').value = ''; refreshPreview(); });
+    document.getElementById('epPfpUrl')?.addEventListener('input', (e) => { draftAvatar = e.target.value.trim(); refreshPreview(); });
+    document.getElementById('epPfpFile')?.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 160;
+          canvas.height = 160;
+          const c2 = canvas.getContext('2d');
+          const min = Math.min(img.width, img.height);
+          c2.drawImage(img, (img.width - min) / 2, (img.height - min) / 2, min, min, 0, 0, 160, 160);
+          draftAvatar = canvas.toDataURL('image/webp', 0.88);
+          refreshPreview();
+        };
+        img.src = String(reader.result || '');
       };
-      bindOutBtns();
+      reader.readAsDataURL(f);
+    });
+    document.querySelectorAll('[data-pick-deco]').forEach((b) => {
+      b.onclick = () => {
+        draftDeco = b.dataset.pickDeco;
+        document.querySelectorAll('[data-pick-deco]').forEach((x) => x.classList.toggle('active', x === b));
+        refreshPreview();
+      };
+    });
+    document.getElementById('epSave')?.addEventListener('click', async () => {
+      const displayName = document.getElementById('epDisplay')?.value.trim() || '';
+      const customStatus = document.getElementById('epStatus')?.value.trim() || '';
+      const bio = document.getElementById('epBio')?.value.trim() || '';
+      try {
+        const avRes = await fetch('/api/chat/avatar', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ avatar: draftAvatar })
+        });
+        const avJ = await avRes.json();
+        if (!avRes.ok || !avJ.ok) return ctx.showToast(avJ.error || 'Avatar save failed');
 
-      async function runExtract(raw) {
-        const clean = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-        urlInput.value = clean;
-        outEl.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);padding:10px 4px;">Scanning ${ctx.escapeHtml(clean)}...</div>`;
-        try {
-          const r = await fetch(`/api/chat/extract-links?url=${encodeURIComponent(clean)}`, { credentials: 'same-origin' });
-          const j = await r.json();
-          if (!r.ok || !j.ok) {
-            outEl.innerHTML = `<div style="font-size:12.5px;color:#fda4af;padding:10px 4px;">${ctx.escapeHtml(j.error || 'Could not scan site')}</div>`;
-            return;
-          }
-          if (!j.links || !j.links.length) {
-            outEl.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);padding:10px 4px;">No non-social-media links found on this page.</div>`;
-            return;
-          }
-          outEl.innerHTML = j.links.map((lk) => `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--bg-2-base);border:1px solid var(--border-3);">
-              <div style="min-width:0;flex:1;">
-                <div style="font-size:12.5px;font-weight:600;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(lk.text)}</div>
-                <div style="font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(lk.url)}</div>
-              </div>
-              <button type="button" class="btn btn-accent" data-open-site="${ctx.escapeHtml(lk.url)}" style="height:26px;padding:0 10px;font-size:11px;">Open</button>
-            </div>
-          `).join('');
-          bindOutBtns();
-        } catch {
-          outEl.innerHTML = `<div style="font-size:12.5px;color:#fda4af;padding:10px 4px;">Network error scanning site.</div>`;
+        const decRes = await fetch('/api/chat/decoration', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ decoration: draftDeco, customStatus, bio, displayName })
+        });
+        const decJ = await decRes.json();
+        if (!decRes.ok || !decJ.ok) return ctx.showToast(decJ.error || 'Profile save failed');
+
+        if (Array.isArray(decJ.members)) members = decJ.members;
+        if (ctx.appState.user) {
+          ctx.appState.user.avatar = draftAvatar;
+          ctx.appState.user.decoration = draftDeco;
+          ctx.appState.user.customStatus = customStatus;
+          if (displayName) ctx.appState.user.displayName = displayName;
         }
+        syncMeBar();
+        renderMembers();
+        renderMessages();
+        ctx.closeModal();
+        ctx.showToast('Profile updated');
+      } catch {
+        ctx.showToast('Failed to save profile');
       }
-
-      card.querySelector('#chatExtractForm').onsubmit = (e) => {
-        e.preventDefault();
-        const v = urlInput.value.trim();
-        if (v) runExtract(v);
-      };
-      if (initialUrl) runExtract(initialUrl);
     });
   }
 
-  container.querySelector('#chatLinksBtn')?.addEventListener('click', () => openLinksModal(''));
-
-  function cleanDisplay(m) {
-    const raw = String(m.displayName || m.username || 'user');
-    if (m.username === 'coolbacon' || /Luis\s*\(coolbacon\)/i.test(raw)) return 'coolbacon';
-    return raw;
-  }
-
   function renderChannels() {
-    chListEl.innerHTML = `<div class="chat-cat-head">Text Channels</div>` + channels.filter((c) => c.type !== 'voice').map((c) => `
+    const meName = ctx.appState.user?.username || '';
+    const textChannels = (channels || []).filter((c) => c.type !== 'voice');
+    const serverHtml = `<div class="chat-cat-head" style="padding:4px 8px;">Channels</div>` + textChannels.map((c) => `
       <button type="button" class="chat-ch-btn ${c.id === activeChannel ? 'active' : ''}" data-ch="${ctx.escapeHtml(c.id)}">
-        <span><span style="opacity:0.6;">#</span> ${ctx.escapeHtml(c.name || c.id)}</span>
+        <span># ${ctx.escapeHtml(c.name)}</span>
       </button>
     `).join('');
+
+    const dmListHtml = dmPeers.length
+      ? `<div class="chat-cat-head" style="padding:10px 8px 4px;">Direct Messages</div>` + dmPeers.map((peer) => {
+          const chId = dmChannelId(meName, peer);
+          const mObj = members.find((m) => m.username === peer) || { username: peer, displayName: peer };
+          return `<button type="button" class="chat-ch-btn ${chId === activeChannel ? 'active' : ''}" data-ch="${ctx.escapeHtml(chId)}">
+            <span style="display:flex;align-items:center;gap:7px;min-width:0;">
+              ${renderAvatarHtml({ size: 20, name: cleanDisplay(mObj), avatar: mObj.avatar, decoration: mObj.decoration, showDot: true, online: mObj.online, uid: 'dm_' + peer })}
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${ctx.escapeHtml(cleanDisplay(mObj))}</span>
+            </span>
+          </button>`;
+        }).join('')
+      : '';
+
+    chListEl.innerHTML = serverHtml + dmListHtml;
     chListEl.querySelectorAll('[data-ch]').forEach((b) => {
       b.onclick = () => loadChannel(b.dataset.ch);
     });
@@ -238,16 +444,23 @@ export async function mount(container, ctx) {
     const online = members.filter((m) => m.online);
     const offline = members.filter((m) => !m.online);
     const rowHtml = (m) => `
-      <div class="chat-member-row">
-        <span class="chat-dot ${m.online ? 'online' : ''}"></span>
-        <span style="font-size:12.5px;font-weight:600;color:${m.online ? 'var(--bright-text)' : 'var(--text-muted)'};">${ctx.escapeHtml(cleanDisplay(m))}</span>
-        ${m.role === 'admin' ? `<span class="chat-role-badge" style="color:var(--accent);margin-left:auto;font-size:9.5px;">ADMIN</span>` : ''}
+      <div class="chat-member-row clickable" data-member-user="${ctx.escapeHtml(m.username)}">
+        ${renderAvatarHtml({ size: 28, name: cleanDisplay(m), avatar: m.avatar, decoration: m.decoration, showDot: true, online: m.online, uid: 'mem_' + m.username })}
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:12.5px;font-weight:600;color:${m.online ? 'var(--bright-text)' : 'var(--text-muted)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(cleanDisplay(m))}</div>
+          ${m.customStatus ? `<div style="font-size:10.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(m.customStatus)}</div>` : ''}
+        </div>
+        ${m.role === 'admin' ? `<span class="chat-role-badge" style="color:var(--accent);font-size:9.5px;">Admin</span>` : ''}
       </div>
     `;
     membersEl.innerHTML =
       `<div class="chat-cat-head">Online — ${online.length}</div>` +
       online.map(rowHtml).join('') +
       (offline.length ? `<div class="chat-cat-head" style="margin-top:8px;">Offline — ${offline.length}</div>` + offline.map(rowHtml).join('') : '');
+    membersEl.querySelectorAll('[data-member-user]').forEach((el) => {
+      el.onclick = () => openUserCard(el.dataset.memberUser);
+    });
+    syncMeBar();
   }
 
   function formatDayLabel(ts) {
@@ -270,6 +483,7 @@ export async function mount(container, ctx) {
     }
 
     const me = ctx.appState.user;
+    const myHandle = me?.username ? `@${me.username.toLowerCase()}` : '';
     let lastDay = '';
     let prevMsg = null;
     feedEl.innerHTML = messages.map((m) => {
@@ -285,9 +499,13 @@ export async function mount(container, ctx) {
       const isGrouped = !!(prevMsg && prevMsg.username === m.username && !m.replyTo && (tsNum - (prevMsg.ts || 0)) < 5 * 60 * 1000);
       prevMsg = m;
 
-      const av = m.avatar ? `<img src="${ctx.escapeHtml(m.avatar)}" alt="" />` : ctx.escapeHtml(name[0].toUpperCase());
+      const mem = members.find((x) => x.username === m.username);
+      const avUrl = m.avatar || mem?.avatar || '';
+      const deco = m.decoration || mem?.decoration || '';
       const ts = new Date(tsNum).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       const canMod = me && (me.role === 'admin' || me.username === m.username);
+      const isMentioned = myHandle && String(m.text || '').toLowerCase().includes(myHandle);
+
       const replyHdr = m.replyTo
         ? `<div class="chat-reply-ref"><span class="chat-reply-spine"></span><span><strong>@${ctx.escapeHtml(m.replyTo.displayName || m.replyTo.username)}</strong> ${ctx.escapeHtml(String(m.replyTo.text || '').slice(0, 60))}</span></div>`
         : '';
@@ -309,15 +527,15 @@ export async function mount(container, ctx) {
         : '';
 
       return `${dividerHtml}
-        <div class="chat-msg ${isGrouped ? 'grouped' : ''}" data-msg-id="${ctx.escapeHtml(m.id)}">
+        <div class="chat-msg ${isGrouped ? 'grouped' : ''} ${isMentioned ? 'mentioned' : ''}" data-msg-id="${ctx.escapeHtml(m.id)}">
           ${isGrouped
             ? `<div class="chat-msg-gutter-time">${ts}</div>`
-            : `<div class="chat-msg-pfp">${av}</div>`}
+            : `<div class="chat-msg-pfp clickable" data-open-user="${ctx.escapeHtml(m.username)}">${renderAvatarHtml({ size: 36, name, avatar: avUrl, decoration: deco, uid: m.id })}</div>`}
           <div class="chat-msg-body">
             ${replyHdr}
             ${isGrouped ? '' : `
               <div class="chat-msg-head">
-                <span class="chat-msg-author">${ctx.escapeHtml(name)}</span>
+                <span class="chat-msg-author clickable" data-open-user="${ctx.escapeHtml(m.username)}">${ctx.escapeHtml(name)}</span>
                 ${m.role === 'admin' ? `<span class="chat-role-badge" style="color:var(--accent);">Admin</span>` : ''}
                 <span class="chat-msg-time">${ts}${m.editedAt ? ' (edited)' : ''}</span>
               </div>
@@ -328,7 +546,7 @@ export async function mount(container, ctx) {
           </div>
           <div class="chat-msg-actions">
             ${['👍', '❤️', '😂', '🔥'].map((em) => `<button type="button" class="chat-act-btn" data-quick-react="${em}" title="React ${em}">${em}</button>`).join('')}
-            ${extractSiteUrls(m.text).length ? `<button type="button" class="chat-act-btn" data-scan-msg="${ctx.escapeHtml(extractSiteUrls(m.text)[0])}">Scan Links</button>` : ''}
+            <button type="button" class="chat-act-btn" data-act="ping">Ping</button>
             <button type="button" class="chat-act-btn" data-act="reply">Reply</button>
             ${canMod ? `<button type="button" class="chat-act-btn" data-act="pin">${m.pinned ? 'Unpin' : 'Pin'}</button>` : ''}
             ${canMod ? `<button type="button" class="chat-act-btn" data-act="edit">Edit</button>` : ''}
@@ -342,9 +560,13 @@ export async function mount(container, ctx) {
     feedEl.querySelectorAll('[data-open-proxy]').forEach((a) => {
       a.onclick = (e) => { e.preventDefault(); ctx.openExternalUrl(a.dataset.openProxy); };
     });
-    feedEl.querySelectorAll('[data-scan-msg]').forEach((b) => {
-      b.onclick = () => openLinksModal(b.dataset.scanMsg);
+    feedEl.querySelectorAll('[data-open-user]').forEach((el) => {
+      el.onclick = () => openUserCard(el.dataset.openUser);
     });
+    feedEl.querySelectorAll('[data-ping-user]').forEach((el) => {
+      el.onclick = () => openUserCard(el.dataset.pingUser.replace(/^@/, ''));
+    });
+
     const toggleReact = async (messageId, emoji) => {
       const r = await fetch('/api/chat/react', {
         method: 'POST',
@@ -374,10 +596,13 @@ export async function mount(container, ctx) {
         const msg = messages.find((x) => x.id === msgId);
         if (!msg) return;
         const act = btn.dataset.act;
-        if (act === 'reply') {
+        if (act === 'ping') {
+          insertPing(msg.username);
+        } else if (act === 'reply') {
           replyTarget = msg;
           replyLabel.textContent = `Replying to ${cleanDisplay(msg)}`;
           replyStrip.classList.add('visible');
+          chatInput?.focus();
         } else if (act === 'del') {
           await fetch(`/api/chat/messages?channel=${encodeURIComponent(activeChannel)}&id=${encodeURIComponent(msgId)}`, { method: 'DELETE', credentials: 'same-origin' });
           messages = messages.filter((x) => x.id !== msgId);
@@ -402,7 +627,7 @@ export async function mount(container, ctx) {
             method: 'PATCH',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ channel: activeChannel, id: msgId, text: next.trim() })
+            body: JSON.stringify({ channel: activeChannel, messageId: msgId, text: next.trim() })
           });
           if (r.ok) {
             const j = await r.json();
@@ -417,8 +642,23 @@ export async function mount(container, ctx) {
 
   async function loadChannel(ch) {
     activeChannel = ch;
-    container.querySelector('#chatChTitle').textContent = ch;
-    container.querySelector('#chatInput').placeholder = `Message #${ch}`;
+    const isDm = ch.startsWith('dm:');
+    let titleText = ch;
+    let topicText = '';
+    if (isDm) {
+      const meName = (ctx.appState.user?.username || '').toLowerCase();
+      const peer = ch.slice(3).split(':').find((x) => x !== meName) || 'DM';
+      const peerObj = members.find((m) => m.username === peer);
+      titleText = peerObj ? cleanDisplay(peerObj) : peer;
+      topicText = peerObj?.customStatus || 'Direct Message';
+      container.querySelector('#chatChIcon').textContent = '@';
+      if (chatInput) chatInput.placeholder = `Message @${peer}`;
+    } else {
+      container.querySelector('#chatChIcon').textContent = '#';
+      if (chatInput) chatInput.placeholder = `Message #${ch} (use @ to ping)`;
+    }
+    container.querySelector('#chatChTitle').textContent = titleText;
+    container.querySelector('#chatChTopic').textContent = topicText;
     renderChannels();
     try {
       const r = await fetch(`/api/chat/messages?channel=${encodeURIComponent(ch)}&limit=120`, { credentials: 'same-origin' });
@@ -427,14 +667,61 @@ export async function mount(container, ctx) {
         channels = j.channels || channels;
         messages = j.messages || [];
         members = j.members || members;
-        const curObj = channels.find((x) => x.id === ch);
-        container.querySelector('#chatChTopic').textContent = curObj?.topic || '';
+        if (!isDm) {
+          const curObj = channels.find((x) => x.id === ch);
+          container.querySelector('#chatChTopic').textContent = curObj?.topic || '';
+        }
         renderChannels();
         renderMembers();
         renderMessages();
       }
     } catch {}
   }
+
+  function updateMentionAutocomplete() {
+    if (!chatInput || !mentionPop) return;
+    const val = chatInput.value;
+    const caret = chatInput.selectionStart ?? val.length;
+    const before = val.slice(0, caret);
+    const m = before.match(/(^|\s)@([a-zA-Z0-9_.-]*)$/);
+    if (!m) {
+      mentionStartIdx = -1;
+      mentionPop.classList.remove('visible');
+      return;
+    }
+    mentionStartIdx = before.length - m[2].length - 1;
+    const q = m[2].toLowerCase();
+    const hits = members.filter((u) => u.username.toLowerCase().includes(q) || cleanDisplay(u).toLowerCase().includes(q)).slice(0, 6);
+    if (!hits.length) {
+      mentionPop.classList.remove('visible');
+      return;
+    }
+    mentionPop.innerHTML = hits.map((u) => `
+      <button type="button" class="chat-mention-opt" data-pick-mention="${ctx.escapeHtml(u.username)}">
+        ${renderAvatarHtml({ size: 22, name: cleanDisplay(u), avatar: u.avatar, decoration: u.decoration, uid: 'mp_' + u.username })}
+        <span style="font-weight:700;">${ctx.escapeHtml(cleanDisplay(u))}</span>
+        <span style="color:var(--text-muted);font-size:11.5px;">@${ctx.escapeHtml(u.username)}</span>
+      </button>
+    `).join('');
+    mentionPop.classList.add('visible');
+    mentionPop.querySelectorAll('[data-pick-mention]').forEach((b) => {
+      b.onclick = () => {
+        const handle = b.dataset.pickMention;
+        const after = val.slice(caret);
+        chatInput.value = `${val.slice(0, mentionStartIdx)}@${handle} ${after}`;
+        mentionPop.classList.remove('visible');
+        chatInput.focus();
+      };
+    });
+  }
+  chatInput?.addEventListener('input', updateMentionAutocomplete);
+  container.querySelector('#chatPingBtn')?.addEventListener('click', () => {
+    if (!chatInput) return;
+    const cur = chatInput.value;
+    chatInput.value = cur + (cur && !cur.endsWith(' ') ? ' @' : '@');
+    chatInput.focus();
+    updateMentionAutocomplete();
+  });
 
   function connectWs() {
     if (chatWs && (chatWs.readyState === 0 || chatWs.readyState === 1)) return;
@@ -446,8 +733,12 @@ export async function mount(container, ctx) {
     chatWs.onmessage = (ev) => {
       try {
         const d = JSON.parse(ev.data);
-        if (d.type === 'message' && d.channel === activeChannel && d.message) {
-          if (!messages.some((m) => m.id === d.message.id)) {
+        const meName = (ctx.appState.user?.username || '').toLowerCase();
+        if (d.type === 'message' && d.message) {
+          if (meName && String(d.message.text || '').toLowerCase().includes('@' + meName) && d.message.username !== meName) {
+            ctx.showToast(`${cleanDisplay(d.message)} pinged you`);
+          }
+          if (d.channel === activeChannel && !messages.some((m) => m.id === d.message.id)) {
             messages.push(d.message);
             renderMessages();
           }
@@ -510,19 +801,18 @@ export async function mount(container, ctx) {
     reader.readAsDataURL(f);
   });
   container.querySelector('#chatEmojiBtn')?.addEventListener('click', () => {
-    const inp = container.querySelector('#chatInput');
-    if (!inp) return;
+    if (!chatInput) return;
     const emojis = ['😂', '🔥', '💀', '👍', '❤️', '👀', '😭', '💯'];
-    inp.value = (inp.value ? inp.value + ' ' : '') + emojis[Math.floor(Math.random() * emojis.length)];
-    inp.focus();
+    chatInput.value = (chatInput.value ? chatInput.value + ' ' : '') + emojis[Math.floor(Math.random() * emojis.length)];
+    chatInput.focus();
   });
 
   container.querySelector('#chatForm').onsubmit = async (e) => {
     e.preventDefault();
-    const inp = container.querySelector('#chatInput');
-    const text = inp.value.trim();
+    const text = chatInput.value.trim();
     if (!text && !pendingAttachment) return;
-    inp.value = '';
+    chatInput.value = '';
+    mentionPop?.classList.remove('visible');
     const attachPayload = pendingAttachment ? [pendingAttachment] : [];
     pendingAttachment = null;
     pendingAttachEl?.classList.remove('visible');
@@ -550,6 +840,10 @@ export async function mount(container, ctx) {
     }
   };
 
+  container.querySelector('#chatMeBar')?.addEventListener('click', (e) => {
+    if (e.target.closest('#chatMembersToggleBtn')) return;
+    openEditProfileModal();
+  });
   container.querySelector('#chatCancelReply').onclick = () => {
     replyTarget = null;
     replyStrip.classList.remove('visible');

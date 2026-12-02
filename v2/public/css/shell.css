@@ -31,37 +31,66 @@
  * proxied site inside it all use the same timing, so every page you enter
  * fades in the same way. */
 @keyframes astraMorphIn {
-  from {
+  0% {
     opacity: 0;
-    transform: translateY(10px) scale(0.985);
+    transform: translateY(14px) scale(0.975);
   }
-  to {
+  100% {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
 }
 
 @keyframes modalMorphIn {
-  from {
+  0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.94);
+    transform: translateY(18px) scale(0.93);
   }
-  to {
+  100% {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
 }
 
+@keyframes astraStarSpin {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.12); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+.astra-star-spin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: astraStarSpin 1.35s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
 #routeMount.view-enter {
-  animation: astraMorphIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: astraMorphIn 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+#routeMount.view-enter .card,
+#routeMount.view-enter .plan-card,
+#routeMount.view-enter .wp-card,
+#routeMount.view-enter .tile {
+  animation: astraMorphIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.btn,
+.tb-icon-btn,
+.nav-item,
+.card,
+.wp-card,
+.tile {
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.24s ease, opacity 0.2s ease;
 }
 
 .browse-stage.visible {
-  animation: astraMorphIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: astraMorphIn 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .modal-backdrop.open .modal-card {
-  animation: modalMorphIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modalMorphIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .rail-btn, .tab-pill, .btn, .tb-icon-btn {

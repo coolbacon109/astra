@@ -7237,8 +7237,17 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET') {
       const data = readChatStore();
       const ch = String(reqUrl.searchParams.get('channel') || 'general').toLowerCase();
-      const channelObj = data._channels.find((c) => c.id === ch && c.type !== 'voice') || data._channels.find((c) => c.type !== 'voice');
-      const channel = channelObj ? channelObj.id : 'general';
+      let channel = 'general';
+      let channelObj = null;
+      if (ch.startsWith('dm:')) {
+        const parts = ch.slice(3).split(':').map((s) => s.trim().toLowerCase()).filter(Boolean);
+        if (parts.length === 2 && parts.includes(sessionUser.username.toLowerCase())) {
+          channel = `dm:${parts.slice().sort().join(':')}`;
+        }
+      } else {
+        channelObj = data._channels.find((c) => c.id === ch && c.type !== 'voice') || data._channels.find((c) => c.type !== 'voice');
+        channel = channelObj ? channelObj.id : 'general';
+      }
       const rawMessages = Array.isArray(data[channel]) ? data[channel] : [];
       const limitParam = Math.max(1, Math.min(500, Number(reqUrl.searchParams.get('limit')) || 120));
       const beforeTs = Number(reqUrl.searchParams.get('before')) || 0;
@@ -7301,11 +7310,22 @@ const server = http.createServer(async (req, res) => {
         const body = await readJsonBody(req, 4 * 1024 * 1024);
         const data = readChatStore();
         const ch = String((body && body.channel) || 'general').toLowerCase();
-        const channelObj = data._channels.find((c) => c.id === ch && c.type !== 'voice');
-        if (!channelObj) {
-          return sendJson(res, 404, { ok: false, error: 'Text channel not found' });
+        let channelObj = null;
+        let channel = ch;
+        if (ch.startsWith('dm:')) {
+          const parts = ch.slice(3).split(':').map((s) => s.trim().toLowerCase()).filter(Boolean);
+          if (parts.length !== 2 || !parts.includes(sessionUser.username.toLowerCase())) {
+            return sendJson(res, 403, { ok: false, error: 'Invalid direct message channel' });
+          }
+          channel = `dm:${parts.slice().sort().join(':')}`;
+          channelObj = { id: channel, name: channel, type: 'dm', adminOnly: false };
+        } else {
+          channelObj = data._channels.find((c) => c.id === ch && c.type !== 'voice');
+          if (!channelObj) {
+            return sendJson(res, 404, { ok: false, error: 'Text channel not found' });
+          }
+          channel = channelObj.id;
         }
-        const channel = channelObj.id;
         if (channelObj.adminOnly && sessionUser.role !== 'admin') {
           return sendJson(res, 403, { ok: false, error: 'Only admin (coolbacon) can post in #' + channelObj.name });
         }

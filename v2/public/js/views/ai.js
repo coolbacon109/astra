@@ -47,6 +47,9 @@ export async function mount(container, ctx) {
   let pendingImg = null;
   let screenStream = null;
   let busy = false;
+  let thinkStartMs = 0;
+  let thinkTimerId = null;
+  let thinkStageText = 'Reading prompt...';
   let menuOpen = false;
   let selectedModel = localStorage.getItem(AI_MODEL_STORAGE) || MODELS[0].id;
   if (!MODELS.some((m) => m.id === selectedModel)) selectedModel = MODELS[0].id;
@@ -315,9 +318,15 @@ export async function mount(container, ctx) {
       }
       const meta = getModelMeta(m.model || selectedModel);
       const isLast = idx === msgs.length - 1;
+      const thoughtSec = m.elapsedMs ? `Thought for ${(m.elapsedMs / 1000).toFixed(1)}s` : '';
+      const reasoningTxt = Array.isArray(m.reasoning_details)
+        ? m.reasoning_details.map((r) => r?.text || r?.summary || '').filter(Boolean).join('\n')
+        : (typeof m.reasoning_details === 'string' ? m.reasoning_details : '');
       return `<div style="align-self:flex-start;width:100%;display:flex;align-items:flex-start;gap:12px;padding:4px 2px;color:var(--bright-text);font-size:14.2px;line-height:1.65;word-break:break-word;">
         <div style="margin-top:4px;flex-shrink:0;" title="${ctx.escapeHtml(meta.label)}">${meta.logo}</div>
         <div style="flex:1;min-width:0;">
+          ${thoughtSec ? `<div style="display:inline-flex;align-items:center;gap:6px;margin-bottom:6px;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid var(--border-4);font-size:11px;color:var(--text-muted);"><span>${thoughtSec}</span></div>` : ''}
+          ${reasoningTxt ? `<details style="margin-bottom:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-4);font-size:12px;color:var(--text-muted);"><summary style="cursor:pointer;font-weight:600;color:var(--text);">Thinking process</summary><div style="margin-top:6px;white-space:pre-wrap;line-height:1.45;">${ctx.escapeHtml(reasoningTxt)}</div></details>` : ''}
           <div style="white-space:pre-wrap;">${formatAiText(m.text)}</div>
           <div style="display:flex;align-items:center;gap:6px;margin-top:8px;">
             <button type="button" class="btn" data-copy-msg="${idx}" style="height:24px;padding:0 8px;font-size:11px;gap:4px;opacity:0.8;">${COPY_SVG}<span>Copy</span></button>
@@ -326,7 +335,7 @@ export async function mount(container, ctx) {
           </div>
         </div>
       </div>`;
-    }).join('') + (busy ? `<div style="align-self:flex-start;display:flex;align-items:center;gap:10px;padding:4px 2px;color:var(--text-muted);font-size:13.5px;">${STAR_SVG}<span>Thinking...</span></div>` : '');
+    }).join('') + (busy ? `<div id="aiThinkingRow" style="align-self:flex-start;display:flex;align-items:center;gap:10px;padding:6px 4px;color:var(--text-muted);font-size:13.5px;"><span class="astra-star-spin">${STAR_SVG}</span><span id="aiThinkStage">${ctx.escapeHtml(thinkStageText)}</span><span id="aiThinkTimer" style="font-family:var(--font-mono);font-size:11.5px;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid var(--border-4);color:var(--bright-text);">0.0s</span></div>` : '');
 
     msgsEl.querySelectorAll('[data-copy-msg]').forEach((b) => {
       b.onclick = async () => {
@@ -494,6 +503,22 @@ export async function mount(container, ctx) {
 
   async function sendToAi(cur, prompt, priorHistory, imgPayload) {
     busy = true;
+    thinkStartMs = performance.now();
+    const stages = imgPayload
+      ? ['Scanning image / screen...', 'Reading visual details...', 'Reasoning through answer...', 'Formatting response...']
+      : ['Reading prompt...', 'Analyzing context...', 'Reasoning through answer...', 'Drafting response...'];
+    thinkStageText = stages[0];
+    clearInterval(thinkTimerId);
+    thinkTimerId = setInterval(() => {
+      const elapsed = (performance.now() - thinkStartMs) / 1000;
+      const timerEl = container.querySelector('#aiThinkTimer');
+      const stageEl = container.querySelector('#aiThinkStage');
+      if (timerEl) timerEl.textContent = `${elapsed.toFixed(1)}s`;
+      const stageIdx = Math.min(stages.length - 1, Math.floor(elapsed / 1.4));
+      thinkStageText = stages[stageIdx];
+      if (stageEl) stageEl.textContent = thinkStageText;
+    }, 100);
+
     sendBtn.disabled = true;
     renderThreadList();
     renderMessages();
@@ -512,17 +537,21 @@ export async function mount(container, ctx) {
         })
       });
       const j = await r.json().catch(() => ({}));
+      const elapsedMs = Math.max(100, Math.round(performance.now() - thinkStartMs));
       if (r.status === 401) ctx.showToast('Session expired — reload and sign in again');
       if (j && j.usage) updateUsageUi(j.usage);
       const reply = (r.ok && j && j.ok && j.reply)
         ? j.reply
         : (r.status === 401 ? 'Your session expired after a server update. Reload the page and sign back in to continue.' : (j.error || `Error (${r.status})`));
-      cur.messages.push({ role: 'model', text: reply, model: selectedModel, reasoning_details: j.reasoning_details || undefined });
+      cur.messages.push({ role: 'model', text: reply, model: selectedModel, elapsedMs, reasoning_details: j.reasoning_details || undefined });
       cur.updatedAt = Date.now();
       saveThreadsToServer();
     } catch {
-      cur.messages.push({ role: 'model', text: 'Network error reaching Astra AI.', model: selectedModel });
+      const elapsedMs = Math.max(100, Math.round(performance.now() - thinkStartMs));
+      cur.messages.push({ role: 'model', text: 'Network error reaching Astra AI.', model: selectedModel, elapsedMs });
     } finally {
+      clearInterval(thinkTimerId);
+      thinkTimerId = null;
       busy = false;
       sendBtn.disabled = false;
       renderThreadList();
@@ -578,6 +607,7 @@ export async function mount(container, ctx) {
   renderMessages();
 
   return () => {
+    clearInterval(thinkTimerId);
     document.removeEventListener('click', closeMenuOnDoc);
     stopScreenShare();
   };
