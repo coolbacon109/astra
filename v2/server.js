@@ -3043,7 +3043,6 @@ async function serveWebbloxAsset(subPathRaw, reqUrl, req, res) {
   <div class="row">
     <button type="button" class="primary" onclick="try{window.parent.postMessage({type:'astra-roblox-fallback',action:'roblox'},location.origin)}catch{}">Open roblox.com</button>
     <button type="button" onclick="window.open('https://www.easyfun.gg/games/roblox.html','_blank','noopener,noreferrer')">Cloud Play (EasyFun ↗)</button>
-    <button type="button" onclick="window.open('https://now.gg/apps/roblox-corporation/5349/roblox.html','_blank','noopener,noreferrer')">Cloud Play (Now.gg ↗)</button>
   </div>
 </div>
 </body>

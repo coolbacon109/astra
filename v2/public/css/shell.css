@@ -475,6 +475,9 @@
 .route-mount {
   position: absolute;
   inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 20px;
   overflow-y: auto;
   overflow-x: hidden;
   animation: tabFadeIn 0.18s ease-out;

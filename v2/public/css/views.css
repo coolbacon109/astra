@@ -1,23 +1,25 @@
 /* Astra v2 Clean Views (/g Games, /a Anime, /roblox, /s Settings, /admin) */
 .page-wrap {
+  width: 100%;
   max-width: 1120px;
-  margin: 0 auto;
-  padding: 24px 26px 40px;
+  margin: auto;
+  padding: 26px 28px 36px;
   display: flex;
   flex-direction: column;
   gap: 20px;
   /* frosted glass over the wallpaper */
-  background: color-mix(in srgb, var(--bg-1-base) 68%, transparent);
+  background: color-mix(in srgb, var(--bg-1-base) 72%, transparent);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   contain: layout style;
-  border-radius: 18px;
-  border: 1px solid color-mix(in srgb, var(--border-3) 60%, transparent);
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--border-2) 65%, transparent);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.42);
 }
 
 .page-header {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 14px;
   flex-wrap: wrap;

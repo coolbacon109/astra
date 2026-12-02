@@ -582,9 +582,7 @@ window.addEventListener('message', (ev) => {
     const ov = document.querySelector('.rbx-app-overlay');
     if (ov) ov.remove();
     const act = ev.data.action;
-    if (act === 'nowgg') {
-      window.open('https://now.gg/apps/roblox-corporation/5349/roblox.html', '_blank', 'noopener,noreferrer');
-    } else if (act === 'easyfun') {
+    if (act === 'easyfun') {
       window.open('https://www.easyfun.gg/games/roblox.html', '_blank', 'noopener,noreferrer');
     } else {
       openExternalUrl('https://www.roblox.com/home', { routeTag: '/b', title: 'Roblox', engineOverride: 'scramjet' });

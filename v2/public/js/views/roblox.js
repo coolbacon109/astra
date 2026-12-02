@@ -12,7 +12,6 @@ const ROBLOX_LOGIN = 'https://www.roblox.com/login';
 const STEP_NAMES = ['Welcome', 'Sign in', 'Play'];
 
 const CLOUD_PLAYERS = {
-  nowgg: { label: 'Roblox (Now.gg)', url: 'https://now.gg/apps/roblox-corporation/5349/roblox.html' },
   easyfun: { label: 'Roblox (EasyFun)', url: 'https://www.easyfun.gg/games/roblox.html' }
 };
 
@@ -71,7 +70,6 @@ export async function mount(container, ctx) {
           <div class="rbx-row">
             <button type="button" class="rbx-cta" id="rbxReturnPlayBtn">Open Roblox</button>
             <button type="button" class="rbx-ghost" id="rbxReturnEasyBtn">Cloud Play (EasyFun ↗)</button>
-            <button type="button" class="rbx-ghost" id="rbxReturnHomeBtn">Cloud Play (Now.gg ↗)</button>
           </div>
           <div class="rbx-chips">
             ${QUICK_LINKS.map((q) => `<button type="button" class="rbx-chip link" data-rbx-quick="${ctx.escapeHtml(q.url)}">${ctx.escapeHtml(q.label)}</button>`).join('')}
@@ -128,7 +126,6 @@ export async function mount(container, ctx) {
       <div class="rbx-row">
         <button type="button" class="rbx-cta" id="rbxPlayBtn">Open Roblox</button>
         <button type="button" class="rbx-ghost" id="rbxEasyBtn">Cloud Play (EasyFun ↗)</button>
-        <button type="button" class="rbx-ghost" id="rbxOpenHomeBtn">Cloud Play (Now.gg ↗)</button>
         ${!isSignedIn() ? `<button type="button" class="rbx-ghost" id="rbxGoSigninBtn">Sign in</button>` : ''}
       </div>
       <div class="rbx-charts" id="rbxCharts">
@@ -201,10 +198,6 @@ export async function mount(container, ctx) {
 
     if (mode === 'easyfun') {
       window.open(CLOUD_PLAYERS.easyfun.url, '_blank', 'noopener,noreferrer');
-      return;
-    }
-    if (mode === 'nowgg') {
-      window.open(CLOUD_PLAYERS.nowgg.url, '_blank', 'noopener,noreferrer');
       return;
     }
     if (placeId && (!webbloxAvailable || mode === 'site')) {
@@ -405,8 +398,6 @@ export async function mount(container, ctx) {
     if (helpBtn) helpBtn.onclick = helpModal;
 
     const openSite = (url, title) => ctx.openExternalUrl(url, { title, engineOverride: 'scramjet' });
-    const homeBtn = container.querySelector('#rbxOpenHomeBtn');
-    if (homeBtn) homeBtn.onclick = () => openEngine(null, 'nowgg');
     container.querySelectorAll('[data-rbx-quick]').forEach((b) => {
       b.onclick = () => openSite(b.dataset.rbxQuick, `Roblox ${b.textContent.trim()}`);
     });
@@ -416,8 +407,6 @@ export async function mount(container, ctx) {
     if (returnPlayBtn) returnPlayBtn.onclick = () => openEngine(null, 'auto');
     const returnEasyBtn = container.querySelector('#rbxReturnEasyBtn');
     if (returnEasyBtn) returnEasyBtn.onclick = () => openEngine(null, 'easyfun');
-    const returnHomeBtn = container.querySelector('#rbxReturnHomeBtn');
-    if (returnHomeBtn) returnHomeBtn.onclick = () => openEngine(null, 'nowgg');
     const returnSigninBtn = container.querySelector('#rbxReturnSigninBtn');
     if (returnSigninBtn) returnSigninBtn.onclick = () => { state.returning = false; state.step = 2; render(); };
     const returnSignOutBtn = container.querySelector('#rbxReturnSignOutBtn');
