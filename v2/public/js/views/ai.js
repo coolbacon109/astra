@@ -1,76 +1,96 @@
-// Lazy-loaded Astra AI View (/ai) - OpenRouter (Nemotron 3.5 VL Free) + Screen Share + Usage Limits
-const AI_HISTORY_KEY = 'astra.ai.history.v1';
+// Lazy-loaded Astra AI View (/ai) - Multi-Chat Server Sync, Time-Aware Greeting, Bottom Gemini Composer & Screen Share
 const AI_KEY_STORAGE = 'astra.ai.openrouter_key';
 const AI_MODEL_STORAGE = 'astra.ai.model';
 
-function loadHistory() {
-  try {
-    const arr = JSON.parse(localStorage.getItem(AI_HISTORY_KEY) || '[]');
-    return Array.isArray(arr) ? arr.slice(-24) : [];
-  } catch { return []; }
-}
+const MODELS = [
+  { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Astra Vision · Nemotron 3.5' },
+  { id: 'deepseek/deepseek-chat-v3-0324:free', label: 'Astra Pro · DeepSeek V3' },
+  { id: 'meta-llama/llama-3.3-70b-instruct:free', label: 'Astra Fast · Llama 3.3' },
+  { id: 'qwen/qwen3-32b:free', label: 'Astra Reasoning · Qwen 3' },
+  { id: 'google/gemma-3-27b-it:free', label: 'Astra Lite · Gemma 3' },
+  { id: 'google/gemini-2.5-flash', label: 'Astra Flash · Gemini 2.5' }
+];
 
-function saveHistory(arr) {
-  try { localStorage.setItem(AI_HISTORY_KEY, JSON.stringify(arr.slice(-24))); } catch {}
+function getTimeGreeting(name) {
+  const h = new Date().getHours();
+  const who = name ? `, ${name}` : '';
+  if (h >= 5 && h < 12) return `Good morning${who}`;
+  if (h >= 12 && h < 17) return `Good afternoon${who}`;
+  if (h >= 17 && h < 21) return `Good evening${who}`;
+  return `Hello night owl${who}`;
 }
 
 export async function mount(container, ctx) {
   ctx.ensureCssLoaded('/css/views.css');
-  let history = loadHistory();
+  let threads = [];
+  let activeThreadId = '';
   let pendingImg = null;
   let screenStream = null;
   let busy = false;
-  let selectedModel = localStorage.getItem(AI_MODEL_STORAGE) || ctx.appState.serverConfig?.openrouterModel || 'nvidia/nemotron-3.5-super-vl:free';
+  let selectedModel = localStorage.getItem(AI_MODEL_STORAGE) || ctx.appState.serverConfig?.openrouterModel || MODELS[0].id;
+  if (!MODELS.some((m) => m.id === selectedModel)) selectedModel = MODELS[0].id;
+
+  const userName = ctx.appState.user?.displayName || ctx.appState.user?.username || '';
+  const greeting = getTimeGreeting(userName);
 
   container.innerHTML = `
-    <div class="view-page" style="max-width:880px;margin:0 auto;height:100%;display:flex;flex-direction:column;gap:14px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-        <div>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <h1 class="page-title" style="margin:0;">Astra AI</h1>
-            <span class="badge-pill" id="aiUsagePill">...</span>
+    <div style="display:flex;height:100%;min-height:0;overflow:hidden;gap:0;">
+      <aside id="aiSidebar" style="width:236px;flex-shrink:0;border-right:1px solid var(--border-4);background:color-mix(in srgb,var(--bg-1-base) 76%,transparent);display:flex;flex-direction:column;padding:12px 10px;gap:10px;">
+        <button type="button" class="btn btn-accent" id="aiNewChatBtn" style="width:100%;height:36px;font-size:13px;justify-content:center;">+ New Chat</button>
+        <div style="font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-muted);padding:2px 6px;">Saved Chats</div>
+        <div id="aiThreadList" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+        <div style="border-top:1px solid var(--border-4);padding-top:8px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <span class="badge-pill" id="aiUsagePill" style="font-size:11px;">...</span>
+          <button type="button" class="btn" id="aiKeyBtn" style="height:28px;padding:0 9px;font-size:11.5px;" title="API Key">🔑 Key</button>
+        </div>
+      </aside>
+
+      <section style="flex:1;min-width:0;display:flex;flex-direction:column;height:100%;padding:14px 20px 16px;max-width:920px;margin:0 auto;width:100%;gap:10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <button type="button" class="tb-icon-btn" id="aiToggleSideBtn" title="Toggle chats">☰</button>
+            <span id="aiChatTitle" style="font-size:14px;font-weight:700;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Welcome to Astra AI.</span>
           </div>
-          <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">OpenRouter Vision + Reasoning • Share your screen or attach images</div>
+          <button type="button" class="btn" id="aiShareScreenBtn" style="height:30px;padding:0 11px;font-size:12px;" title="Share screen so Astra AI can see it">🖥️ Share Screen</button>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <select class="music-source-select" id="aiModelSelect" style="height:34px;font-size:12px;">
-            <option value="nvidia/nemotron-3.5-super-vl:free" ${selectedModel === 'nvidia/nemotron-3.5-super-vl:free' ? 'selected' : ''}>Nemotron 3.5 VL (Free)</option>
-            <option value="deepseek/deepseek-chat-v3-0324:free" ${selectedModel === 'deepseek/deepseek-chat-v3-0324:free' ? 'selected' : ''}>DeepSeek V3 (Free)</option>
-            <option value="meta-llama/llama-3.3-70b-instruct:free" ${selectedModel === 'meta-llama/llama-3.3-70b-instruct:free' ? 'selected' : ''}>Llama 3.3 70B (Free)</option>
-            <option value="google/gemini-2.5-flash" ${selectedModel === 'google/gemini-2.5-flash' ? 'selected' : ''}>Gemini 2.5 Flash</option>
-          </select>
-          <button type="button" class="btn" id="aiShareScreenBtn" title="Share screen so AI can see it">🖥️ Share Screen</button>
-          <button type="button" class="btn" id="aiKeyBtn" title="Set OpenRouter API Key">🔑 API Key</button>
-          <button type="button" class="btn" id="aiClearBtn">Clear</button>
+
+        <div id="aiScreenBar" style="display:none;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,var(--bg-2-base));border:1px solid color-mix(in srgb,var(--accent) 36%,transparent);">
+          <video id="aiScreenVideo" autoplay muted playsinline style="width:104px;height:58px;border-radius:8px;object-fit:cover;background:#000;"></video>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:12.5px;font-weight:700;color:var(--bright-text);">Screen Share Active</div>
+            <div style="font-size:11px;color:var(--text-muted);">Astra AI automatically sees your screen when you send a message.</div>
+          </div>
+          <button type="button" class="btn" id="aiStopScreenBtn" style="height:28px;padding:0 10px;font-size:11.5px;">Stop</button>
         </div>
-      </div>
 
-      <div id="aiScreenBar" style="display:none;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,var(--bg-2-base));border:1px solid color-mix(in srgb,var(--accent) 36%,transparent);">
-        <video id="aiScreenVideo" autoplay muted playsinline style="width:120px;height:68px;border-radius:8px;object-fit:cover;background:#000;"></video>
-        <div style="flex:1;min-width:0;">
-          <div style="font-size:13px;font-weight:700;color:var(--bright-text);">Screen Share Active</div>
-          <div style="font-size:11.5px;color:var(--text-muted);">Every message you send automatically captures your current screen frame.</div>
+        <div id="aiMessages" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:8px 4px;"></div>
+
+        <div id="aiAttachPreview" style="display:none;align-items:center;gap:10px;padding:7px 11px;border-radius:12px;background:var(--bg-2-base);border:1px solid var(--border-3);">
+          <img id="aiAttachImg" alt="" style="width:40px;height:40px;border-radius:8px;object-fit:cover;" />
+          <span style="font-size:12px;color:var(--text-muted);flex:1;">Image attached</span>
+          <button type="button" class="tb-icon-btn" id="aiAttachRm">✕</button>
         </div>
-        <button type="button" class="btn" id="aiStopScreenBtn" style="height:30px;padding:0 12px;font-size:12px;">Stop Sharing</button>
-      </div>
 
-      <div class="card" id="aiMessages" style="flex:1;min-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:16px;"></div>
-
-      <div id="aiAttachPreview" style="display:none;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;background:var(--bg-2-base);border:1px solid var(--border-3);">
-        <img id="aiAttachImg" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover;" />
-        <span style="font-size:12.5px;color:var(--text-muted);flex:1;">Image attached</span>
-        <button type="button" class="tb-icon-btn" id="aiAttachRm">✕</button>
-      </div>
-
-      <form id="aiForm" style="display:flex;align-items:center;gap:8px;">
-        <input type="file" id="aiFileInput" accept="image/*" style="display:none;" />
-        <button type="button" class="tb-icon-btn" id="aiAttachBtn" title="Attach image" style="width:40px;height:40px;border:1px solid var(--border-3);border-radius:12px;">📎</button>
-        <input type="text" class="field-input" id="aiPromptInput" placeholder="Ask Astra AI anything..." autocomplete="off" style="flex:1;height:40px;" />
-        <button type="submit" class="btn btn-accent" id="aiSendBtn" style="height:40px;padding:0 18px;">Send</button>
-      </form>
+        <form id="aiForm" style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:18px;background:color-mix(in srgb,var(--bg-2-base) 88%,transparent);border:1px solid var(--border-3);box-shadow:0 8px 26px rgba(0,0,0,0.28);">
+          <input type="file" id="aiFileInput" accept="image/*" style="display:none;" />
+          <textarea id="aiPromptInput" rows="1" placeholder="Ask Astra AI anything..." style="width:100%;resize:none;background:transparent;border:none;outline:none;color:var(--bright-text);font-family:var(--font-ui);font-size:14px;line-height:1.45;max-height:140px;"></textarea>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" class="tb-icon-btn" id="aiAttachBtn" title="Attach image" style="width:30px;height:30px;border-radius:8px;">📎</button>
+              <select id="aiModelSelect" style="height:30px;padding:0 10px;border-radius:999px;background:var(--bg-3-base);border:1px solid var(--border-3);color:var(--bright-text);font-size:12px;font-weight:600;cursor:pointer;outline:none;">
+                ${MODELS.map((m) => `<option value="${ctx.escapeHtml(m.id)}" ${selectedModel === m.id ? 'selected' : ''}>${ctx.escapeHtml(m.label)}</option>`).join('')}
+              </select>
+            </div>
+            <button type="submit" class="btn btn-accent" id="aiSendBtn" style="height:32px;padding:0 16px;border-radius:999px;font-size:12.5px;">Send ↑</button>
+          </div>
+        </form>
+      </section>
     </div>
   `;
 
+  const sidebar = container.querySelector('#aiSidebar');
+  const threadListEl = container.querySelector('#aiThreadList');
+  const chatTitleEl = container.querySelector('#aiChatTitle');
   const msgsEl = container.querySelector('#aiMessages');
   const form = container.querySelector('#aiForm');
   const input = container.querySelector('#aiPromptInput');
@@ -84,21 +104,125 @@ export async function mount(container, ctx) {
   const screenVideo = container.querySelector('#aiScreenVideo');
   const shareBtn = container.querySelector('#aiShareScreenBtn');
 
+  function activeThread() {
+    return threads.find((t) => t.id === activeThreadId) || null;
+  }
+
+  function formatAiText(raw) {
+    let html = ctx.escapeHtml(String(raw || ''));
+    html = html.replace(/```([a-z0-9_-]*)\n([\s\S]*?)```/gi, (_, _lang, code) => `<pre style="margin:8px 0;padding:10px 12px;border-radius:10px;background:#07070b;border:1px solid var(--border-3);overflow-x:auto;font-family:var(--font-mono);font-size:12px;"><code>${code}</code></pre>`);
+    html = html.replace(/`([^`]+)`/g, '<code style="font-family:var(--font-mono);font-size:12px;padding:1px 5px;border-radius:5px;background:var(--bg-3-base);">$1</code>');
+    html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    return html;
+  }
+
+  async function saveThreadsToServer() {
+    try {
+      await fetch('/api/user/state', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ aiThreads: threads.slice(0, 25) })
+      });
+    } catch {}
+  }
+
+  function renderThreadList() {
+    if (!threads.length) {
+      threadListEl.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:8px 6px;">No saved chats yet</div>`;
+      return;
+    }
+    threadListEl.innerHTML = threads.map((t) => {
+      const act = t.id === activeThreadId;
+      return `
+        <div data-tid="${ctx.escapeHtml(t.id)}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:9px;cursor:pointer;background:${act ? 'color-mix(in srgb,var(--accent) 14%,var(--bg-2-base))' : 'transparent'};border:1px solid ${act ? 'color-mix(in srgb,var(--accent) 36%,transparent)' : 'transparent'};">
+          <span style="font-size:12.5px;font-weight:${act ? '700' : '500'};color:${act ? 'var(--bright-text)' : 'var(--text)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;">${ctx.escapeHtml(t.title || 'New Chat')}</span>
+          <button type="button" class="tb-icon-btn" data-del-tid="${ctx.escapeHtml(t.id)}" style="width:20px;height:20px;font-size:11px;opacity:0.65;" title="Delete chat">✕</button>
+        </div>
+      `;
+    }).join('');
+    threadListEl.querySelectorAll('[data-tid]').forEach((row) => {
+      row.onclick = (e) => {
+        const del = e.target.closest('[data-del-tid]');
+        if (del) {
+          e.stopPropagation();
+          const delId = del.dataset.delTid;
+          threads = threads.filter((x) => x.id !== delId);
+          if (activeThreadId === delId) activeThreadId = threads[0]?.id || '';
+          renderThreadList();
+          renderMessages();
+          saveThreadsToServer();
+          return;
+        }
+        activeThreadId = row.dataset.tid;
+        renderThreadList();
+        renderMessages();
+      };
+    });
+  }
+
+  function renderMessages() {
+    const cur = activeThread();
+    const msgs = cur ? cur.messages : [];
+    if (chatTitleEl) chatTitleEl.textContent = cur ? (cur.title || 'Welcome to Astra AI.') : 'Welcome to Astra AI.';
+
+    if (!msgs.length) {
+      msgsEl.innerHTML = `
+        <div style="margin:auto;text-align:center;max-width:540px;padding:20px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <div style="font-size:28px;color:var(--accent);">✦</div>
+          <div style="font-size:14px;font-weight:700;color:var(--text-muted);">${ctx.escapeHtml(greeting)}</div>
+          <h2 style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em;color:var(--bright-text);">Welcome to Astra AI.</h2>
+          <div style="font-size:14px;color:var(--text-muted);">How can I help you today?</div>
+          <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px;">
+            ${['Explain what is on my screen', 'Help me with homework', 'Debug my code', 'Summarize a topic'].map((s) => `<button type="button" class="btn ai-suggest-chip" data-suggest="${ctx.escapeHtml(s)}" style="height:30px;padding:0 12px;font-size:12px;border-radius:999px;">${ctx.escapeHtml(s)}</button>`).join('')}
+          </div>
+        </div>
+      `;
+      msgsEl.querySelectorAll('[data-suggest]').forEach((b) => {
+        b.onclick = () => {
+          if (input) { input.value = b.dataset.suggest; input.focus(); }
+        };
+      });
+      return;
+    }
+
+    msgsEl.innerHTML = msgs.map((m) => {
+      const isUser = m.role === 'user';
+      return `
+        <div style="align-self:${isUser ? 'flex-end' : 'flex-start'};max-width:${isUser ? '78%' : '88%'};padding:${isUser ? '10px 14px' : '12px 16px'};border-radius:16px;background:${isUser ? 'color-mix(in srgb,var(--accent) 18%,var(--bg-3-base))' : 'color-mix(in srgb,var(--bg-2-base) 80%,transparent)'};border:1px solid ${isUser ? 'color-mix(in srgb,var(--accent) 36%,transparent)' : 'var(--border-4)'};color:var(--bright-text);font-size:13.8px;line-height:1.58;word-break:break-word;">
+          <div style="font-size:10.5px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px;">${isUser ? 'You' : '✦ Astra AI'}</div>
+          <div>${isUser ? ctx.escapeHtml(m.text) : formatAiText(m.text)}</div>
+        </div>
+      `;
+    }).join('') + (busy ? `<div style="align-self:flex-start;padding:10px 14px;border-radius:14px;background:var(--bg-2-base);border:1px solid var(--border-4);color:var(--text-muted);font-size:13px;">✦ Thinking...</div>` : '');
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+  }
+
   function updateUsageUi(u) {
     if (!usagePill || !u) return;
     if (u.unlimited) {
       usagePill.textContent = '∞ Unlimited';
       usagePill.className = 'badge-pill ok';
     } else {
-      usagePill.textContent = `${u.remaining}/${u.limit} left today`;
+      usagePill.textContent = `${u.remaining}/${u.limit} left`;
       usagePill.className = `badge-pill ${u.remaining <= 3 ? 'warn' : ''}`;
     }
   }
 
-  fetch('/api/ai/usage', { credentials: 'same-origin' })
-    .then((r) => r.json())
-    .then((j) => { if (j && j.ok && j.usage) updateUsageUi(j.usage); })
-    .catch(() => {});
+  // Load saved chats & usage from server
+  Promise.all([
+    fetch('/api/user/state', { credentials: 'same-origin' }).then((r) => r.json()).catch(() => null),
+    fetch('/api/ai/usage', { credentials: 'same-origin' }).then((r) => r.json()).catch(() => null)
+  ]).then(([st, us]) => {
+    if (st && st.ok && Array.isArray(st.state?.aiThreads)) {
+      threads = st.state.aiThreads.filter((t) => t && t.id && Array.isArray(t.messages));
+      if (threads.length && !activeThreadId) activeThreadId = threads[0].id;
+    }
+    if (us && us.ok && us.usage) updateUsageUi(us.usage);
+    renderThreadList();
+    renderMessages();
+  });
 
   function stopScreenShare() {
     if (screenStream) {
@@ -124,8 +248,7 @@ export async function mount(container, ctx) {
       const canvas = document.createElement('canvas');
       canvas.width = cw;
       canvas.height = ch;
-      const c2d = canvas.getContext('2d');
-      c2d.drawImage(screenVideo, 0, 0, cw, ch);
+      canvas.getContext('2d').drawImage(screenVideo, 0, 0, cw, ch);
       return { base64: canvas.toDataURL('image/jpeg', 0.82), mimeType: 'image/jpeg' };
     } catch { return null; }
   }
@@ -148,49 +271,27 @@ export async function mount(container, ctx) {
     }
   });
   container.querySelector('#aiStopScreenBtn')?.addEventListener('click', stopScreenShare);
+  container.querySelector('#aiToggleSideBtn')?.addEventListener('click', () => {
+    if (sidebar) sidebar.style.display = sidebar.style.display === 'none' ? 'flex' : 'none';
+  });
+  container.querySelector('#aiNewChatBtn')?.addEventListener('click', () => {
+    activeThreadId = '';
+    renderThreadList();
+    renderMessages();
+    input?.focus();
+  });
 
   modelSelect?.addEventListener('change', () => {
     selectedModel = modelSelect.value;
     try { localStorage.setItem(AI_MODEL_STORAGE, selectedModel); } catch {}
   });
 
-  function renderMessages() {
-    if (!history.length) {
-      msgsEl.innerHTML = `
-        <div style="margin:auto;text-align:center;max-width:440px;padding:24px 12px;">
-          <div style="font-size:28px;margin-bottom:8px;">✦</div>
-          <div style="font-size:16px;font-weight:700;color:var(--bright-text);">Ask Astra AI anything</div>
-          <div style="font-size:13px;color:var(--text-muted);margin-top:6px;">Powered by OpenRouter (${ctx.escapeHtml(selectedModel)}). Click <strong>Share Screen</strong> to let AI see your screen.</div>
-        </div>
-      `;
-      return;
-    }
-    msgsEl.innerHTML = history.map((m) => {
-      const isUser = m.role === 'user';
-      return `
-        <div style="align-self:${isUser ? 'flex-end' : 'flex-start'};max-width:82%;padding:11px 14px;border-radius:14px;background:${isUser ? 'color-mix(in srgb, var(--accent) 18%, var(--bg-3-base))' : 'var(--bg-2-base)'};border:1px solid ${isUser ? 'color-mix(in srgb, var(--accent) 36%, transparent)' : 'var(--border-3)'};color:var(--bright-text);font-size:13.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word;">
-          <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:4px;">${isUser ? 'You' : 'Astra AI'}</div>
-          ${ctx.escapeHtml(m.text)}
-        </div>
-      `;
-    }).join('');
-    msgsEl.scrollTop = msgsEl.scrollHeight;
-  }
-
-  renderMessages();
-
-  container.querySelector('#aiClearBtn')?.addEventListener('click', () => {
-    history = [];
-    saveHistory(history);
-    renderMessages();
-  });
-
   container.querySelector('#aiKeyBtn')?.addEventListener('click', () => {
     const curKey = localStorage.getItem(AI_KEY_STORAGE) || '';
     ctx.openModal(`
-      <div class="modal-head"><span>OpenRouter API Key</span><button type="button" class="tb-icon-btn" id="mClose">✕</button></div>
-      <div style="font-size:12.5px;color:var(--text-muted);">Optional if <code>OPENROUTER_API_KEY</code> is already set on the server.</div>
-      <input type="password" class="field-input" id="mOrKey" placeholder="sk-or-v1-..." value="${ctx.escapeHtml(curKey)}" />
+      <div class="modal-head"><span>Astra AI API Key</span><button type="button" class="tb-icon-btn" id="mClose">✕</button></div>
+      <div style="font-size:12.5px;color:var(--text-muted);">Optional custom API key (server key is used automatically).</div>
+      <input type="password" class="field-input" id="mOrKey" placeholder="sk-..." value="${ctx.escapeHtml(curKey)}" />
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
         <button type="button" class="btn" id="mClearKey">Remove</button>
         <button type="button" class="btn btn-accent" id="mSaveKey">Save</button>
@@ -200,7 +301,7 @@ export async function mount(container, ctx) {
       card.querySelector('#mClearKey').onclick = () => {
         try { localStorage.removeItem(AI_KEY_STORAGE); } catch {}
         ctx.closeModal();
-        ctx.showToast('Removed saved OpenRouter key');
+        ctx.showToast('Removed saved key');
       };
       card.querySelector('#mSaveKey').onclick = () => {
         const v = card.querySelector('#mOrKey').value.trim();
@@ -209,7 +310,7 @@ export async function mount(container, ctx) {
           else localStorage.removeItem(AI_KEY_STORAGE);
         } catch {}
         ctx.closeModal();
-        ctx.showToast(v ? 'Saved OpenRouter key' : 'Cleared key');
+        ctx.showToast(v ? 'Saved API key' : 'Cleared key');
       };
     });
   });
@@ -233,6 +334,13 @@ export async function mount(container, ctx) {
     reader.readAsDataURL(f);
   });
 
+  input?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      form?.requestSubmit();
+    }
+  });
+
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (busy) return;
@@ -241,11 +349,22 @@ export async function mount(container, ctx) {
     const imgPayload = pendingImg || screenFrame;
     if (!prompt && !imgPayload) return;
 
+    let cur = activeThread();
+    if (!cur) {
+      cur = {
+        id: 't_' + Date.now().toString(36),
+        title: (prompt || 'Screen Help').slice(0, 42),
+        updatedAt: Date.now(),
+        messages: []
+      };
+      threads.unshift(cur);
+      activeThreadId = cur.id;
+    }
+
     const userText = prompt || (screenFrame ? '[Screen captured]' : '[Image attached]');
-    const priorHistory = history.slice(-10);
-    history.push({ role: 'user', text: userText });
-    saveHistory(history);
-    renderMessages();
+    const priorHistory = cur.messages.slice(-10);
+    cur.messages.push({ role: 'user', text: userText });
+    cur.updatedAt = Date.now();
     input.value = '';
     pendingImg = null;
     attachPreview.style.display = 'none';
@@ -253,7 +372,8 @@ export async function mount(container, ctx) {
 
     busy = true;
     sendBtn.disabled = true;
-    sendBtn.textContent = '...';
+    renderThreadList();
+    renderMessages();
     try {
       const apiKey = localStorage.getItem(AI_KEY_STORAGE) || '';
       const useGemini = selectedModel === 'google/gemini-2.5-flash';
@@ -274,18 +394,21 @@ export async function mount(container, ctx) {
       const j = await r.json().catch(() => ({}));
       if (j && j.usage) updateUsageUi(j.usage);
       const reply = (r.ok && j && j.ok && j.reply) ? j.reply : (j.error || `Error (${r.status})`);
-      history.push({ role: 'model', text: reply, reasoning_details: j.reasoning_details || undefined });
-      saveHistory(history);
-      renderMessages();
+      cur.messages.push({ role: 'model', text: reply, reasoning_details: j.reasoning_details || undefined });
+      cur.updatedAt = Date.now();
+      saveThreadsToServer();
     } catch {
-      history.push({ role: 'model', text: 'Network error reaching AI.' });
-      renderMessages();
+      cur.messages.push({ role: 'model', text: 'Network error reaching Astra AI.' });
     } finally {
       busy = false;
       sendBtn.disabled = false;
-      sendBtn.textContent = 'Send';
+      renderThreadList();
+      renderMessages();
     }
   });
+
+  renderThreadList();
+  renderMessages();
 
   return () => {
     stopScreenShare();
