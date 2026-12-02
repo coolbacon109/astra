@@ -23,7 +23,12 @@ export const appState = {
   user: null,
   serverConfig: { motd: '', motdList: [], defaultEngine: 'scramjet', adblockDefault: true, dnsMode: 'cloudflare', dnsAdFilter: true, version: 'v2.0.0' },
   theme: 'void',
-  wallpaper: 'achromaon-bg', // achromaon-bg | dot-grid | black-hole | lunar-moon | solar-eclipse | saturn-cosmos | milky-way | backrooms
+  wallpaper: 'achromaon-bg', // achromaon-bg | aether-silk | dot-grid | black-hole | lunar-moon | solar-eclipse | saturn-cosmos | milky-way | backrooms
+  customAccent: '',
+  reduceMotion: false,
+  panicEnabled: true,
+  panicKey: '`',
+  panicUrl: 'https://docs.google.com/',
   shortcuts: null,
   bookmarks: [],
   tabs: [{ id: 1, route: '/h', title: 'Home', url: null, loading: false, engine: null }],
@@ -114,7 +119,7 @@ export function applyWallpaper(mode) {
     bgVideo.removeAttribute('src');
     try { bgVideo.load(); } catch {}
   }
-  bgStage.classList.remove('custom-image');
+  bgStage.classList.remove('custom-image', 'aether-silk');
   bgStage.style.backgroundImage = '';
 
   const imgMap = {
@@ -155,6 +160,8 @@ export function applyWallpaper(mode) {
     bgVideo.style.opacity = vidOpacity[appState.wallpaper] || '';
     bgVideo.style.display = 'block';
     if (!browseStage?.classList.contains('visible')) bgVideo.play().catch(() => {});
+  } else if (appState.wallpaper === 'aether-silk') {
+    bgStage.classList.add('aether-silk');
   } else if (appState.wallpaper !== 'dot-grid' && appState.wallpaper !== 'yt-video') {
     /* A saved wallpaper that is no longer shipped falls back to the default
      * instead of leaving the page with no active choice. */
@@ -316,6 +323,11 @@ export function saveUserState() {
         wallpaper: appState.wallpaper,
         wallpaperVideo: appState.wallpaperVideo || null,
         clockSize: appState.clockSize || 1,
+        customAccent: appState.customAccent || '',
+        reduceMotion: !!appState.reduceMotion,
+        panicEnabled: appState.panicEnabled !== false,
+        panicKey: appState.panicKey || '`',
+        panicUrl: appState.panicUrl || 'https://docs.google.com/',
         engine: proxyPrefs.engine,
         transport: proxyPrefs.transport,
         adblock: proxyPrefs.adblock,
@@ -906,6 +918,18 @@ async function onAuthenticated(userData, srvCfg) {
       const sj = await stRes.json();
       const s = sj?.state?.settings || {};
       if (s.theme) applyTheme(s.theme);
+      if (typeof s.customAccent === 'string' && /^#[0-9a-f]{6}$/i.test(s.customAccent)) {
+        appState.customAccent = s.customAccent;
+        document.documentElement.style.setProperty('--accent', s.customAccent);
+      }
+      if (typeof s.reduceMotion === 'boolean') {
+        appState.reduceMotion = s.reduceMotion;
+        document.documentElement.classList.toggle('reduce-motion', s.reduceMotion);
+        setSnowPaused(s.reduceMotion);
+      }
+      if (typeof s.panicEnabled === 'boolean') appState.panicEnabled = s.panicEnabled;
+      if (typeof s.panicKey === 'string' && s.panicKey) appState.panicKey = s.panicKey;
+      if (typeof s.panicUrl === 'string' && /^https?:\/\//i.test(s.panicUrl)) appState.panicUrl = s.panicUrl;
       if (s.clockSize) {
         appState.clockSize = Math.min(2.2, Math.max(0.55, Number(s.clockSize) || 1));
         document.documentElement.style.setProperty('--clockScale', String(appState.clockSize));
@@ -1056,6 +1080,16 @@ if (authForm) {
     }
   });
 }
+
+window.addEventListener('keydown', (e) => {
+  if (!appState.panicEnabled || !appState.panicKey) return;
+  const tag = (e.target && e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable)) return;
+  if (e.key === appState.panicKey) {
+    e.preventDefault();
+    try { location.replace(appState.panicUrl || 'https://docs.google.com/'); } catch { location.href = 'https://docs.google.com/'; }
+  }
+});
 
 window.addEventListener('popstate', (e) => {
   const pathRoute = ROUTE_TITLES[location.pathname] ? location.pathname : '/h';

@@ -1010,3 +1010,25 @@
   0% { transform: translateX(-100%); }
   100% { transform: translateX(220%); }
 }
+
+/* Aether Silk Animated Wallpaper & Reduce Motion */
+.bg-stage.aether-silk {
+  background:
+    radial-gradient(ellipse 80% 70% at 22% 24%, rgba(212, 169, 114, 0.42), transparent 60%),
+    radial-gradient(ellipse 75% 65% at 78% 74%, rgba(164, 122, 74, 0.36), transparent 62%),
+    radial-gradient(ellipse 60% 50% at 62% 20%, rgba(242, 214, 174, 0.28), transparent 58%),
+    linear-gradient(135deg, #2a2117 0%, #17120c 52%, #241b12 100%);
+  background-size: 160% 160%;
+  animation: aetherSilkFlow 18s ease-in-out infinite alternate;
+}
+@keyframes aetherSilkFlow {
+  0% { background-position: 0% 25%; }
+  50% { background-position: 85% 65%; }
+  100% { background-position: 20% 90%; }
+}
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation: none !important;
+  transition: none !important;
+}

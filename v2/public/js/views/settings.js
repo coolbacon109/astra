@@ -12,10 +12,12 @@ const THEMES = [
   { id: 'void', name: 'Obsidian Void', color: '#f4f4f7' },
   { id: 'nord', name: 'Nord Frost', color: '#88c0d0' },
   { id: 'forest', name: 'Forest Emerald', color: '#4ade80' },
-  { id: 'sunset', name: 'Sunset Ember', color: '#fb923c' }
+  { id: 'sunset', name: 'Sunset Ember', color: '#fb923c' },
+  { id: 'aether', name: 'Aether Silk', color: '#e6c79c' }
 ];
 
 const WALLPAPERS = [
+  { id: 'aether-silk', label: 'Aether Silk (60fps)' },
   { id: 'dot-grid', label: 'Dot Grid (60fps)' },
   { id: 'lunar-moon', label: 'Lunar Moon' },
   { id: 'black-hole', label: 'Black Hole' },
@@ -70,6 +72,20 @@ export async function mount(container, ctx) {
                       <span>${t.name}</span>
                     </button>
                   `).join('')}
+                </div>
+              </div>
+              <div class="surface-card">
+                <div style="font-size:15px;font-weight:700;color:var(--bright-text);">Custom Accent &amp; Performance</div>
+                <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px;">
+                  <label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;">
+                    <span>Custom Accent:</span>
+                    <input type="color" id="customAccentPicker" value="${ctx.escapeHtml(ctx.appState.customAccent || '#7c8cff')}" style="width:34px;height:28px;border:none;background:transparent;cursor:pointer;" />
+                  </label>
+                  <button type="button" class="btn" id="resetAccentBtn" style="height:28px;padding:0 10px;font-size:11.5px;">Reset Accent</button>
+                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;margin-left:auto;cursor:pointer;">
+                    <input type="checkbox" id="reduceMotionChk" ${ctx.appState.reduceMotion ? 'checked' : ''} style="accent-color:var(--accent);" />
+                    <span>Reduce Motion (faster on Chromebooks)</span>
+                  </label>
                 </div>
               </div>
               <div class="surface-card"><div style="font-size:15px;font-weight:700;color:var(--bright-text);">Tutorial</div><div class="page-sub">Replay the interactive tour of Astra.</div><div class="seg-row"><button type="button" class="seg-btn" id="replayTourBtn">Replay tutorial</button></div></div>
@@ -200,6 +216,19 @@ export async function mount(container, ctx) {
                 </div>
               </div>
               <div class="surface-card">
+                <div style="font-size:15px;font-weight:700;color:var(--bright-text);">Quick Exit / Panic Hotkey</div>
+                <div class="page-sub">Press this key anytime (when not typing) to instantly jump to a safe school site.</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;">
+                    <input type="checkbox" id="panicEnabledChk" ${ctx.appState.panicEnabled !== false ? 'checked' : ''} style="accent-color:var(--accent);" />
+                    <span>Enabled</span>
+                  </label>
+                  <input class="field-input" id="panicKeyInput" maxlength="1" value="${ctx.escapeHtml(ctx.appState.panicKey || '`')}" style="width:52px;text-align:center;" title="Panic key" />
+                  <input class="field-input" id="panicUrlInput" placeholder="https://docs.google.com/" value="${ctx.escapeHtml(ctx.appState.panicUrl || 'https://docs.google.com/')}" style="flex:1;min-width:200px;" />
+                  <button type="button" class="btn btn-accent" id="panicSaveBtn">Save Hotkey</button>
+                </div>
+              </div>
+              <div class="surface-card">
                 <div style="font-size:15px;font-weight:700;color:var(--bright-text);">Open a link cloaked</div>
                 <div class="page-sub">Paste any link. It opens in Astra with the tab above, not the site's own name.</div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
@@ -227,6 +256,35 @@ export async function mount(container, ctx) {
     container.querySelectorAll('[data-ssec]').forEach((b) => {
       b.onclick = () => { activeSection = b.dataset.ssec; render(); };
     });
+    container.querySelector('#customAccentPicker')?.addEventListener('input', (e) => {
+      const hex = e.target.value;
+      ctx.appState.customAccent = hex;
+      document.documentElement.style.setProperty('--accent', hex);
+      ctx.saveUserState();
+    });
+    container.querySelector('#resetAccentBtn')?.addEventListener('click', () => {
+      ctx.appState.customAccent = '';
+      document.documentElement.style.removeProperty('--accent');
+      ctx.saveUserState();
+      ctx.showToast('Reset accent to theme default');
+      render();
+    });
+    container.querySelector('#reduceMotionChk')?.addEventListener('change', (e) => {
+      ctx.appState.reduceMotion = !!e.target.checked;
+      document.documentElement.classList.toggle('reduce-motion', ctx.appState.reduceMotion);
+      ctx.saveUserState();
+      ctx.showToast(ctx.appState.reduceMotion ? 'Reduce motion enabled' : 'Reduce motion disabled');
+    });
+    container.querySelector('#panicSaveBtn')?.addEventListener('click', () => {
+      ctx.appState.panicEnabled = !!container.querySelector('#panicEnabledChk')?.checked;
+      const k = (container.querySelector('#panicKeyInput')?.value || '`').slice(0, 1);
+      const u = (container.querySelector('#panicUrlInput')?.value || '').trim();
+      ctx.appState.panicKey = k || '`';
+      if (/^https?:\/\//i.test(u)) ctx.appState.panicUrl = u;
+      ctx.saveUserState();
+      ctx.showToast(`Quick Exit saved (${ctx.appState.panicKey})`);
+    });
+
     container.querySelectorAll('[data-pick-theme]').forEach((b) => {
       b.onclick = () => { ctx.applyTheme(b.dataset.pickTheme); ctx.saveUserState(); render(); };
     });
