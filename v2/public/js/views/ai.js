@@ -41,7 +41,6 @@ export async function mount(container, ctx) {
         <div id="aiThreadList" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
         <div style="border-top:1px solid var(--border-4);padding-top:8px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
           <span class="badge-pill" id="aiUsagePill" style="font-size:11px;">...</span>
-          <button type="button" class="btn" id="aiKeyBtn" style="height:28px;padding:0 9px;font-size:11.5px;" title="API Key">🔑 Key</button>
         </div>
       </aside>
 
@@ -285,35 +284,6 @@ export async function mount(container, ctx) {
     try { localStorage.setItem(AI_MODEL_STORAGE, selectedModel); } catch {}
   });
 
-  container.querySelector('#aiKeyBtn')?.addEventListener('click', () => {
-    const curKey = localStorage.getItem(AI_KEY_STORAGE) || '';
-    ctx.openModal(`
-      <div class="modal-head"><span>Astra AI API Key</span><button type="button" class="tb-icon-btn" id="mClose">✕</button></div>
-      <div style="font-size:12.5px;color:var(--text-muted);">Optional custom API key (server key is used automatically).</div>
-      <input type="password" class="field-input" id="mOrKey" placeholder="sk-..." value="${ctx.escapeHtml(curKey)}" />
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
-        <button type="button" class="btn" id="mClearKey">Remove</button>
-        <button type="button" class="btn btn-accent" id="mSaveKey">Save</button>
-      </div>
-    `, (card) => {
-      card.querySelector('#mClose').onclick = ctx.closeModal;
-      card.querySelector('#mClearKey').onclick = () => {
-        try { localStorage.removeItem(AI_KEY_STORAGE); } catch {}
-        ctx.closeModal();
-        ctx.showToast('Removed saved key');
-      };
-      card.querySelector('#mSaveKey').onclick = () => {
-        const v = card.querySelector('#mOrKey').value.trim();
-        try {
-          if (v) localStorage.setItem(AI_KEY_STORAGE, v);
-          else localStorage.removeItem(AI_KEY_STORAGE);
-        } catch {}
-        ctx.closeModal();
-        ctx.showToast(v ? 'Saved API key' : 'Cleared key');
-      };
-    });
-  });
-
   container.querySelector('#aiAttachBtn')?.addEventListener('click', () => fileInput?.click());
   container.querySelector('#aiAttachRm')?.addEventListener('click', () => {
     pendingImg = null;
@@ -374,7 +344,6 @@ export async function mount(container, ctx) {
     renderThreadList();
     renderMessages();
     try {
-      const apiKey = localStorage.getItem(AI_KEY_STORAGE) || '';
       const useGemini = selectedModel === 'google/gemini-2.5-flash';
       const endpoint = useGemini ? '/api/ai/gemini' : '/api/ai/openrouter';
       const r = await fetch(endpoint, {
@@ -386,8 +355,7 @@ export async function mount(container, ctx) {
           model: useGemini ? 'gemini-2.5-flash' : selectedModel,
           history: priorHistory,
           imageBase64: imgPayload ? imgPayload.base64 : '',
-          mimeType: imgPayload ? imgPayload.mimeType : '',
-          apiKey: apiKey || undefined
+          mimeType: imgPayload ? imgPayload.mimeType : ''
         })
       });
       const j = await r.json().catch(() => ({}));
