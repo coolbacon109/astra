@@ -65,14 +65,49 @@
 }
 
 .rail-btn, .tab-pill, .btn, .tb-icon-btn {
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.22s ease;
+  transition: transform 0.24s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)), background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.24s ease;
 }
-.rail-btn:active, .btn:active, .tb-icon-btn:active {
+.rail-btn:hover, .tb-icon-btn:hover {
+  transform: translateY(-1px) scale(1.05);
+}
+.btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+}
+.rail-btn:active, .btn:active, .tb-icon-btn:active, .tab-pill:active {
   transform: scale(0.94);
 }
+.tab-pill {
+  animation: astraMorphIn 0.22s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+}
+.tab-pill:hover {
+  transform: translateY(-1px);
+}
+.omnibox-form, .mini-music-pill, .engine-badge-btn {
+  transition: transform 0.22s var(--ease-morph, cubic-bezier(0.22, 1, 0.36, 1)), border-color 0.2s ease, box-shadow 0.24s ease, background-color 0.2s ease;
+}
+.omnibox-form:focus-within {
+  transform: scale(1.008);
+}
+.toast-pill {
+  animation: astraMorphIn 0.24s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+}
+.card, .home-tile, .shortcut-tile, .game-card, .setting-card, .ext-card, .rbx-card, .pc-card, .ai-card {
+  transition: transform 0.26s var(--ease-morph, cubic-bezier(0.22, 1, 0.36, 1)), border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.26s ease;
+}
+.home-tile:hover, .shortcut-tile:hover, .game-card:hover, .pc-card:hover {
+  transform: translateY(-3px) scale(1.015);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
+}
+.home-tile:active, .shortcut-tile:active, .game-card:active {
+  transform: scale(0.97);
+}
 @media (prefers-reduced-motion: reduce) {
-  #routeMount.view-enter, .browse-stage.visible, .modal-backdrop.open .modal-card {
+  #routeMount.view-enter, .browse-stage.visible, .modal-backdrop.open .modal-card, .tab-pill, .toast-pill {
     animation: none;
+  }
+  .rail-btn, .tab-pill, .btn, .tb-icon-btn, .card, .home-tile, .shortcut-tile, .game-card, .setting-card, .ext-card {
+    transition: none;
   }
 }
 

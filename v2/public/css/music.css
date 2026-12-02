@@ -282,12 +282,42 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  transition: transform 0.22s var(--ease-spring, ease), background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 .music-chip:hover {
+  transform: translateY(-1px) scale(1.03);
   background: var(--bg-2-base);
   color: var(--bright-text);
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.music-chip:active {
+  transform: scale(0.95);
+}
+.music-hero-card {
+  animation: astraMorphIn 0.32s var(--ease-morph, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  transition: transform 0.26s var(--ease-morph, ease), border-color 0.22s ease, box-shadow 0.26s ease;
+}
+.music-hero-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--border-2));
+}
+.music-card {
+  transition: transform 0.26s var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)), border-color 0.2s ease, box-shadow 0.26s ease, background-color 0.2s ease;
+}
+.music-card:hover {
+  transform: translateY(-4px) scale(1.02);
+}
+.music-card-art {
+  transition: transform 0.35s var(--ease-morph, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.music-card:hover .music-card-art {
+  transform: scale(1.06);
+}
+.music-row {
+  transition: transform 0.2s var(--ease-morph, ease), background-color 0.16s ease, border-color 0.16s ease;
+}
+.music-row:hover {
+  transform: translateX(3px);
 }
 .music-row:hover .music-row-title { color: #ffffff; }
 
