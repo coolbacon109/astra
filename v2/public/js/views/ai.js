@@ -71,6 +71,7 @@ export async function mount(container, ctx) {
   const COPY_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
   const REGEN_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`;
   const EXPORT_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
+  const POPOUT_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
 
   container.innerHTML = `
     <div style="display:flex;margin:-16px -20px;height:calc(100% + 32px);min-height:0;overflow:hidden;">
@@ -114,7 +115,27 @@ export async function mount(container, ctx) {
             <div style="font-size:12.5px;font-weight:700;color:var(--bright-text);">Screen Share Active</div>
             <div style="font-size:11px;color:var(--text-muted);">Every message captures your current screen.</div>
           </div>
+          <button type="button" class="btn" id="aiPopoutScreenBtn" style="height:28px;padding:0 10px;font-size:11.5px;gap:5px;" title="Pop out floating preview">${POPOUT_SVG}<span>Pop Out</span></button>
           <button type="button" class="btn" id="aiStopScreenBtn" style="height:28px;padding:0 10px;font-size:11.5px;">Stop</button>
+        </div>
+
+        <div id="aiScreenPopout" style="display:none;position:fixed;right:20px;bottom:20px;z-index:950;width:300px;border-radius:16px;background:#121218;border:1px solid var(--border-2);box-shadow:0 20px 50px rgba(0,0,0,0.75);overflow:hidden;flex-direction:column;">
+          <div id="aiPopoutDrag" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#181820;border-bottom:1px solid var(--border-4);cursor:grab;user-select:none;">
+            <div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--bright-text);">
+              <span style="width:7px;height:7px;border-radius:50%;background:#22c55e;"></span>
+              <span>Astra Screen Share</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:4px;">
+              <button type="button" class="tb-icon-btn" id="aiPopoutPipBtn" title="Browser Picture-in-Picture" style="width:24px;height:24px;">${POPOUT_SVG}</button>
+              <button type="button" class="tb-icon-btn" id="aiPopoutDockBtn" title="Dock back" style="width:24px;height:24px;">${CLOSE_SVG}</button>
+            </div>
+          </div>
+          <video id="aiPopoutVideo" autoplay muted playsinline style="width:100%;aspect-ratio:16/9;object-fit:cover;background:#000;display:block;"></video>
+          <div style="padding:8px 10px;display:flex;align-items:center;gap:6px;background:#121218;">
+            <input type="text" id="aiPopoutPrompt" class="field-input" placeholder="Ask about screen..." style="flex:1;height:28px;font-size:11.5px;border-radius:8px;" />
+            <button type="button" class="btn btn-accent" id="aiPopoutAskBtn" style="height:28px;padding:0 10px;font-size:11.5px;">Ask</button>
+            <button type="button" class="btn" id="aiPopoutStopBtn" style="height:28px;padding:0 8px;font-size:11.5px;">Stop</button>
+          </div>
         </div>
 
         <div id="aiMessages" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:20px;padding:12px 4px 18px;max-width:780px;width:100%;margin:0 auto;"></div>
@@ -176,6 +197,8 @@ export async function mount(container, ctx) {
   const upgradeBtn = container.querySelector('#aiUpgradeBtn');
   const screenBar = container.querySelector('#aiScreenBar');
   const screenVideo = container.querySelector('#aiScreenVideo');
+  const screenPopout = container.querySelector('#aiScreenPopout');
+  const popoutVideo = container.querySelector('#aiPopoutVideo');
   const shareBtn = container.querySelector('#aiShareScreenBtn');
 
   function getModelMeta(id) {
@@ -398,12 +421,17 @@ export async function mount(container, ctx) {
   });
 
   function stopScreenShare() {
+    if (document.pictureInPictureElement === popoutVideo || document.pictureInPictureElement === screenVideo) {
+      try { document.exitPictureInPicture().catch(() => {}); } catch {}
+    }
     if (screenStream) {
       try { screenStream.getTracks().forEach((t) => t.stop()); } catch {}
       screenStream = null;
     }
     if (screenVideo) screenVideo.srcObject = null;
+    if (popoutVideo) popoutVideo.srcObject = null;
     if (screenBar) screenBar.style.display = 'none';
+    if (screenPopout) screenPopout.style.display = 'none';
     if (shareBtn) {
       shareBtn.classList.remove('btn-accent');
       shareBtn.innerHTML = `${SCREEN_SVG}<span>Share Screen</span>`;
@@ -436,6 +464,7 @@ export async function mount(container, ctx) {
       const track = screenStream.getVideoTracks()[0];
       if (track) track.addEventListener('ended', stopScreenShare);
       if (screenVideo) screenVideo.srcObject = screenStream;
+      if (popoutVideo) popoutVideo.srcObject = screenStream;
       if (screenBar) screenBar.style.display = 'flex';
       if (shareBtn) {
         shareBtn.classList.add('btn-accent');
@@ -448,6 +477,62 @@ export async function mount(container, ctx) {
   shareBtn?.addEventListener('click', toggleScreenShare);
   container.querySelector('#aiQuickScreenBtn')?.addEventListener('click', toggleScreenShare);
   container.querySelector('#aiStopScreenBtn')?.addEventListener('click', stopScreenShare);
+  container.querySelector('#aiPopoutStopBtn')?.addEventListener('click', stopScreenShare);
+  container.querySelector('#aiPopoutScreenBtn')?.addEventListener('click', () => {
+    if (!screenStream) return;
+    if (screenPopout) screenPopout.style.display = 'flex';
+    if (screenBar) screenBar.style.display = 'none';
+  });
+  container.querySelector('#aiPopoutDockBtn')?.addEventListener('click', () => {
+    if (screenPopout) screenPopout.style.display = 'none';
+    if (screenStream && screenBar) screenBar.style.display = 'flex';
+  });
+  container.querySelector('#aiPopoutPipBtn')?.addEventListener('click', async () => {
+    try {
+      if (popoutVideo && typeof popoutVideo.requestPictureInPicture === 'function') {
+        await popoutVideo.requestPictureInPicture();
+      } else {
+        ctx.showToast('Floating window is already active');
+      }
+    } catch {
+      ctx.showToast('Picture-in-Picture blocked by browser');
+    }
+  });
+  const popoutPromptEl = container.querySelector('#aiPopoutPrompt');
+  const sendPopoutPrompt = () => {
+    const q = popoutPromptEl?.value.trim();
+    if (!q || busy) return;
+    if (input) input.value = q;
+    popoutPromptEl.value = '';
+    form?.requestSubmit();
+  };
+  container.querySelector('#aiPopoutAskBtn')?.addEventListener('click', sendPopoutPrompt);
+  popoutPromptEl?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); sendPopoutPrompt(); }
+  });
+  const dragHead = container.querySelector('#aiPopoutDrag');
+  if (dragHead && screenPopout) {
+    let dragging = false;
+    let dx = 0;
+    let dy = 0;
+    dragHead.addEventListener('mousedown', (e) => {
+      if (e.target.closest('button')) return;
+      dragging = true;
+      const rect = screenPopout.getBoundingClientRect();
+      dx = e.clientX - rect.left;
+      dy = e.clientY - rect.top;
+      screenPopout.style.right = 'auto';
+      screenPopout.style.bottom = 'auto';
+      screenPopout.style.left = rect.left + 'px';
+      screenPopout.style.top = rect.top + 'px';
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      screenPopout.style.left = Math.max(8, Math.min(window.innerWidth - 310, e.clientX - dx)) + 'px';
+      screenPopout.style.top = Math.max(8, Math.min(window.innerHeight - 200, e.clientY - dy)) + 'px';
+    });
+    window.addEventListener('mouseup', () => { dragging = false; });
+  }
   container.querySelector('#aiToggleSideBtn')?.addEventListener('click', () => {
     if (sidebar) sidebar.style.display = sidebar.style.display === 'none' ? 'flex' : 'none';
   });
