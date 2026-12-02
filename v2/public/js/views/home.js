@@ -102,7 +102,13 @@ export async function mount(container, ctx) {
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M12 3l1.9 4.5L18.5 9l-4.6 1.5L12 15l-1.9-4.5L5.5 9l4.6-1.5L12 3z"/></svg>
             <span>Changelog <span class="muted">v2.1</span></span>
           </button>
+          <button type="button" class="status-pill spot" id="homePlansBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <span>${ctx.appState.user?.adFree ? 'Ad-Free VIP' : 'Plans &amp; TOS'}</span>
+          </button>
         </div>
+
+        <div id="homeAdSlot" style="display:none;margin-top:8px;max-width:740px;width:100%;text-align:center;"></div>
 
       </div>
     </div>
@@ -114,6 +120,22 @@ export async function mount(container, ctx) {
     const val = container.querySelector('#homeSearchInput')?.value || '';
     if (val.trim()) ctx.openExternalUrl(val);
   });
+
+  container.querySelector('#homePlansBtn')?.addEventListener('click', () => ctx.navigateRoute('/plans'));
+
+  // Render Home Banner ad only for Free (non-adFree) users when enabled
+  const adSlotEl = container.querySelector('#homeAdSlot');
+  const adCfg = cfg.adSlots;
+  if (adSlotEl && !ctx.appState.user?.adFree && adCfg && adCfg.enabled && adCfg.bannerHtml) {
+    adSlotEl.style.display = 'block';
+    adSlotEl.innerHTML = adCfg.bannerHtml;
+    adSlotEl.querySelectorAll('script').forEach((oldS) => {
+      const s = document.createElement('script');
+      Array.from(oldS.attributes).forEach((a) => s.setAttribute(a.name, a.value));
+      s.textContent = oldS.textContent;
+      oldS.replaceWith(s);
+    });
+  }
 
   // Render quick apps row + Add + All Apps
   const renderApps = () => {

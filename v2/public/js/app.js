@@ -45,6 +45,7 @@ const ROUTE_TITLES = {
   '/chat': 'Chat',
   '/roblox': 'Roblox',
   '/pc': 'PC Viewer',
+  '/plans': 'Plans & TOS',
   '/ai': 'AI',
   '/s': 'Settings',
   '/admin': 'Admin'
@@ -576,6 +577,7 @@ export async function syncActiveTabView(forceReload = false) {
     '/chat': 'chat',
     '/roblox': 'roblox',
     '/pc': 'pc',
+    '/plans': 'plans',
     '/ai': 'ai',
     '/s': 'settings',
     '/admin': 'admin'
@@ -876,6 +878,22 @@ async function onAuthenticated(userData, srvCfg) {
   document.getElementById('astraShell')?.classList.remove('hidden');
   const adminBtn = document.getElementById('railAdminBtn');
   if (adminBtn) adminBtn.style.display = userData.role === 'admin' ? 'inline-flex' : 'none';
+
+  // Load global Social Bar / Push ad script once for non-adFree users only (never on / cloak)
+  if (!userData.adFree && srvCfg && srvCfg.adSlots && srvCfg.adSlots.enabled && srvCfg.adSlots.socialBarScript) {
+    if (!document.getElementById('astraGlobalAdHost')) {
+      const host = document.createElement('div');
+      host.id = 'astraGlobalAdHost';
+      host.innerHTML = srvCfg.adSlots.socialBarScript;
+      document.body.appendChild(host);
+      host.querySelectorAll('script').forEach((oldS) => {
+        const s = document.createElement('script');
+        Array.from(oldS.attributes).forEach((a) => s.setAttribute(a.name, a.value));
+        s.textContent = oldS.textContent;
+        oldS.replaceWith(s);
+      });
+    }
+  }
 
   // Start library + proxy runtime pre-warm in parallel with user state restore
   loadLibraryData();

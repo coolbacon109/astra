@@ -51,11 +51,27 @@ export async function mount(container, ctx) {
       </div>
 
       <div class="surface-card">
-        <strong style="font-size:15px;color:var(--bright-text);">Users (${users.length})</strong>
+        <strong style="font-size:15px;color:var(--bright-text);">Ad Slots &amp; Monetization (Hidden for Ad-Free / VIP users)</strong>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;">
+          <input type="checkbox" id="admAdsEnabledChk" ${(cfg.adSlots && cfg.adSlots.enabled) ? 'checked' : ''} style="accent-color:var(--accent);" />
+          <span>Enable Ads for Free users (coolbacon, jase, admins &amp; paid VIPs stay ad-free)</span>
+        </label>
+        <label style="font-size:12px;color:var(--text-muted);">Home Banner HTML / Script (728x90 or Native Banner)</label>
+        <textarea class="field-input" id="admAdBannerInput" rows="3" placeholder="Paste Adsterra / Monetag banner HTML or script..." style="height:auto;padding:8px 10px;font-family:var(--font-mono);font-size:11.5px;">${ctx.escapeHtml((cfg.adSlots && cfg.adSlots.bannerHtml) || '')}</textarea>
+        <label style="font-size:12px;color:var(--text-muted);">Global Social Bar / In-Page Push Script</label>
+        <textarea class="field-input" id="admAdSocialInput" rows="2" placeholder="Paste Social Bar / Push script tag..." style="height:auto;padding:8px 10px;font-family:var(--font-mono);font-size:11.5px;">${ctx.escapeHtml((cfg.adSlots && cfg.adSlots.socialBarScript) || '')}</textarea>
+        <div>
+          <button type="button" class="btn btn-accent" id="admSaveAdsBtn">Save Ad Slots</button>
+        </div>
+      </div>
+
+      <div class="surface-card">
+        <strong style="font-size:15px;color:var(--bright-text);">Users (${users.length}) &amp; Ad-Free VIP Access</strong>
         <div style="display:flex;flex-direction:column;gap:6px;">
           ${users.map((u) => `
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border-radius:8px;background:var(--bg-base);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;border-radius:8px;background:var(--bg-base);">
               <span><strong>${ctx.escapeHtml(u.displayName)}</strong> <span style="color:var(--text-muted);">@${ctx.escapeHtml(u.username)} &bull; ${ctx.escapeHtml(u.role)}</span></span>
+              <button type="button" class="btn ${u.adFree ? 'btn-accent' : ''}" data-toggle-adfree="${ctx.escapeHtml(u.username)}" data-cur-adfree="${u.adFree ? '1' : '0'}" style="height:26px;padding:0 10px;font-size:11.5px;">${u.adFree ? 'Ad-Free ✓' : 'Free (Ads)'}</button>
             </div>
           `).join('')}
         </div>
@@ -95,6 +111,39 @@ export async function mount(container, ctx) {
       ctx.showToast('Saved MOTD & Server Config!');
     }
   };
+
+  container.querySelector('#admSaveAdsBtn').onclick = async () => {
+    const enabled = container.querySelector('#admAdsEnabledChk').checked;
+    const bannerHtml = container.querySelector('#admAdBannerInput').value.trim();
+    const socialBarScript = container.querySelector('#admAdSocialInput').value.trim();
+    const r = await fetch('/api/admin/config', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adSlots: { enabled, bannerHtml, socialBarScript } })
+    });
+    const j = await r.json();
+    if (r.ok && j.ok) {
+      ctx.appState.serverConfig = { ...ctx.appState.serverConfig, ...j.serverConfig };
+      ctx.showToast('Saved Ad Slots!');
+    }
+  };
+
+  container.querySelectorAll('[data-toggle-adfree]').forEach((b) => {
+    b.onclick = async () => {
+      const username = b.dataset.toggleAdfree;
+      const next = b.dataset.curAdfree !== '1';
+      const r = await fetch('/api/admin/user-adfree', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, adFree: next })
+      });
+      const j = await r.json();
+      if (r.ok && j.ok) {
+        ctx.showToast(`${username}: ${j.adFree ? 'Ad-Free VIP enabled' : 'Set to Free (Ad-Supported)'}`);
+        mount(container, ctx);
+      }
+    };
+  });
 
   container.querySelectorAll('[data-del-rev]').forEach((b) => {
     b.onclick = async () => {

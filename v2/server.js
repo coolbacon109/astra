@@ -4606,7 +4606,16 @@ function robloxChartsFromSorts(json) {
   return charts;
 }
 
-function getPublicServerConfig() {
+function isUserAdFree(u) {
+  if (!u || typeof u !== 'object') return false;
+  if (u.adFree === true || u.role === 'admin') return true;
+  const uname = String(u.username || '').toLowerCase();
+  return uname === 'coolbacon' || uname === 'jase';
+}
+
+function getPublicServerConfig(user = null) {
+  const rawSlots = (serverConfig.adSlots && typeof serverConfig.adSlots === 'object') ? serverConfig.adSlots : {};
+  const adFree = isUserAdFree(user);
   return {
     motd: serverConfig.motd || '',
     motdList: Array.isArray(serverConfig.motdList) && serverConfig.motdList.length ? serverConfig.motdList : DEFAULT_MOTD_POOL,
@@ -4615,6 +4624,11 @@ function getPublicServerConfig() {
     adblockDefault: serverConfig.adblockDefault !== false,
     dnsMode: serverConfig.dnsMode || 'cloudflare',
     dnsAdFilter: serverConfig.dnsAdFilter !== false,
+    adSlots: adFree ? { enabled: false, bannerHtml: '', socialBarScript: '' } : {
+      enabled: !!rawSlots.enabled,
+      bannerHtml: String(rawSlots.bannerHtml || ''),
+      socialBarScript: String(rawSlots.socialBarScript || '')
+    },
     version: 'v2.0.0'
   };
 }
@@ -5107,11 +5121,12 @@ const server = http.createServer(async (req, res) => {
             decoration: record.decoration || '',
             customStatus: record.customStatus || '',
             visualRoles: resolveUserVisualRoles(record),
+            adFree: isUserAdFree(record),
             tourCompleted: !shouldShowUserTour(record),
             tourNeverShowAgain: !shouldShowUserTour(record),
             needsTour: shouldShowUserTour(record)
           },
-          serverConfig: getPublicServerConfig()
+          serverConfig: getPublicServerConfig(record)
         },
         {
           'Set-Cookie': cookieFlags
@@ -5150,11 +5165,12 @@ const server = http.createServer(async (req, res) => {
         decoration: sessionUser.decoration || '',
         customStatus: sessionUser.customStatus || '',
         visualRoles: resolveUserVisualRoles(sessionUser),
+        adFree: isUserAdFree(sessionUser),
         tourCompleted: !shouldShowUserTour(sessionUser),
         tourNeverShowAgain: !shouldShowUserTour(sessionUser),
         needsTour: shouldShowUserTour(sessionUser)
       },
-      serverConfig: getPublicServerConfig()
+      serverConfig: getPublicServerConfig(sessionUser)
     });
   }
 
@@ -5493,6 +5509,7 @@ const server = http.createServer(async (req, res) => {
         username: u.username,
         displayName: u.displayName || u.username,
         role: u.role,
+        adFree: isUserAdFree(u),
         tourCompleted: !shouldShowUserTour(u),
         tourNeverShowAgain: !shouldShowUserTour(u)
       }));
@@ -5503,11 +5520,25 @@ const server = http.createServer(async (req, res) => {
         uptimeSec: uptimeSeconds,
         uptimeSeconds,
         serverConfig: {
-          ...getPublicServerConfig(),
+          ...getPublicServerConfig(null),
+          adSlots: serverConfig.adSlots || { enabled: false, bannerHtml: '', socialBarScript: '' },
           extraBlockedHosts: Array.isArray(serverConfig.extraBlockedHosts) ? serverConfig.extraBlockedHosts : []
         },
         users: safeUsers
       });
+    }
+    if (pathname === '/api/admin/user-adfree' && req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const uname = String(body.username || '').trim().toLowerCase();
+        const u = authStore && authStore.users && authStore.users[uname];
+        if (!u) return sendJson(res, 404, { ok: false, error: 'user not found' });
+        u.adFree = !!body.adFree;
+        saveAuthStore();
+        return sendJson(res, 200, { ok: true, username: uname, adFree: isUserAdFree(u) });
+      } catch (e) {
+        return sendJson(res, 400, { ok: false, error: e.message || 'bad payload' });
+      }
     }
     if (pathname === '/api/admin/config' && req.method === 'POST') {
       try {
@@ -5526,11 +5557,19 @@ const server = http.createServer(async (req, res) => {
             .map((s) => String(s || '').trim().toLowerCase())
             .filter(Boolean);
         }
+        if (body.adSlots && typeof body.adSlots === 'object') {
+          serverConfig.adSlots = {
+            enabled: !!body.adSlots.enabled,
+            bannerHtml: String(body.adSlots.bannerHtml || '').slice(0, 6000),
+            socialBarScript: String(body.adSlots.socialBarScript || '').slice(0, 6000)
+          };
+        }
         saveServerConfig();
         return sendJson(res, 200, {
           ok: true,
           serverConfig: {
-            ...getPublicServerConfig(),
+            ...getPublicServerConfig(null),
+            adSlots: serverConfig.adSlots || { enabled: false, bannerHtml: '', socialBarScript: '' },
             extraBlockedHosts: Array.isArray(serverConfig.extraBlockedHosts) ? serverConfig.extraBlockedHosts : []
           }
         });
@@ -8086,7 +8125,7 @@ while ($ws.State -eq [System.Net.WebSockets.WebSocketState]::Open) {
     return res.end(ps1);
   }
 
-  const SPA_APP_ROUTES = new Set(['/', '/index.html', '/h', '/b', '/g', '/m', '/a', '/music', '/chat', '/roblox', '/pc', '/ai', '/s', '/admin', '/login']);
+  const SPA_APP_ROUTES = new Set(['/', '/index.html', '/h', '/b', '/g', '/m', '/a', '/music', '/chat', '/roblox', '/pc', '/ai', '/plans', '/s', '/admin', '/login']);
   // deep links like /v2a (ai) or /v2b (browse) open the same app shell
   if (SPA_APP_ROUTES.has(pathname) || pathname === '/v2' || /^\/v2[a-z0-9]*$/i.test(pathname)) {
     const isProtectedAppRoute =
