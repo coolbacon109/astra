@@ -34,7 +34,10 @@ export async function mount(container, ctx) {
             <span id="chatChTitle" style="font-weight:700;color:var(--bright-text);">general</span>
             <span id="chatChTopic" style="font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
           </div>
-          <span id="chatWsPill" class="badge-pill">connecting</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" class="btn" id="chatLinksBtn" style="height:26px;padding:0 10px;font-size:11.5px;" title="Auto-collect &amp; extract non-social website links">🔗 Links</button>
+            <span id="chatWsPill" class="badge-pill">connecting</span>
+          </div>
         </div>
 
         <div class="chat-pin-bar" id="chatPinBar">
@@ -68,6 +71,134 @@ export async function mount(container, ctx) {
   const pinText = container.querySelector('#chatPinText');
   const replyStrip = container.querySelector('#chatReplyStrip');
   const replyLabel = container.querySelector('#chatReplyLabel');
+
+  const BLOCKED_SOCIAL_HOSTS = [
+    'youtube.com', 'youtu.be', 'tiktok.com', 'instagram.com', 'facebook.com',
+    'fb.com', 'fb.watch', 'twitter.com', 'x.com', 't.co', 'reddit.com', 'redd.it',
+    'discord.com', 'discord.gg', 'discordapp.com', 'twitch.tv', 'snapchat.com',
+    'pinterest.com', 'pin.it', 'linkedin.com', 'threads.net', 'bsky.app', 'tumblr.com'
+  ];
+
+  function isSocialUrl(raw) {
+    try {
+      const h = new URL(raw).hostname.toLowerCase();
+      return BLOCKED_SOCIAL_HOSTS.some((d) => h === d || h.endsWith('.' + d));
+    } catch { return false; }
+  }
+
+  function extractSiteUrls(text) {
+    const matches = String(text || '').match(/https?:\/\/[^\s<>"']+/gi) || [];
+    return [...new Set(matches.filter((u) => !isSocialUrl(u)))];
+  }
+
+  function formatChatText(raw) {
+    const text = String(raw || '');
+    const re = /(https?:\/\/[^\s<>"']+)/gi;
+    let out = '';
+    let last = 0;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      out += ctx.escapeHtml(text.slice(last, m.index));
+      const url = m[1];
+      if (isSocialUrl(url)) {
+        out += `<span style="color:var(--text-muted);">${ctx.escapeHtml(url)}</span>`;
+      } else {
+        out += `<a href="#" class="chat-link" data-open-proxy="${ctx.escapeHtml(url)}" style="color:var(--accent);text-decoration:underline;">${ctx.escapeHtml(url)}</a>`;
+      }
+      last = m.index + m[0].length;
+    }
+    out += ctx.escapeHtml(text.slice(last));
+    return out;
+  }
+
+  async function openLinksModal(initialUrl = '') {
+    const channelLinks = [];
+    const seen = new Set();
+    for (let i = messages.length - 1; i >= 0; i--) {
+      for (const u of extractSiteUrls(messages[i].text)) {
+        if (!seen.has(u)) {
+          seen.add(u);
+          channelLinks.push({ url: u, author: cleanDisplay(messages[i]) });
+        }
+      }
+    }
+    ctx.openModal(`
+      <div class="modal-head"><span>Website Links (No Social Media)</span><button type="button" class="tb-icon-btn" id="mClose">✕</button></div>
+      <div style="font-size:12px;color:var(--text-muted);">Automatically collects website links from chat &amp; extracts links from any site (YouTube &amp; social media filtered out).</div>
+      <form id="chatExtractForm" style="display:flex;gap:8px;margin-top:4px;">
+        <input type="text" class="field-input" id="chatExtractUrl" placeholder="https://exam.127broadband.net/" value="${ctx.escapeHtml(initialUrl || 'https://exam.127broadband.net/')}" style="flex:1;" />
+        <button type="submit" class="btn btn-accent" id="chatExtractGo">Get Links</button>
+      </form>
+      <div id="chatExtractOut" style="display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;margin-top:6px;">
+        ${channelLinks.length
+          ? channelLinks.map((item) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--bg-2-base);border:1px solid var(--border-3);">
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:12.5px;font-weight:600;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(item.url)}</div>
+                <div style="font-size:11px;color:var(--text-muted);">Shared by ${ctx.escapeHtml(item.author)}</div>
+              </div>
+              <button type="button" class="btn" data-scan-site="${ctx.escapeHtml(item.url)}" style="height:26px;padding:0 8px;font-size:11px;">Scan</button>
+              <button type="button" class="btn btn-accent" data-open-site="${ctx.escapeHtml(item.url)}" style="height:26px;padding:0 10px;font-size:11px;">Open</button>
+            </div>
+          `).join('')
+          : `<div style="font-size:12.5px;color:var(--text-muted);padding:12px 4px;">No non-social links in #${ctx.escapeHtml(activeChannel)} yet. Paste a website URL above to scan its links.</div>`
+        }
+      </div>
+    `, (card) => {
+      card.querySelector('#mClose').onclick = ctx.closeModal;
+      const outEl = card.querySelector('#chatExtractOut');
+      const urlInput = card.querySelector('#chatExtractUrl');
+
+      const bindOutBtns = () => {
+        outEl.querySelectorAll('[data-open-site]').forEach((b) => {
+          b.onclick = () => { ctx.closeModal(); ctx.openExternalUrl(b.dataset.openSite); };
+        });
+        outEl.querySelectorAll('[data-scan-site]').forEach((b) => {
+          b.onclick = () => runExtract(b.dataset.scanSite);
+        });
+      };
+      bindOutBtns();
+
+      async function runExtract(raw) {
+        const clean = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+        urlInput.value = clean;
+        outEl.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);padding:10px 4px;">Scanning ${ctx.escapeHtml(clean)}...</div>`;
+        try {
+          const r = await fetch(`/api/chat/extract-links?url=${encodeURIComponent(clean)}`, { credentials: 'same-origin' });
+          const j = await r.json();
+          if (!r.ok || !j.ok) {
+            outEl.innerHTML = `<div style="font-size:12.5px;color:#fda4af;padding:10px 4px;">${ctx.escapeHtml(j.error || 'Could not scan site')}</div>`;
+            return;
+          }
+          if (!j.links || !j.links.length) {
+            outEl.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);padding:10px 4px;">No non-social-media links found on this page.</div>`;
+            return;
+          }
+          outEl.innerHTML = j.links.map((lk) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--bg-2-base);border:1px solid var(--border-3);">
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:12.5px;font-weight:600;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(lk.text)}</div>
+                <div style="font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(lk.url)}</div>
+              </div>
+              <button type="button" class="btn btn-accent" data-open-site="${ctx.escapeHtml(lk.url)}" style="height:26px;padding:0 10px;font-size:11px;">Open</button>
+            </div>
+          `).join('');
+          bindOutBtns();
+        } catch {
+          outEl.innerHTML = `<div style="font-size:12.5px;color:#fda4af;padding:10px 4px;">Network error scanning site.</div>`;
+        }
+      }
+
+      card.querySelector('#chatExtractForm').onsubmit = (e) => {
+        e.preventDefault();
+        const v = urlInput.value.trim();
+        if (v) runExtract(v);
+      };
+      if (initialUrl) runExtract(initialUrl);
+    });
+  }
+
+  container.querySelector('#chatLinksBtn')?.addEventListener('click', () => openLinksModal(''));
 
   function cleanDisplay(m) {
     const raw = String(m.displayName || m.username || 'user');
@@ -122,9 +253,10 @@ export async function mount(container, ctx) {
               ${m.role === 'admin' ? `<span class="chat-role-badge" style="color:var(--accent);">Admin</span>` : ''}
               <span class="chat-msg-time">${ts}${m.editedAt ? ' (edited)' : ''}</span>
             </div>
-            <div class="chat-msg-text">${ctx.escapeHtml(m.text || '')}</div>
+            <div class="chat-msg-text">${formatChatText(m.text || '')}</div>
           </div>
           <div class="chat-msg-actions">
+            ${extractSiteUrls(m.text).length ? `<button type="button" class="chat-act-btn" data-scan-msg="${ctx.escapeHtml(extractSiteUrls(m.text)[0])}">Scan Links</button>` : ''}
             <button type="button" class="chat-act-btn" data-act="reply">Reply</button>
             ${canMod ? `<button type="button" class="chat-act-btn" data-act="edit">Edit</button>` : ''}
             ${canMod ? `<button type="button" class="chat-act-btn" data-act="del">Delete</button>` : ''}
@@ -133,6 +265,13 @@ export async function mount(container, ctx) {
       `;
     }).join('');
     feedEl.scrollTop = feedEl.scrollHeight;
+
+    feedEl.querySelectorAll('[data-open-proxy]').forEach((a) => {
+      a.onclick = (e) => { e.preventDefault(); ctx.openExternalUrl(a.dataset.openProxy); };
+    });
+    feedEl.querySelectorAll('[data-scan-msg]').forEach((b) => {
+      b.onclick = () => openLinksModal(b.dataset.scanMsg);
+    });
 
     feedEl.querySelectorAll('[data-act]').forEach((btn) => {
       btn.onclick = async () => {

@@ -7336,6 +7336,69 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (pathname === '/api/chat/extract-links' && req.method === 'GET') {
+    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
+    const rawUrl = String(reqUrl.searchParams.get('url') || '').trim();
+    let parsed = null;
+    try { parsed = new URL(rawUrl); } catch {}
+    if (!isSafeExternalProbeUrl(parsed)) {
+      return sendJson(res, 400, { ok: false, error: 'Valid public http/https URL required' });
+    }
+    const BLOCKED_SOCIAL_HOSTS = [
+      'youtube.com', 'youtu.be', 'tiktok.com', 'instagram.com', 'facebook.com',
+      'fb.com', 'fb.watch', 'twitter.com', 'x.com', 't.co', 'reddit.com', 'redd.it',
+      'discord.com', 'discord.gg', 'discordapp.com', 'twitch.tv', 'snapchat.com',
+      'pinterest.com', 'pin.it', 'linkedin.com', 'threads.net', 'bsky.app', 'tumblr.com'
+    ];
+    const isSocialHost = (host) => {
+      const h = String(host || '').toLowerCase();
+      return BLOCKED_SOCIAL_HOSTS.some((d) => h === d || h.endsWith('.' + d));
+    };
+    const isAssetNoise = (u) => {
+      const h = u.hostname.toLowerCase();
+      if (['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'unpkg.com', 'cdnjs.cloudflare.com', 'www.w3.org', 'schema.org'].includes(h)) return true;
+      return /\.(css|js|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|eot|map)$/i.test(u.pathname);
+    };
+    try {
+      const ac = new AbortController();
+      const t = setTimeout(() => ac.abort(), 5500);
+      const resp = await fetch(parsed.href, {
+        method: 'GET',
+        redirect: 'follow',
+        signal: ac.signal,
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0.0.0' }
+      });
+      clearTimeout(t);
+      const html = (await resp.text()).slice(0, 600000);
+      const seen = new Set();
+      const links = [];
+      const addCandidate = (rawHref, label = '') => {
+        if (!rawHref || /^(javascript|mailto|tel|data):/i.test(rawHref) || links.length >= 40) return;
+        let u;
+        try { u = new URL(rawHref, parsed.href); } catch { return; }
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') return;
+        if (isSocialHost(u.hostname) || isAssetNoise(u)) return;
+        const clean = u.href;
+        if (seen.has(clean)) return;
+        seen.add(clean);
+        links.push({ url: clean, host: u.hostname, text: label || u.hostname });
+      };
+      const re = /<a\b[^>]*href\s*=\s*["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+      let m;
+      while ((m = re.exec(html)) !== null && links.length < 40) {
+        const label = m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+        addCandidate(m[1].trim(), label);
+      }
+      const rawUrlRe = /(?:openbrowser\([^,]+,\s*['"]|window\.open\(\s*['"]|href\s*=\s*['"]|)(https?:\/\/[^\s"'<>\\)]+)/gi;
+      while ((m = rawUrlRe.exec(html)) !== null && links.length < 40) {
+        addCandidate(m[1].trim());
+      }
+      return sendJson(res, 200, { ok: true, sourceUrl: parsed.href, links });
+    } catch (e) {
+      return sendJson(res, 502, { ok: false, error: e.name === 'AbortError' ? 'Timed out fetching site' : 'Could not fetch site' });
+    }
+  }
+
   if (pathname === '/api/music/liked') {
     if (!sessionUser) {
       return sendJson(res, 401, { ok: false, error: 'login required' });
