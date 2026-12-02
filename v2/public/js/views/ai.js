@@ -1,12 +1,19 @@
-// Lazy-loaded Astra AI View (/ai) - Google Gemini Layout, Custom Dark Model Popover, Server-Saved Chats & Screen Share
+// Lazy-loaded Astra AI View (/ai) - Reference-Grade Layout (Sidebar Search, Usage Bar, 2x2 Cards, Bottom Model Popover, Screen Share)
 const AI_MODEL_STORAGE = 'astra.ai.model';
 
 const MODELS = [
-  { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Auto', desc: 'Best for vision, math & screenshots' },
-  { id: 'google/gemma-3-27b-it:free', label: 'Gemma Vision', desc: 'Fast backup vision & reading' },
-  { id: 'deepseek/deepseek-chat-v3-0324:free', label: 'DeepSeek V3', desc: 'Deep coding & reasoning' },
-  { id: 'meta-llama/llama-3.3-70b-instruct:free', label: 'Llama 3.3', desc: 'Fast everyday answers' },
-  { id: 'qwen/qwen3-32b:free', label: 'Qwen 3', desc: 'Step-by-step math & logic' }
+  { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Astra Vision · Auto', desc: 'Best for vision, math & screenshots' },
+  { id: 'google/gemma-3-27b-it:free', label: 'Astra Vision · Fast', desc: 'Quick vision & reading comprehension' },
+  { id: 'deepseek/deepseek-chat-v3-0324:free', label: 'Astra Pro · DeepSeek', desc: 'Deep coding & reasoning' },
+  { id: 'meta-llama/llama-3.3-70b-instruct:free', label: 'Astra Fast · Llama', desc: 'Fast everyday answers' },
+  { id: 'qwen/qwen3-32b:free', label: 'Astra Logic · Qwen', desc: 'Step-by-step math & logic' }
+];
+
+const SUGGESTIONS = [
+  { title: 'Explain a concept', sub: 'Break down a tricky topic in plain language', prompt: 'Explain how this works in simple terms: ' },
+  { title: 'Write or debug code', sub: 'Draft a function, script, or fix an error', prompt: 'Help me write or debug this code: ' },
+  { title: 'Solve a math problem', sub: 'Step-by-step math help or from a screenshot', prompt: 'Solve this step by step: ' },
+  { title: 'Summarize notes', sub: 'Condense long reading down to key points', prompt: 'Summarize the key points of this: ' }
 ];
 
 function getTimeGreeting(name) {
@@ -22,6 +29,7 @@ export async function mount(container, ctx) {
   ctx.ensureCssLoaded('/css/views.css');
   let threads = [];
   let activeThreadId = '';
+  let searchQuery = '';
   let pendingImg = null;
   let screenStream = null;
   let busy = false;
@@ -31,20 +39,29 @@ export async function mount(container, ctx) {
 
   const userName = ctx.appState.user?.displayName || ctx.appState.user?.username || '';
   const greeting = getTimeGreeting(userName);
-
   const STAR_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent);flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>`;
 
   container.innerHTML = `
     <div style="display:flex;height:100%;min-height:0;overflow:hidden;">
-      <aside id="aiSidebar" style="width:232px;flex-shrink:0;border-right:1px solid var(--border-4);background:color-mix(in srgb,var(--bg-1-base) 82%,transparent);display:flex;flex-direction:column;padding:12px 10px;gap:10px;">
-        <button type="button" class="btn" id="aiNewChatBtn" style="width:100%;height:36px;font-size:13px;justify-content:flex-start;gap:8px;padding:0 12px;">
-          <span>✎</span><span>New chat</span>
-        </button>
-        <div style="font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-muted);padding:4px 8px 0;">Recent</div>
+      <aside id="aiSidebar" style="width:248px;flex-shrink:0;border-right:1px solid var(--border-4);background:color-mix(in srgb,var(--bg-1-base) 86%,transparent);display:flex;flex-direction:column;padding:12px 10px;gap:10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 6px;">
+          <div style="display:flex;align-items:center;gap:7px;font-size:14px;font-weight:800;color:var(--bright-text);">
+            ${STAR_SVG}<span>Astra AI</span>
+          </div>
+          <button type="button" class="tb-icon-btn" id="aiNewChatBtn" title="New Chat" style="width:28px;height:28px;">✎</button>
+        </div>
+        <input type="text" id="aiSearchInput" class="field-input" placeholder="Search chats..." style="height:32px;font-size:12px;border-radius:9px;" />
+        <div style="font-size:10.5px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-muted);padding:2px 6px 0;">Chats</div>
         <div id="aiThreadList" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:3px;"></div>
-        <div style="border-top:1px solid var(--border-4);padding-top:8px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding-left:4px;">
-          <span style="font-size:12px;font-weight:600;color:var(--text-muted);">${ctx.escapeHtml(userName || 'User')}</span>
-          <span class="badge-pill" id="aiUsagePill" style="font-size:11px;">...</span>
+        <div id="aiUsageBox" style="padding:10px;border-radius:12px;background:var(--bg-2-base);border:1px solid var(--border-4);display:flex;flex-direction:column;gap:7px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;">
+            <span style="color:var(--text-muted);font-weight:600;">Messages today</span>
+            <strong id="aiUsageText" style="color:var(--bright-text);">...</strong>
+          </div>
+          <div style="height:5px;border-radius:999px;background:var(--bg-4-base);overflow:hidden;">
+            <div id="aiUsageBar" style="height:100%;width:0%;background:var(--accent);border-radius:999px;transition:width 0.25s ease;"></div>
+          </div>
+          <button type="button" class="btn" id="aiUpgradeBtn" style="display:none;width:100%;height:28px;font-size:11.5px;justify-content:center;">Upgrade for Unlimited</button>
         </div>
       </aside>
 
@@ -52,7 +69,7 @@ export async function mount(container, ctx) {
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:820px;width:100%;margin:0 auto 6px;">
           <div style="display:flex;align-items:center;gap:8px;min-width:0;">
             <button type="button" class="tb-icon-btn" id="aiToggleSideBtn" title="Toggle sidebar">☰</button>
-            <span id="aiChatTitle" style="font-size:14px;font-weight:700;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Astra AI</span>
+            <span id="aiChatTitle" style="font-size:13.5px;font-weight:700;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Welcome to Astra AI.</span>
           </div>
           <button type="button" class="btn" id="aiShareScreenBtn" style="height:30px;padding:0 11px;font-size:12px;border-radius:999px;" title="Share screen">🖥️ Share Screen</button>
         </div>
@@ -75,17 +92,25 @@ export async function mount(container, ctx) {
             <button type="button" class="tb-icon-btn" id="aiAttachRm">✕</button>
           </div>
 
-          <div id="aiModelMenu" style="display:none;position:absolute;right:48px;bottom:66px;z-index:30;width:250px;padding:6px;border-radius:14px;background:#141419;border:1px solid var(--border-2);box-shadow:0 16px 40px rgba(0,0,0,0.72);flex-direction:column;gap:2px;"></div>
+          <div id="aiModelMenu" style="display:none;position:absolute;right:52px;bottom:84px;z-index:30;width:260px;padding:6px;border-radius:14px;background:#141419;border:1px solid var(--border-2);box-shadow:0 16px 40px rgba(0,0,0,0.75);flex-direction:column;gap:2px;"></div>
 
-          <form id="aiForm" style="display:flex;align-items:center;gap:8px;padding:8px 10px 8px 12px;border-radius:999px;background:#18181d;border:1px solid var(--border-3);box-shadow:0 8px 28px rgba(0,0,0,0.45);">
+          <form id="aiForm" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px 8px 14px;border-radius:20px;background:#16161b;border:1px solid var(--border-3);box-shadow:0 8px 28px rgba(0,0,0,0.45);">
             <input type="file" id="aiFileInput" accept="image/*" style="display:none;" />
-            <button type="button" class="tb-icon-btn" id="aiAttachBtn" title="Add image" style="width:34px;height:34px;border-radius:50%;font-size:18px;">+</button>
-            <input type="text" id="aiPromptInput" placeholder="Ask Astra AI" autocomplete="off" style="flex:1;min-width:0;height:36px;background:transparent;border:none;outline:none;color:var(--bright-text);font-size:14.5px;" />
-            <button type="button" id="aiModelBtn" style="height:32px;padding:0 11px;border-radius:999px;border:none;background:transparent;color:var(--text-muted);font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
-              <span id="aiModelBtnLabel">Auto</span>
-              <span style="font-size:10px;">▾</span>
-            </button>
-            <button type="submit" class="btn btn-accent" id="aiSendBtn" style="width:34px;height:34px;padding:0;border-radius:50%;font-size:15px;justify-content:center;" title="Send">↑</button>
+            <input type="text" id="aiPromptInput" placeholder="Message Astra AI" autocomplete="off" style="width:100%;height:34px;background:transparent;border:none;outline:none;color:var(--bright-text);font-size:14.2px;" />
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div style="display:flex;align-items:center;gap:4px;">
+                <button type="button" class="tb-icon-btn" id="aiAttachBtn" title="Attach image" style="width:30px;height:30px;border-radius:8px;font-size:16px;">+</button>
+                <button type="button" class="tb-icon-btn" id="aiQuickScreenBtn" title="Share screen" style="width:30px;height:30px;border-radius:8px;font-size:14px;">🖥️</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <button type="button" id="aiModelBtn" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--border-4);background:#202028;color:var(--bright-text);font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+                  ${STAR_SVG}
+                  <span id="aiModelBtnLabel">Astra Vision · Auto</span>
+                  <span style="font-size:10px;opacity:0.7;">▾</span>
+                </button>
+                <button type="submit" class="btn btn-accent" id="aiSendBtn" style="width:32px;height:32px;padding:0;border-radius:50%;font-size:15px;justify-content:center;" title="Send">↑</button>
+              </div>
+            </div>
           </form>
           <div style="text-align:center;font-size:11px;color:var(--text-muted);margin-top:6px;">Astra AI can make mistakes, so double-check it.</div>
         </div>
@@ -95,6 +120,7 @@ export async function mount(container, ctx) {
 
   const sidebar = container.querySelector('#aiSidebar');
   const threadListEl = container.querySelector('#aiThreadList');
+  const searchInput = container.querySelector('#aiSearchInput');
   const chatTitleEl = container.querySelector('#aiChatTitle');
   const msgsEl = container.querySelector('#aiMessages');
   const form = container.querySelector('#aiForm');
@@ -106,7 +132,9 @@ export async function mount(container, ctx) {
   const modelBtn = container.querySelector('#aiModelBtn');
   const modelBtnLabel = container.querySelector('#aiModelBtnLabel');
   const modelMenu = container.querySelector('#aiModelMenu');
-  const usagePill = container.querySelector('#aiUsagePill');
+  const usageText = container.querySelector('#aiUsageText');
+  const usageBar = container.querySelector('#aiUsageBar');
+  const upgradeBtn = container.querySelector('#aiUpgradeBtn');
   const screenBar = container.querySelector('#aiScreenBar');
   const screenVideo = container.querySelector('#aiScreenVideo');
   const shareBtn = container.querySelector('#aiShareScreenBtn');
@@ -117,7 +145,7 @@ export async function mount(container, ctx) {
     if (modelMenu) {
       modelMenu.innerHTML = MODELS.map((m) => {
         const act = m.id === selectedModel;
-        return `<button type="button" data-pick-model="${ctx.escapeHtml(m.id)}" style="width:100%;text-align:left;padding:8px 10px;border-radius:10px;border:none;background:${act ? 'rgba(255,255,255,0.1)' : 'transparent'};color:#f4f4f6;cursor:pointer;display:flex;flex-direction:column;gap:2px;"><div style="display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;"><span>${ctx.escapeHtml(m.label)}</span>${act ? '<span style="color:var(--accent);">✓</span>' : ''}</div><div style="font-size:11px;color:#9ca3af;">${ctx.escapeHtml(m.desc)}</div></button>`;
+        return `<button type="button" data-pick-model="${ctx.escapeHtml(m.id)}" style="width:100%;text-align:left;padding:8px 10px;border-radius:10px;border:none;background:${act ? 'rgba(255,255,255,0.1)' : 'transparent'};color:#f4f4f6;cursor:pointer;display:flex;flex-direction:column;gap:2px;"><div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:700;"><span>${ctx.escapeHtml(m.label)}</span>${act ? '<span style="color:var(--accent);">✓</span>' : ''}</div><div style="font-size:11px;color:#9ca3af;">${ctx.escapeHtml(m.desc)}</div></button>`;
       }).join('');
       modelMenu.querySelectorAll('[data-pick-model]').forEach((b) => {
         b.onclick = () => {
@@ -138,7 +166,7 @@ export async function mount(container, ctx) {
     modelMenu.style.display = menuOpen ? 'flex' : 'none';
   });
   const closeMenuOnDoc = (e) => {
-    if (menuOpen && !modelMenu.contains(e.target) && e.target !== modelBtn) {
+    if (menuOpen && !modelMenu.contains(e.target) && !modelBtn.contains(e.target)) {
       menuOpen = false;
       modelMenu.style.display = 'none';
     }
@@ -170,11 +198,13 @@ export async function mount(container, ctx) {
   }
 
   function renderThreadList() {
-    if (!threads.length) {
-      threadListEl.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:8px;">No saved chats yet</div>`;
+    const q = searchQuery.trim().toLowerCase();
+    const visible = q ? threads.filter((t) => (t.title || '').toLowerCase().includes(q)) : threads;
+    if (!visible.length) {
+      threadListEl.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:8px;">${q ? 'No matching chats' : 'No saved chats yet'}</div>`;
       return;
     }
-    threadListEl.innerHTML = threads.map((t) => {
+    threadListEl.innerHTML = visible.map((t) => {
       const act = t.id === activeThreadId;
       return `<div data-tid="${ctx.escapeHtml(t.id)}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:9px;cursor:pointer;background:${act ? 'rgba(255,255,255,0.09)' : 'transparent'};"><span style="font-size:12.5px;font-weight:${act ? '700' : '500'};color:${act ? 'var(--bright-text)' : 'var(--text)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;">${ctx.escapeHtml(t.title || 'New chat')}</span><button type="button" class="tb-icon-btn" data-del-tid="${ctx.escapeHtml(t.id)}" style="width:20px;height:20px;font-size:11px;opacity:0.6;" title="Delete">✕</button></div>`;
     }).join('');
@@ -201,10 +231,10 @@ export async function mount(container, ctx) {
   function renderMessages() {
     const cur = activeThread();
     const msgs = cur ? cur.messages : [];
-    if (chatTitleEl) chatTitleEl.textContent = cur ? (cur.title || 'Astra AI') : 'Astra AI';
+    if (chatTitleEl) chatTitleEl.textContent = cur ? (cur.title || 'Welcome to Astra AI.') : 'Welcome to Astra AI.';
 
     if (!msgs.length) {
-      msgsEl.innerHTML = `<div style="margin:auto;text-align:center;max-width:540px;padding:20px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;"><div>${STAR_SVG}</div><div style="font-size:14px;font-weight:700;color:var(--text-muted);">${ctx.escapeHtml(greeting)}</div><h2 style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em;color:var(--bright-text);">Welcome to Astra AI.</h2><div style="font-size:14px;color:var(--text-muted);">How can I help you today?</div><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:8px;">${['Explain what is on my screen', 'Help me with math', 'Debug my code', 'Summarize notes'].map((s) => `<button type="button" class="btn" data-suggest="${ctx.escapeHtml(s)}" style="height:30px;padding:0 12px;font-size:12px;border-radius:999px;">${ctx.escapeHtml(s)}</button>`).join('')}</div></div>`;
+      msgsEl.innerHTML = `<div style="margin:auto;text-align:center;max-width:560px;padding:18px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;"><div>${STAR_SVG}</div><div style="font-size:13.5px;font-weight:700;color:var(--text-muted);">${ctx.escapeHtml(greeting)}</div><h2 style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em;color:var(--bright-text);">Welcome to Astra AI.</h2><div style="font-size:14px;color:var(--text-muted);">How can I help you today?</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;margin-top:10px;text-align:left;">${SUGGESTIONS.map((s) => `<button type="button" data-suggest="${ctx.escapeHtml(s.prompt)}" style="padding:12px 14px;border-radius:12px;border:1px solid var(--border-4);background:color-mix(in srgb,var(--bg-2-base) 76%,transparent);cursor:pointer;display:flex;flex-direction:column;gap:3px;"><span style="font-size:13px;font-weight:700;color:var(--bright-text);">${ctx.escapeHtml(s.title)}</span><span style="font-size:11.5px;color:var(--text-muted);line-height:1.35;">${ctx.escapeHtml(s.sub)}</span></button>`).join('')}</div></div>`;
       msgsEl.querySelectorAll('[data-suggest]').forEach((b) => {
         b.onclick = () => { if (input) { input.value = b.dataset.suggest; input.focus(); } };
       });
@@ -221,15 +251,24 @@ export async function mount(container, ctx) {
   }
 
   function updateUsageUi(u) {
-    if (!usagePill || !u) return;
+    if (!u) return;
     if (u.unlimited) {
-      usagePill.textContent = '∞';
-      usagePill.className = 'badge-pill ok';
+      if (usageText) usageText.textContent = 'Unlimited';
+      if (usageBar) usageBar.style.width = '100%';
+      if (upgradeBtn) upgradeBtn.style.display = 'none';
     } else {
-      usagePill.textContent = `${u.remaining}/${u.limit}`;
-      usagePill.className = `badge-pill ${u.remaining <= 3 ? 'warn' : ''}`;
+      const pct = Math.min(100, Math.round(((u.used || 0) / Math.max(1, u.limit || 15)) * 100));
+      if (usageText) usageText.textContent = `${u.used || 0} / ${u.limit || 15}`;
+      if (usageBar) usageBar.style.width = `${pct}%`;
+      if (upgradeBtn) upgradeBtn.style.display = 'inline-flex';
     }
   }
+
+  upgradeBtn?.addEventListener('click', () => ctx.navigateRoute('/plans'));
+  searchInput?.addEventListener('input', () => {
+    searchQuery = searchInput.value || '';
+    renderThreadList();
+  });
 
   Promise.all([
     fetch('/api/user/state', { credentials: 'same-origin' }).then((r) => r.json()).catch(() => null),
@@ -273,7 +312,7 @@ export async function mount(container, ctx) {
     } catch { return null; }
   }
 
-  shareBtn?.addEventListener('click', async () => {
+  async function toggleScreenShare() {
     if (screenStream) { stopScreenShare(); return; }
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
       return ctx.showToast('Screen sharing is not supported in this browser.');
@@ -284,12 +323,16 @@ export async function mount(container, ctx) {
       if (track) track.addEventListener('ended', stopScreenShare);
       if (screenVideo) screenVideo.srcObject = screenStream;
       if (screenBar) screenBar.style.display = 'flex';
-      shareBtn.classList.add('btn-accent');
-      shareBtn.textContent = '🖥️ Sharing';
+      if (shareBtn) {
+        shareBtn.classList.add('btn-accent');
+        shareBtn.textContent = '🖥️ Sharing';
+      }
     } catch {
       ctx.showToast('Screen share cancelled');
     }
-  });
+  }
+  shareBtn?.addEventListener('click', toggleScreenShare);
+  container.querySelector('#aiQuickScreenBtn')?.addEventListener('click', toggleScreenShare);
   container.querySelector('#aiStopScreenBtn')?.addEventListener('click', stopScreenShare);
   container.querySelector('#aiToggleSideBtn')?.addEventListener('click', () => {
     if (sidebar) sidebar.style.display = sidebar.style.display === 'none' ? 'flex' : 'none';
