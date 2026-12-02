@@ -3372,10 +3372,13 @@ function serveStaticFile(filePath, req, res, extraHeaders = {}) {
     const acceptEnc = String(req.headers['accept-encoding'] || '');
     const etag = `W/"${stats.size}-${Math.floor(stats.mtimeMs)}"`;
 
+    const isHtmlDoc = ext === '.html' || ext === '.htm';
+    const defaultCache = extraHeaders['Cache-Control'] || (isHtmlDoc ? 'no-cache, must-revalidate' : 'public, max-age=300, stale-while-revalidate=86400');
+
     if (!range && req.headers['if-none-match'] === etag && extraHeaders['Cache-Control'] !== 'no-store') {
       res.writeHead(304, {
         ETag: etag,
-        'Cache-Control': extraHeaders['Cache-Control'] || 'no-cache, must-revalidate',
+        'Cache-Control': defaultCache,
         ...extraHeaders
       });
       return res.end();
@@ -3411,7 +3414,7 @@ function serveStaticFile(filePath, req, res, extraHeaders = {}) {
           'Content-Encoding': 'gzip',
           'Vary': 'Accept-Encoding',
           ETag: etag,
-          'Cache-Control': 'no-cache, must-revalidate',
+          'Cache-Control': defaultCache,
           ...extraHeaders
         });
         return res.end(cached);
@@ -3432,7 +3435,7 @@ function serveStaticFile(filePath, req, res, extraHeaders = {}) {
             });
             return res.end(rawBuf);
           }
-          if (staticGzipCache.size >= 90) {
+          if (staticGzipCache.size >= 150) {
             const first = staticGzipCache.keys().next().value;
             if (first) staticGzipCache.delete(first);
           }
@@ -3443,7 +3446,7 @@ function serveStaticFile(filePath, req, res, extraHeaders = {}) {
             'Content-Encoding': 'gzip',
             'Vary': 'Accept-Encoding',
             ETag: etag,
-            'Cache-Control': 'no-cache, must-revalidate',
+            'Cache-Control': defaultCache,
             ...extraHeaders
           });
           return res.end(gzBuf);

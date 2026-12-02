@@ -293,6 +293,7 @@ function openWorkspacesModal() {
 }
 
 let saveStateTimer = null;
+let lastSyncedPayload = '';
 export function saveUserState() {
   if (!appState.user) return;
   clearTimeout(saveStateTimer);
@@ -308,39 +309,42 @@ export function saveUserState() {
           engine: t.engine || null
         }))
       : [];
+    const payload = JSON.stringify({
+      settings: {
+        theme: appState.theme,
+        wallpaper: appState.wallpaper,
+        wallpaperVideo: appState.wallpaperVideo || null,
+        clockSize: appState.clockSize || 1,
+        engine: proxyPrefs.engine,
+        transport: proxyPrefs.transport,
+        adblock: proxyPrefs.adblock,
+        bookmarks: appState.bookmarks
+      },
+      shortcuts: appState.shortcuts,
+      identity: {
+        identityMode: proxyPrefs.identityMode,
+        devicePreset: proxyPrefs.devicePreset,
+        customUa: proxyPrefs.customUa
+      },
+      cloak: getCloak(),
+      guard: guardOn(),
+      recentTracks: getRecentTracks(),
+      savedPcs: Array.isArray(savedPcs) ? savedPcs.slice(0, 12) : [],
+      extensions: getExtensions(),
+      tabs: cleanTabs,
+      activeTabId: appState.activeTabId,
+      workspaces: syncCurrentWorkspaceSnapshot(),
+      activeWorkspaceId: appState.activeWorkspaceId
+    });
+    if (payload === lastSyncedPayload) return;
+    lastSyncedPayload = payload;
     fetch('/api/user/state', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        settings: {
-          theme: appState.theme,
-          wallpaper: appState.wallpaper,
-          wallpaperVideo: appState.wallpaperVideo || null,
-          clockSize: appState.clockSize || 1,
-          engine: proxyPrefs.engine,
-          transport: proxyPrefs.transport,
-          adblock: proxyPrefs.adblock,
-          bookmarks: appState.bookmarks
-        },
-        shortcuts: appState.shortcuts,
-        identity: {
-          identityMode: proxyPrefs.identityMode,
-          devicePreset: proxyPrefs.devicePreset,
-          customUa: proxyPrefs.customUa
-        },
-        cloak: getCloak(),
-        guard: guardOn(),
-        recentTracks: getRecentTracks(),
-        savedPcs: Array.isArray(savedPcs) ? savedPcs.slice(0, 12) : [],
-        extensions: getExtensions(),
-        tabs: cleanTabs,
-        activeTabId: appState.activeTabId,
-        workspaces: syncCurrentWorkspaceSnapshot(),
-        activeWorkspaceId: appState.activeWorkspaceId
-      })
-    }).catch(() => {});
-  }, 500);
+      body: payload
+    }).catch(() => { lastSyncedPayload = ''; });
+  }, 900);
 }
 window.addEventListener('astra:sync-dirty', () => saveUserState());
 
@@ -873,6 +877,10 @@ async function onAuthenticated(userData, srvCfg) {
   const adminBtn = document.getElementById('railAdminBtn');
   if (adminBtn) adminBtn.style.display = userData.role === 'admin' ? 'inline-flex' : 'none';
 
+  // Start library + proxy runtime pre-warm in parallel with user state restore
+  loadLibraryData();
+  const swWarmPromise = ensureProxyRuntimeReady(browserFrame);
+
   // Restore user preferences + cookies + library
   try {
     const stRes = await fetch('/api/user/state', { credentials: 'same-origin' });
@@ -936,12 +944,11 @@ async function onAuthenticated(userData, srvCfg) {
   updateWorkspacePill();
   applyAllExtensions(browserFrame);
 
-  loadLibraryData();
-  // Pre-warm Scramjet SW & BareMux immediately in background!
-  setTimeout(() => ensureProxyRuntimeReady(browserFrame).then(() => restoreProxyCookiesFromAccount()).then(() => syncRobloxSession()), 60);
+  swWarmPromise.then(() => restoreProxyCookiesFromAccount()).then(() => syncRobloxSession()).catch(() => {});
 
-  // Presence heartbeat
+  // Presence heartbeat (paused while tab is hidden)
   const sendBeat = () => {
+    if (document.hidden) return;
     fetch('/api/presence/heartbeat', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       .then((r) => r.json())
       .then((j) => {
@@ -973,16 +980,8 @@ async function onAuthenticated(userData, srvCfg) {
   const initPath = ROUTE_TITLES[location.pathname] ? location.pathname : '/h';
   navigateRoute(initPath, { skipPush: true });
   const forceTour = new URLSearchParams(location.search).get('tour') === '1';
-  // The tour always starts from home, so it only runs there. Opening a link
-  // straight to a page such as /roblox stays on that page.
-  const onHome = initPath === '/h';
-  if (forceTour || (userData.needsTour && onHome)) {
-    setTimeout(startTourNow, 700);
-  } else if (!userData.needsTour) {
-    // Returning users get the hello card; brand new users get the tour above.
-    setTimeout(() => {
-      import('/js/welcome.js').then((m) => m.maybeShowWelcome({ appState, ensureCssLoaded })).catch(() => {});
-    }, 450);
+  if (forceTour && initPath === '/h') {
+    setTimeout(startTourNow, 500);
   }
 }
 
