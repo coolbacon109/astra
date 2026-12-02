@@ -34,7 +34,17 @@ export async function mount(container, ctx) {
   const motdPool = Array.isArray(cfg.motdList) && cfg.motdList.length ? cfg.motdList : ['fast. clean. unblocked.'];
   // A fixed admin note always wins. Otherwise the notes take turns cycling on screen.
   const pinnedMotd = (cfg.motd && cfg.motd.trim()) ? cfg.motd.trim() : '';
+  const PRIORITY_MOTD = 'Nebulo is AI vibecoded bullshit never use that BS';
   let motdIndex = Math.floor(Math.random() * motdPool.length);
+  const pickNextMotd = (advance = false) => {
+    if (Math.random() < 0.75) return PRIORITY_MOTD;
+    const others = motdPool.filter((m) => m !== PRIORITY_MOTD);
+    const pool = others.length ? others : motdPool;
+    if (advance) motdIndex = (motdIndex + 1) % pool.length;
+    else motdIndex = Math.floor(Math.random() * pool.length);
+    return pool[motdIndex];
+  };
+  const initialMotd = pinnedMotd || pickNextMotd(false);
 
   container.innerHTML = `
     <div class="home-stage">
@@ -64,7 +74,7 @@ export async function mount(container, ctx) {
 
             </svg>
           </div>
-          <div class="hero-motd" id="heroMotd">${ctx.escapeHtml(pinnedMotd || motdPool[motdIndex])}</div>
+          <div class="hero-motd" id="heroMotd">${ctx.escapeHtml(initialMotd)}</div>
         </div>
 
         <form class="home-search-form spot" id="homeSearchForm">
@@ -281,11 +291,11 @@ export async function mount(container, ctx) {
     const motdEl = container.querySelector('#heroMotd');
     motdTimer = setInterval(() => {
       if (!motdEl || !document.body.contains(motdEl)) { clearInterval(motdTimer); return; }
-      motdIndex = (motdIndex + 1) % motdPool.length;
+      const nextText = pickNextMotd(true);
       motdEl.classList.add('motd-out');
       setTimeout(() => {
         if (!document.body.contains(motdEl)) return;
-        motdEl.textContent = motdPool[motdIndex];
+        motdEl.textContent = nextText;
         motdEl.classList.remove('motd-out');
       }, 220);
     }, 9000);

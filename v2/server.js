@@ -641,7 +641,8 @@ const DEFAULT_MOTD_POOL = [
   'im a progaymer i mean gamer',
   'would you rather be gay or a gamer',
   '"Its called being unblocked son."',
-  'Its called being the rizzity sonion'
+  'Its called being the rizzity sonion',
+  'Nebulo is AI vibecoded bullshit never use that BS'
 ];
 
 let wispDnsProbeSeq = 0;
