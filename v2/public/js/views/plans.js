@@ -7,64 +7,80 @@ export async function mount(container, ctx) {
   const compareRows = [
     ['Price', '$0 / mo', 'Paid / VIP'],
     ['Ads', 'Ad-supported', '100% Ad-Free'],
-    ['Astra AI & Screen Share', '15 messages / day', '∞ Unlimited'],
-    ['Scramjet & Ultraviolet Proxy', '✓ Included', '✓ Included'],
-    ['Music, Games, Anime & Movies', '✓ Included', '✓ Included'],
-    ['Extensions & Volume Booster (400%)', '✓ Included', '✓ Included'],
-    ['Workspaces, Split Screen & Sync', '✓ Included', '✓ Included'],
-    ['VIP Badge & Priority Access', '—', '✓ Included']
+    ['Astra AI & Screen Share', '15 messages / day', 'Unlimited'],
+    ['Scramjet & Ultraviolet Proxy', 'Included', 'Included'],
+    ['Music, Games, Anime & Movies', 'Included', 'Included'],
+    ['Extensions & Volume Booster (400%)', 'Included', 'Included'],
+    ['Workspaces, Split Screen & Sync', 'Included', 'Included'],
+    ['VIP Badge & Priority Access', '—', 'Included']
   ];
 
+  const STAR_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent);flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>`;
+  const CHECK_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="color:#4ade80;flex-shrink:0;"><polyline points="20 6 9 17 4 12"/></svg>`;
+
   container.innerHTML = `
-    <div class="page-wrap" style="max-width:920px;margin:0 auto;">
+    <div class="page-wrap" style="max-width:940px;margin:0 auto;">
       <div class="page-header">
         <div>
-          <h1 class="page-title">Astra-Plus &amp; TOS</h1>
-          <div class="page-sub">Compare Free vs Astra-Plus, learn why ads run, and read our Terms of Service</div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            ${STAR_SVG}
+            <h1 class="page-title" style="margin:0;">Astra-Plus &amp; Plans</h1>
+          </div>
+          <div class="page-sub">Compare Free vs Astra-Plus, learn why ads run, and review our Terms of Service</div>
         </div>
-        <span class="badge-pill ${isAdFree ? 'ok' : ''}">${isAdFree ? 'Astra-Plus Active ✓' : 'Free Plan'}</span>
+        <span class="badge-pill ${isAdFree ? 'ok' : ''}">${isAdFree ? 'Astra-Plus Active' : 'Free Plan'}</span>
       </div>
 
-      <div class="surface-card" style="margin-bottom:14px;">
-        <strong style="font-size:14.5px;color:var(--bright-text);">A quick note about ads</strong>
-        <p style="margin:6px 0 0;font-size:13px;line-height:1.58;color:var(--text-muted);">
-          Ads help cover hosting, proxy bandwidth, and streaming costs so you can browse, play games, watch media, and do whatever you want on Astra for free.
-          Want a completely clean, zero-ad experience with unlimited AI? <strong>Be Ad-free with Astra-Plus.</strong>
-        </p>
-      </div>
-
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:16px;">
-        <div class="surface-card" style="display:flex;flex-direction:column;gap:10px;${!isAdFree ? 'border-color:color-mix(in srgb,var(--accent) 45%,transparent);' : ''}">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:16px;">
+        <div class="surface-card" style="display:flex;flex-direction:column;gap:12px;${!isAdFree ? 'border-color:var(--border-2);' : ''}">
           <div style="display:flex;align-items:center;justify-content:space-between;">
-            <strong style="font-size:16px;color:var(--bright-text);">Free</strong>
+            <strong style="font-size:17px;color:var(--bright-text);">Free</strong>
             <span class="badge-pill">$0 / mo</span>
           </div>
-          <div style="font-size:12.5px;color:var(--text-muted);">Full access to Astra proxy, games, music, chat, and Roblox.</div>
-          <ul style="margin:4px 0 0;padding-left:18px;font-size:12.5px;color:var(--text);display:flex;flex-direction:column;gap:5px;">
-            <li>Scramjet &amp; Ultraviolet proxy access</li>
-            <li>Music, Games, Anime, Movies &amp; Chat</li>
-            <li>Cross-device sync &amp; Workspaces</li>
-            <li>15 Astra AI messages / day (with Screen Share)</li>
-            <li style="color:var(--text-muted);">Ad-supported inside Astra</li>
-          </ul>
+          <div style="font-size:12.5px;color:var(--text-muted);line-height:1.5;">
+            Everything you need to browse unblocked, play games, stream music, and chat — kept online by lightweight ads.
+          </div>
+          <div style="display:flex;flex-direction:column;gap:7px;font-size:12.5px;color:var(--text);">
+            <div style="display:flex;align-items:center;gap:8px;">${CHECK_SVG}<span>Scramjet &amp; Ultraviolet proxy access</span></div>
+            <div style="display:flex;align-items:center;gap:8px;">${CHECK_SVG}<span>Music, Games, Anime, Movies &amp; Chat</span></div>
+            <div style="display:flex;align-items:center;gap:8px;">${CHECK_SVG}<span>Cross-device sync, Workspaces &amp; Split Screen</span></div>
+            <div style="display:flex;align-items:center;gap:8px;">${CHECK_SVG}<span>15 Astra AI messages / day + Screen Share</span></div>
+          </div>
+          ${!isAdFree
+            ? `<button type="button" class="btn btn-accent" id="plansPayFreeBtn" style="margin-top:auto;width:100%;height:38px;justify-content:center;">Upgrade to Astra-Plus</button>`
+            : `<div style="margin-top:auto;font-size:12px;color:var(--text-muted);">You are on Astra-Plus</div>`}
         </div>
 
-        <div class="surface-card" style="display:flex;flex-direction:column;gap:10px;${isAdFree ? 'border-color:color-mix(in srgb,var(--accent) 55%,transparent);' : ''}">
+        <div class="surface-card" style="display:flex;flex-direction:column;gap:12px;border-color:color-mix(in srgb,var(--accent) 48%,transparent);background:color-mix(in srgb,var(--accent) 6%,var(--bg-1-base));">
           <div style="display:flex;align-items:center;justify-content:space-between;">
-            <strong style="font-size:16px;color:var(--bright-text);">Astra-Plus</strong>
-            <span class="badge-pill ok">${isAdFree ? 'Active' : 'Be Ad-Free'}</span>
+            <div style="display:flex;align-items:center;gap:7px;">
+              ${STAR_SVG}
+              <strong style="font-size:17px;color:var(--bright-text);">Astra-Plus</strong>
+            </div>
+            <span class="badge-pill ok">${isAdFree ? 'Active' : 'Recommended'}</span>
           </div>
-          <div style="font-size:12.5px;color:var(--text-muted);">Zero ads anywhere in Astra — faster, cleaner, and unlimited AI.</div>
-          <ul style="margin:4px 0 0;padding-left:18px;font-size:12.5px;color:var(--text);display:flex;flex-direction:column;gap:5px;">
-            <li><strong>Zero ads</strong> across Home, Games, Media &amp; shell</li>
-            <li><strong>Unlimited</strong> Astra AI &amp; Screen Share</li>
-            <li>Priority support &amp; VIP badge</li>
-            <li>Everything in Free + Extensions &amp; Split Screen</li>
-          </ul>
+          <div style="font-size:12.5px;color:var(--text-muted);line-height:1.5;">
+            Be Ad-free with Astra-Plus. Removes all ads everywhere and unlocks unlimited Astra AI &amp; Screen Share.
+          </div>
+          <div style="display:flex;flex-direction:column;gap:7px;font-size:12.5px;color:var(--text);">
+            <div style="display:flex;align-items:center;gap:8px;">${CHECK_SVG}<span><strong>Zero ads</strong> across Home, Games, Media &amp; shell</span></div>
+            <div style="display:flex;align-items:center;gap:8px;">${CHECK_SVG}<span><strong>Unlimited</strong> Astra AI &amp; Screen Share</span></div>
+            <div style="display:flex;align-items:center;gap:8px;">${CHECK_SVG}<span>Extensions, 400% Volume Booster &amp; VIP badge</span></div>
+            <div style="display:flex;align-items:center;gap:8px;">${CHECK_SVG}<span>Priority support &amp; directly funds Astra hosting</span></div>
+          </div>
           ${isAdFree
-            ? `<div style="margin-top:auto;font-size:12px;font-weight:700;color:#4ade80;">✓ Astra-Plus is active on @${ctx.escapeHtml(u.username || 'user')}</div>`
-            : `<div style="margin-top:auto;font-size:12px;color:var(--text-muted);">Message <strong>coolbacon</strong> in Chat to upgrade to Astra-Plus.</div>`}
+            ? `<div style="margin-top:auto;font-size:12.5px;font-weight:700;color:#4ade80;">Active on @${ctx.escapeHtml(u.username || 'user')}</div>`
+            : `<button type="button" class="btn btn-accent" id="plansPayPlusBtn" style="margin-top:auto;width:100%;height:38px;justify-content:center;">Get Astra-Plus</button>`}
         </div>
+      </div>
+
+      <div class="surface-card" style="margin-bottom:16px;">
+        <strong style="font-size:14.5px;color:var(--bright-text);">A quick note about ads</strong>
+        <p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:var(--text-muted);">
+          Proxy servers, music streaming, and fast bandwidth cost money to keep running 24/7.
+          Free accounts keep Astra accessible to everyone so you can browse, play, and stream whatever you want.
+          Ads never appear on the Clever cloak, and upgrading to <strong>Astra-Plus</strong> removes all ads instantly.
+        </p>
       </div>
 
       <div class="surface-card" style="margin-bottom:16px;overflow-x:auto;">
@@ -99,4 +115,28 @@ export async function mount(container, ctx) {
       </div>
     </div>
   `;
+
+  const openPayModal = () => {
+    ctx.openModal(`
+      <div class="modal-head"><span>Upgrade to Astra-Plus</span><button type="button" class="tb-icon-btn" id="pClose">✕</button></div>
+      <div style="font-size:13.5px;line-height:1.58;color:var(--text);">
+        To activate <strong>Astra-Plus</strong> (100% Ad-Free + Unlimited Astra AI &amp; Screen Share) on <strong>@${ctx.escapeHtml(u.username || 'user')}</strong>:
+      </div>
+      <div style="padding:12px 14px;border-radius:12px;background:var(--bg-2-base);border:1px solid var(--border-3);font-size:12.5px;line-height:1.55;color:var(--text-muted);">
+        1. Message <strong>coolbacon</strong> in Astra Chat to send payment (Cash App / PayPal / Venmo).<br/>
+        2. Your account will be switched to <strong>Astra-Plus</strong> immediately in Admin.
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+        <button type="button" class="btn" id="pLater">Close</button>
+        <button type="button" class="btn btn-accent" id="pGoChat">Message in Chat</button>
+      </div>
+    `, (card) => {
+      card.querySelector('#pClose').onclick = ctx.closeModal;
+      card.querySelector('#pLater').onclick = ctx.closeModal;
+      card.querySelector('#pGoChat').onclick = () => { ctx.closeModal(); ctx.navigateRoute('/chat'); };
+    });
+  };
+
+  container.querySelector('#plansPayFreeBtn')?.addEventListener('click', openPayModal);
+  container.querySelector('#plansPayPlusBtn')?.addEventListener('click', openPayModal);
 }
