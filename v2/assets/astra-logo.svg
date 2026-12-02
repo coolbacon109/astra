@@ -68,9 +68,9 @@
     <ellipse cx="128" cy="144" rx="92" ry="25" transform="rotate(-15 128 144)" stroke="url(#orbitGrad)" stroke-width="5" />
   </g>
 
-  <!-- Crisp 4-point Astra Star at upper-right orbit peak -->
-  <g transform="translate(198 74)" filter="url(#glow)">
-    <path d="M 0 -18 Q 0 0 18 0 Q 0 0 0 18 Q 0 0 -18 0 Q 0 0 0 -18 Z" fill="#ffffff">
+  <!-- Crisp 4-point Astra Star right on the top-right corner -->
+  <g transform="translate(204 52)" filter="url(#glow)">
+    <path d="M 0 -22 Q 0 0 22 0 Q 0 0 0 22 Q 0 0 -22 0 Q 0 0 0 -22 Z" fill="#ffffff">
       <animateTransform attributeName="transform" type="scale" values="0.9;1.08;0.9" dur="3s" repeatCount="indefinite" />
     </path>
   </g>
