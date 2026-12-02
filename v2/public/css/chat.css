@@ -526,4 +526,53 @@
   background: color-mix(in srgb, var(--accent) 14%, var(--bg-2-base));
   color: var(--bright-text);
 }
+.chat-emoji-pop {
+  display: none;
+  position: absolute;
+  right: 12px;
+  bottom: 100%;
+  margin-bottom: 6px;
+  width: 236px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #141419;
+  border: 1px solid var(--border-2);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+  z-index: 26;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.chat-emoji-pop.visible { display: grid; }
+.chat-emoji-opt {
+  appearance: none;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  height: 32px;
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.chat-emoji-opt:hover { background: rgba(255, 255, 255, 0.1); transform: scale(1.1); }
+.chat-profile-banner {
+  height: 74px;
+  margin: -14px -18px 0;
+  border-radius: 14px 14px 0 0;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 55%, #161622), #12121a);
+  background-size: cover;
+  background-position: center;
+}
+.chat-banner-swatch {
+  width: 36px;
+  height: 22px;
+  border-radius: 6px;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+.chat-banner-swatch.active {
+  border-color: #fff;
+}
+
 
