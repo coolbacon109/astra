@@ -2,11 +2,11 @@
 const AI_MODEL_STORAGE = 'astra.ai.model';
 
 const MODELS = [
-  { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Astra Vision · Auto', desc: 'Best for vision, math & screenshots' },
-  { id: 'google/gemma-3-27b-it:free', label: 'Astra Vision · Fast', desc: 'Quick vision & reading comprehension' },
-  { id: 'deepseek/deepseek-chat-v3-0324:free', label: 'Astra Pro · DeepSeek', desc: 'Deep coding & reasoning' },
-  { id: 'meta-llama/llama-3.3-70b-instruct:free', label: 'Astra Fast · Llama', desc: 'Fast everyday answers' },
-  { id: 'qwen/qwen3-32b:free', label: 'Astra Logic · Qwen', desc: 'Step-by-step math & logic' }
+  { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Nemotron 3.5 VL', desc: 'Best for vision, math & screenshots' },
+  { id: 'google/gemma-3-27b-it:free', label: 'Gemma 3 27B', desc: 'Fast vision & reading comprehension' },
+  { id: 'deepseek/deepseek-chat-v3-0324:free', label: 'DeepSeek V3', desc: 'Deep coding & reasoning' },
+  { id: 'meta-llama/llama-3.3-70b-instruct:free', label: 'Llama 3.3 70B', desc: 'Fast everyday answers' },
+  { id: 'qwen/qwen3-32b:free', label: 'Qwen 3 32B', desc: 'Step-by-step math & logic' }
 ];
 
 const SUGGESTIONS = [
@@ -107,7 +107,7 @@ export async function mount(container, ctx) {
               <div style="display:flex;align-items:center;gap:6px;">
                 <button type="button" id="aiModelBtn" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--border-4);background:#202028;color:var(--bright-text);font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
                   ${STAR_SVG}
-                  <span id="aiModelBtnLabel">Astra Vision · Auto</span>
+                  <span id="aiModelBtnLabel">Nemotron 3.5 VL</span>
                   <span style="font-size:10px;opacity:0.7;">▾</span>
                 </button>
                 <button type="submit" class="btn btn-accent" id="aiSendBtn" style="width:32px;height:32px;padding:0;border-radius:50%;font-size:15px;justify-content:center;" title="Send">↑</button>
