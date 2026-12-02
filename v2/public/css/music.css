@@ -1,18 +1,21 @@
-/* Astra v2 Music View - Cherri Music Layout + Clean Typography */
+/* Astra v2 Music View - Monochrome Minimalist Layout + Zero-Lag Lyrics */
 .music-shell {
+  --accent: #f4f4f6;
+  --accent-2: #a1a1aa;
+  --accent-contrast: #09090b;
+  --accent-glow: rgba(255, 255, 255, 0.28);
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: transparent;
+  background: #070709;
   overflow: hidden;
   position: relative;
 }
-/* ambient accent glow behind everything, Spotify-style depth */
 .music-shell::before {
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(640px 320px at 14% -4%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%);
+  background: radial-gradient(720px 360px at 16% -6%, rgba(255, 255, 255, 0.05), transparent 70%);
   pointer-events: none;
   z-index: 0;
 }
@@ -504,12 +507,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Lyrics Slide-Over Drawer (blurred album-art backdrop) */
+/* Monochrome Zero-Lag Lyrics Drawer */
 .music-lyrics-pane {
   width: 320px;
   flex-shrink: 0;
-  border-left: 1px solid var(--border-4);
-  background: var(--bg-1-base);
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0b0b0e;
   display: none;
   flex-direction: column;
   padding: 16px;
@@ -520,12 +523,8 @@
 .music-lyrics-pane::before {
   content: '';
   position: absolute;
-  inset: -36px;
-  background-image: var(--lyr-art, none);
-  background-size: cover;
-  background-position: center;
-  filter: blur(42px) brightness(0.5) saturate(1.15);
-  opacity: 0.9;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, rgba(7, 7, 9, 0.96) 100%);
   pointer-events: none;
 }
 .music-lyrics-pane > * { position: relative; z-index: 1; }
@@ -540,54 +539,34 @@
   padding: 18% 4px 45%;
   scroll-behavior: smooth;
   scrollbar-width: none;
-  /* Apple Music-style top/bottom fade into the blurred art */
-  mask-image: linear-gradient(180deg, transparent 0, #000 13%, #000 74%, transparent 96%);
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 13%, #000 74%, transparent 96%);
+  contain: content;
 }
 .music-lyrics-scroll::-webkit-scrollbar { display: none; }
-/* Apple Music-style line physics: springy scale on the active line, soft blur on
-   upcoming lines, staggered entrance when a song's lyrics load. */
 .lyric-line {
-  font-size: 19px;
-  font-weight: 750;
+  font-size: 18px;
+  font-weight: 700;
   letter-spacing: -0.015em;
-  line-height: 1.42;
-  color: rgba(255, 255, 255, 0.4);
+  line-height: 1.44;
+  color: rgba(255, 255, 255, 0.34);
   cursor: pointer;
   transform-origin: left center;
-  transition:
-    color 0.3s ease,
-    transform 0.5s cubic-bezier(0.3, 1.3, 0.35, 1),
-    opacity 0.35s ease,
-    filter 0.45s ease;
-  will-change: transform, opacity;
-  animation: lyricLineIn 0.55s cubic-bezier(0.2, 0, 0, 1) backwards;
-  animation-delay: calc(min(var(--i, 0), 18) * 40ms);
-}
-@keyframes lyricLineIn {
-  from { opacity: 0; transform: translateY(16px); }
+  transition: color 0.18s ease, transform 0.22s var(--ease-morph, cubic-bezier(0.22, 1, 0.36, 1)), opacity 0.18s ease;
+  will-change: transform;
 }
 .lyric-line:hover { color: rgba(255, 255, 255, 0.72); }
-.lyric-line.past { color: rgba(255, 255, 255, 0.26); opacity: 0.85; }
-.lyric-line:not(.active):not(.past) { filter: blur(0.5px); opacity: 0.8; }
+.lyric-line.past { color: rgba(255, 255, 255, 0.22); }
 .lyric-line.active {
   color: #ffffff;
-  transform: translateX(6px) scale(1.05);
-  filter: blur(0);
-  opacity: 1;
-  text-shadow: 0 0 22px color-mix(in srgb, var(--accent) 55%, transparent), 0 1px 3px rgba(0, 0, 0, 0.45);
+  transform: translateX(4px) scale(1.03);
 }
-/* Word/syllable sweep inside the active line: sung words go crisp white, the word
-   being sung pops with a glow, upcoming words stay soft-blurred until the sweep hits */
 .lyric-word {
-  display: inline-block;
-  transition: color 0.18s linear, text-shadow 0.3s ease, filter 0.35s ease, transform 0.3s cubic-bezier(0.3, 1.35, 0.45, 1);
+  display: inline;
+  transition: color 0.12s linear;
 }
-.lyric-line.active .lyric-word { color: rgba(255, 255, 255, 0.42); filter: blur(1.2px); }
-.lyric-line.active .lyric-word.sung { color: #ffffff; filter: blur(0); }
+.lyric-line.active .lyric-word { color: rgba(255, 255, 255, 0.45); }
+.lyric-line.active .lyric-word.sung { color: #ffffff; }
 .lyric-line.active .lyric-word.singing {
   color: #ffffff;
-  filter: blur(0);
   transform: scale(1.07);
   text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 80%, transparent), 0 0 3px rgba(255, 255, 255, 0.4);
 }

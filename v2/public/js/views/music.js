@@ -113,15 +113,17 @@ export async function mount(container, ctx) {
 
   let lyricsLines = []; // parsed {time, endTime, text, words:[{time,endTime,text}]}
   let lyricActiveIdx = -1;
+  let cachedActiveWords = [];
 
   function renderLyricsDom() {
     lyricsMount.innerHTML = lyricsLines.map((l, i) => {
       const words = (l.words && l.words.length)
         ? l.words.map((w) => `<span class="lyric-word" data-ws="${w.time}" data-we="${w.endTime}">${ctx.escapeHtml(w.text)}</span>`).join(' ')
         : ctx.escapeHtml(l.text || '');
-      return `<div class="lyric-line" data-i="${i}" style="--i:${i}">${words}</div>`;
+      return `<div class="lyric-line" data-i="${i}">${words}</div>`;
     }).join('');
     lyricActiveIdx = -1;
+    cachedActiveWords = [];
     // click a line to jump there
     lyricsMount.querySelectorAll('.lyric-line').forEach((el) => {
       el.onclick = () => {
@@ -132,34 +134,35 @@ export async function mount(container, ctx) {
     });
   }
 
-  // Word/syllable sweep: words behind the playhead go bright, the word currently
-  // being sung glows, the rest stay dim - Apple Music style.
   function syncLyrics(now) {
     if (!lyricsLines.length) return;
     let idx = lyricActiveIdx < 0 ? 0 : lyricActiveIdx;
     while (idx + 1 < lyricsLines.length && lyricsLines[idx + 1].time <= now) idx++;
     while (idx > 0 && lyricsLines[idx].time > now) idx--;
     if (idx !== lyricActiveIdx) {
+      const prevEl = lyricActiveIdx >= 0 ? lyricsMount.children[lyricActiveIdx] : null;
+      if (prevEl) prevEl.classList.remove('active');
       lyricActiveIdx = idx;
       const kids = lyricsMount.children;
       for (let i = 0; i < kids.length; i++) {
-        kids[i].classList.toggle('active', i === idx);
-        kids[i].classList.toggle('past', i < idx);
+        const isAct = i === idx;
+        const isPast = i < idx;
+        if (kids[i].classList.contains('active') !== isAct) kids[i].classList.toggle('active', isAct);
+        if (kids[i].classList.contains('past') !== isPast) kids[i].classList.toggle('past', isPast);
       }
       const act = kids[idx];
+      cachedActiveWords = act ? Array.from(act.querySelectorAll('.lyric-word')) : [];
       if (act) {
         const top = act.offsetTop - (lyricsMount.clientHeight - act.offsetHeight) * 0.34;
         lyricsMount.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
       }
     }
     const line = lyricsLines[lyricActiveIdx];
-    const act = lyricsMount.children[lyricActiveIdx];
-    if (line && line.words && line.words.length && act) {
-      const words = act.querySelectorAll('.lyric-word');
-      for (let i = 0; i < words.length; i++) {
+    if (line && line.words && line.words.length && cachedActiveWords.length) {
+      for (let i = 0; i < cachedActiveWords.length; i++) {
         const w = line.words[i];
         if (!w) break;
-        const el = words[i];
+        const el = cachedActiveWords[i];
         const sung = now >= w.endTime;
         const singing = !sung && now >= w.time;
         if (el.classList.contains('sung') !== sung) el.classList.toggle('sung', sung);
