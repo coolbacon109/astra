@@ -7673,12 +7673,53 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  const FREE_AI_DAILY_LIMIT = 15;
+  const aiUsageFile = path.join(DATA_DIR, 'ai-usage.json');
+  const todayKey = () => new Date().toISOString().slice(0, 10);
+  const getAiUsageForUser = (user) => {
+    const unlimited = isUserAdFree(user);
+    const store = readJsonStoreSafe(aiUsageFile, {});
+    const day = todayKey();
+    const rec = store[user.username];
+    const used = (rec && rec.day === day) ? (Number(rec.count) || 0) : 0;
+    return {
+      used,
+      limit: unlimited ? null : FREE_AI_DAILY_LIMIT,
+      remaining: unlimited ? null : Math.max(0, FREE_AI_DAILY_LIMIT - used),
+      unlimited,
+      day
+    };
+  };
+  const recordAiUsageForUser = (user) => {
+    const store = readJsonStoreSafe(aiUsageFile, {});
+    const day = todayKey();
+    const rec = store[user.username];
+    const used = (rec && rec.day === day) ? (Number(rec.count) || 0) + 1 : 1;
+    store[user.username] = { day, count: used };
+    writeJsonStoreAtomic(aiUsageFile, store);
+    return getAiUsageForUser(user);
+  };
+
+  if (pathname === '/api/ai/usage' && req.method === 'GET') {
+    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
+    return sendJson(res, 200, { ok: true, usage: getAiUsageForUser(sessionUser) });
+  }
+
   if (pathname === '/api/ai/openrouter' && req.method === 'POST') {
     if (!sessionUser) {
       return sendJson(res, 401, { ok: false, error: 'login required' });
     }
     try {
       const body = await readJsonBody(req, 6 * 1024 * 1024);
+      const usageBefore = getAiUsageForUser(sessionUser);
+      if (!usageBefore.unlimited && !body.apiKey && usageBefore.remaining <= 0) {
+        return sendJson(res, 429, {
+          ok: false,
+          limitReached: true,
+          usage: usageBefore,
+          error: `Daily free AI limit reached (${FREE_AI_DAILY_LIMIT}/${FREE_AI_DAILY_LIMIT}). Upgrade to Ad-Free VIP for unlimited Astra AI.`
+        });
+      }
       const apiKey = String(body.apiKey || process.env.OPENROUTER_API_KEY || serverConfig.openrouterApiKey || '').trim();
       if (!apiKey) {
         return sendJson(res, 400, { ok: false, error: 'No OpenRouter API key configured. Set OPENROUTER_API_KEY or click API Key in AI.' });
@@ -7742,11 +7783,13 @@ const server = http.createServer(async (req, res) => {
       }
       const msg = data?.choices?.[0]?.message || {};
       const reply = String(msg.content || msg.reasoning || '').trim() || 'No response generated.';
+      const nextUsage = recordAiUsageForUser(sessionUser);
       return sendJson(res, 200, {
         ok: true,
         reply,
         reasoning_details: msg.reasoning_details || null,
-        model: data.model || model
+        model: data.model || model,
+        usage: nextUsage
       });
     } catch (err) {
       return sendJson(res, 502, { ok: false, error: err.message || 'OpenRouter request failed' });

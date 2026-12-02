@@ -1,4 +1,4 @@
-// Lazy-loaded Astra AI View (/ai) - OpenRouter (Nemotron 3.5 VL Free) + Gemini fallback
+// Lazy-loaded Astra AI View (/ai) - OpenRouter (Nemotron 3.5 VL Free) + Screen Share + Usage Limits
 const AI_HISTORY_KEY = 'astra.ai.history.v1';
 const AI_KEY_STORAGE = 'astra.ai.openrouter_key';
 const AI_MODEL_STORAGE = 'astra.ai.model';
@@ -18,6 +18,7 @@ export async function mount(container, ctx) {
   ctx.ensureCssLoaded('/css/views.css');
   let history = loadHistory();
   let pendingImg = null;
+  let screenStream = null;
   let busy = false;
   let selectedModel = localStorage.getItem(AI_MODEL_STORAGE) || ctx.appState.serverConfig?.openrouterModel || 'nvidia/nemotron-3.5-super-vl:free';
 
@@ -25,8 +26,11 @@ export async function mount(container, ctx) {
     <div class="view-page" style="max-width:880px;margin:0 auto;height:100%;display:flex;flex-direction:column;gap:14px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
         <div>
-          <h1 class="page-title" style="margin:0;">Astra AI</h1>
-          <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">OpenRouter Free Vision + Reasoning • Ask questions or attach images</div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h1 class="page-title" style="margin:0;">Astra AI</h1>
+            <span class="badge-pill" id="aiUsagePill">...</span>
+          </div>
+          <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">OpenRouter Vision + Reasoning • Share your screen or attach images</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <select class="music-source-select" id="aiModelSelect" style="height:34px;font-size:12px;">
@@ -35,9 +39,19 @@ export async function mount(container, ctx) {
             <option value="meta-llama/llama-3.3-70b-instruct:free" ${selectedModel === 'meta-llama/llama-3.3-70b-instruct:free' ? 'selected' : ''}>Llama 3.3 70B (Free)</option>
             <option value="google/gemini-2.5-flash" ${selectedModel === 'google/gemini-2.5-flash' ? 'selected' : ''}>Gemini 2.5 Flash</option>
           </select>
+          <button type="button" class="btn" id="aiShareScreenBtn" title="Share screen so AI can see it">🖥️ Share Screen</button>
           <button type="button" class="btn" id="aiKeyBtn" title="Set OpenRouter API Key">🔑 API Key</button>
           <button type="button" class="btn" id="aiClearBtn">Clear</button>
         </div>
+      </div>
+
+      <div id="aiScreenBar" style="display:none;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,var(--bg-2-base));border:1px solid color-mix(in srgb,var(--accent) 36%,transparent);">
+        <video id="aiScreenVideo" autoplay muted playsinline style="width:120px;height:68px;border-radius:8px;object-fit:cover;background:#000;"></video>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:13px;font-weight:700;color:var(--bright-text);">Screen Share Active</div>
+          <div style="font-size:11.5px;color:var(--text-muted);">Every message you send automatically captures your current screen frame.</div>
+        </div>
+        <button type="button" class="btn" id="aiStopScreenBtn" style="height:30px;padding:0 12px;font-size:12px;">Stop Sharing</button>
       </div>
 
       <div class="card" id="aiMessages" style="flex:1;min-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:16px;"></div>
@@ -65,6 +79,75 @@ export async function mount(container, ctx) {
   const attachPreview = container.querySelector('#aiAttachPreview');
   const attachImg = container.querySelector('#aiAttachImg');
   const modelSelect = container.querySelector('#aiModelSelect');
+  const usagePill = container.querySelector('#aiUsagePill');
+  const screenBar = container.querySelector('#aiScreenBar');
+  const screenVideo = container.querySelector('#aiScreenVideo');
+  const shareBtn = container.querySelector('#aiShareScreenBtn');
+
+  function updateUsageUi(u) {
+    if (!usagePill || !u) return;
+    if (u.unlimited) {
+      usagePill.textContent = '∞ Unlimited';
+      usagePill.className = 'badge-pill ok';
+    } else {
+      usagePill.textContent = `${u.remaining}/${u.limit} left today`;
+      usagePill.className = `badge-pill ${u.remaining <= 3 ? 'warn' : ''}`;
+    }
+  }
+
+  fetch('/api/ai/usage', { credentials: 'same-origin' })
+    .then((r) => r.json())
+    .then((j) => { if (j && j.ok && j.usage) updateUsageUi(j.usage); })
+    .catch(() => {});
+
+  function stopScreenShare() {
+    if (screenStream) {
+      try { screenStream.getTracks().forEach((t) => t.stop()); } catch {}
+      screenStream = null;
+    }
+    if (screenVideo) screenVideo.srcObject = null;
+    if (screenBar) screenBar.style.display = 'none';
+    if (shareBtn) {
+      shareBtn.classList.remove('btn-accent');
+      shareBtn.textContent = '🖥️ Share Screen';
+    }
+  }
+
+  function captureScreenFrame() {
+    if (!screenStream || !screenVideo || screenVideo.readyState < 2) return null;
+    try {
+      const vw = screenVideo.videoWidth || 1280;
+      const vh = screenVideo.videoHeight || 720;
+      const scale = Math.min(1, 1280 / vw);
+      const cw = Math.max(1, Math.round(vw * scale));
+      const ch = Math.max(1, Math.round(vh * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = cw;
+      canvas.height = ch;
+      const c2d = canvas.getContext('2d');
+      c2d.drawImage(screenVideo, 0, 0, cw, ch);
+      return { base64: canvas.toDataURL('image/jpeg', 0.82), mimeType: 'image/jpeg' };
+    } catch { return null; }
+  }
+
+  shareBtn?.addEventListener('click', async () => {
+    if (screenStream) { stopScreenShare(); return; }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
+      return ctx.showToast('Screen sharing is not supported in this browser.');
+    }
+    try {
+      screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const track = screenStream.getVideoTracks()[0];
+      if (track) track.addEventListener('ended', stopScreenShare);
+      if (screenVideo) screenVideo.srcObject = screenStream;
+      if (screenBar) screenBar.style.display = 'flex';
+      shareBtn.classList.add('btn-accent');
+      shareBtn.textContent = '🖥️ Sharing';
+    } catch {
+      ctx.showToast('Screen share cancelled');
+    }
+  });
+  container.querySelector('#aiStopScreenBtn')?.addEventListener('click', stopScreenShare);
 
   modelSelect?.addEventListener('change', () => {
     selectedModel = modelSelect.value;
@@ -77,7 +160,7 @@ export async function mount(container, ctx) {
         <div style="margin:auto;text-align:center;max-width:440px;padding:24px 12px;">
           <div style="font-size:28px;margin-bottom:8px;">✦</div>
           <div style="font-size:16px;font-weight:700;color:var(--bright-text);">Ask Astra AI anything</div>
-          <div style="font-size:13px;color:var(--text-muted);margin-top:6px;">Powered by OpenRouter (${ctx.escapeHtml(selectedModel)}).</div>
+          <div style="font-size:13px;color:var(--text-muted);margin-top:6px;">Powered by OpenRouter (${ctx.escapeHtml(selectedModel)}). Click <strong>Share Screen</strong> to let AI see your screen.</div>
         </div>
       `;
       return;
@@ -154,15 +237,16 @@ export async function mount(container, ctx) {
     e.preventDefault();
     if (busy) return;
     const prompt = input.value.trim();
-    if (!prompt && !pendingImg) return;
+    const screenFrame = !pendingImg ? captureScreenFrame() : null;
+    const imgPayload = pendingImg || screenFrame;
+    if (!prompt && !imgPayload) return;
 
-    const userText = prompt || '[Image attached]';
+    const userText = prompt || (screenFrame ? '[Screen captured]' : '[Image attached]');
     const priorHistory = history.slice(-10);
     history.push({ role: 'user', text: userText });
     saveHistory(history);
     renderMessages();
     input.value = '';
-    const imgPayload = pendingImg;
     pendingImg = null;
     attachPreview.style.display = 'none';
     if (fileInput) fileInput.value = '';
@@ -188,6 +272,7 @@ export async function mount(container, ctx) {
         })
       });
       const j = await r.json().catch(() => ({}));
+      if (j && j.usage) updateUsageUi(j.usage);
       const reply = (r.ok && j && j.ok && j.reply) ? j.reply : (j.error || `Error (${r.status})`);
       history.push({ role: 'model', text: reply, reasoning_details: j.reasoning_details || undefined });
       saveHistory(history);
@@ -202,5 +287,7 @@ export async function mount(container, ctx) {
     }
   });
 
-  return () => {};
+  return () => {
+    stopScreenShare();
+  };
 }

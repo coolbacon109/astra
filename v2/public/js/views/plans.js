@@ -34,6 +34,7 @@ export async function mount(container, ctx) {
             <li>Scramjet &amp; Ultraviolet proxy access</li>
             <li>Music, Games, Anime, Movies &amp; Chat</li>
             <li>Cross-device sync &amp; Workspaces</li>
+            <li>15 Astra AI messages / day (with Screen Share)</li>
             <li style="color:var(--text-muted);">Ad-supported inside Astra</li>
           </ul>
         </div>
@@ -46,6 +47,7 @@ export async function mount(container, ctx) {
           <div style="font-size:12.5px;color:var(--text-muted);">Zero ads anywhere in Astra — faster, cleaner, and supports hosting.</div>
           <ul style="margin:4px 0 0;padding-left:18px;font-size:12.5px;color:var(--text);display:flex;flex-direction:column;gap:5px;">
             <li><strong>Zero ads</strong> across Home, Games, Media &amp; shell</li>
+            <li><strong>Unlimited</strong> Astra AI &amp; Screen Share</li>
             <li>Priority support &amp; VIP badge</li>
             <li>Everything in Free + Extensions &amp; Split Screen</li>
           </ul>
