@@ -119,10 +119,12 @@ export function applyWallpaper(mode) {
     bgVideo.removeAttribute('src');
     try { bgVideo.load(); } catch {}
   }
-  bgStage.classList.remove('custom-image', 'aether-silk');
+  bgStage.classList.remove('custom-image', 'aether-silk', 'aurora-borealis', 'crimson-horizon', 'cyber-grid');
   bgStage.style.backgroundImage = '';
 
   const imgMap = {
+    'nebula-drift': '/assets/themes/nebula-drift.jpg',
+    'obsidian-prism': '/assets/themes/obsidian-prism.jpg',
     'lunar-moon': '/assets/themes/lunar-moon.jpg',
     'black-hole': '/assets/themes/black-hole.jpg',
     'saturn-cosmos': '/assets/themes/saturn-cosmos.jpg',
@@ -133,6 +135,9 @@ export function applyWallpaper(mode) {
     'backrooms': '/assets/themes/backrooms.mp4',
     'electric-space': '/assets/themes/electric-space.mp4',
     'bw-topo': '/assets/themes/bw-topo-lines.mp4',
+    'bw-abstract': '/assets/themes/bw-abstract.mp4',
+    'dreamy-aquatic': '/assets/themes/dreamy-aquatic.mp4',
+    'grey-3d-topo': '/assets/themes/grey-3d-topo.mp4',
     'achromaon-bg': '/assets/themes/achromaon-bg.mp4'
   };
   /* The ACH clip is mostly dark with a warm glow, so it needs more of itself on
@@ -160,8 +165,8 @@ export function applyWallpaper(mode) {
     bgVideo.style.opacity = vidOpacity[appState.wallpaper] || '';
     bgVideo.style.display = 'block';
     if (!browseStage?.classList.contains('visible')) bgVideo.play().catch(() => {});
-  } else if (appState.wallpaper === 'aether-silk') {
-    bgStage.classList.add('aether-silk');
+  } else if (['aether-silk', 'aurora-borealis', 'crimson-horizon', 'cyber-grid'].includes(appState.wallpaper)) {
+    bgStage.classList.add(appState.wallpaper);
   } else if (appState.wallpaper !== 'dot-grid' && appState.wallpaper !== 'yt-video') {
     /* A saved wallpaper that is no longer shipped falls back to the default
      * instead of leaving the page with no active choice. */

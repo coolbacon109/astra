@@ -652,8 +652,9 @@ function applyWispDnsAndFilters(cfg) {
     wisp.server.options.allow_direct_ip = true;
     wisp.server.options.allow_private_ips = false;
     wisp.server.options.allow_loopback_ips = false;
-    wisp.server.options.dns_ttl = 300;
-    wisp.server.options.dns_cache_size = 8192;
+    wisp.server.options.dns_ttl = 600;
+    wisp.server.options.dns_cache_size = 16384;
+    wisp.server.options.send_buffer_size = 512;
     wisp.server.options.dns_result_order = 'ipv4first';
     wisp.server.options.dns_method = 'lookup';
     wisp.server.options.dns_servers = null;
@@ -4676,6 +4677,16 @@ const bareServer = createBareServer('/bare/', {
   }
 });
 
+// Keep-alive connection pooling for fast Bare / proxy throughput
+try {
+  http.globalAgent.keepAlive = true;
+  http.globalAgent.maxSockets = 256;
+  http.globalAgent.keepAliveMsecs = 30000;
+  https.globalAgent.keepAlive = true;
+  https.globalAgent.maxSockets = 256;
+  https.globalAgent.keepAliveMsecs = 30000;
+} catch {}
+
 const server = http.createServer(async (req, res) => {
   const reqUrl = new URL(req.url, `http://127.0.0.1:${PORT}`);
   const pathname = reqUrl.pathname;
@@ -7725,6 +7736,22 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { ok: false, error: 'No OpenRouter API key configured. Set OPENROUTER_API_KEY or click API Key in AI.' });
       }
       const model = String(body.model || serverConfig.openrouterModel || 'nvidia/nemotron-3.5-super-vl:free').trim();
+      const MODEL_LABELS = {
+        'nvidia/nemotron-3.5-super-vl:free': 'Nemotron 3.5 VL',
+        'google/gemma-3-27b-it:free': 'Gemma 3 27B',
+        'deepseek/deepseek-chat-v3-0324:free': 'DeepSeek V3',
+        'meta-llama/llama-3.3-70b-instruct:free': 'Llama 3.3 70B',
+        'qwen/qwen3-32b:free': 'Qwen 3 32B'
+      };
+      const modelLabel = MODEL_LABELS[model] || model.replace(/:free$/i, '').split('/').pop() || 'Astra AI';
+      const mode = String(body.mode || 'balanced').trim();
+      const modeHint = mode === 'concise'
+        ? ' Keep the response ultra-concise and to the point.'
+        : mode === 'step-by-step'
+          ? ' Break the answer down into clear, numbered steps.'
+          : mode === 'code'
+            ? ' Focus on clean, runnable code with minimal prose.'
+            : '';
       const prompt = String(body.prompt || '').trim();
       const rawImg = String(body.imageBase64 || '').trim();
       const mimeType = String(body.mimeType || 'image/jpeg').trim() || 'image/jpeg';
@@ -7736,7 +7763,7 @@ const server = http.createServer(async (req, res) => {
       const messages = [
         {
           role: 'system',
-          content: 'You are Astra AI, a smart, helpful, and friendly AI assistant built into Astra. Always identify yourself as Astra AI (never refer to yourself as Nemotron, NVIDIA, DeepSeek, Llama, Qwen, Gemma, or OpenRouter). Be clear, concise, accurate, and great at math, coding, reading, and analyzing screenshots.'
+          content: `You are Astra AI (running ${modelLabel}) inside Astra. Jump straight into a clear, accurate, direct answer. Do not repeat the user's prompt back to them, and do not open every reply with "Hi! I'm Astra AI" or a generic greeting unless asked who you are. Never mention pricing, "free", or ":free".${modeHint}`
         }
       ];
       for (const turn of history) {
@@ -8364,9 +8391,19 @@ while ($ws.State -eq [System.Net.WebSockets.WebSocketState]::Open) {
   res.end('Not found');
 });
 
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+server.on('connection', (sock) => {
+  try {
+    sock.setNoDelay(true);
+    sock.setKeepAlive(true, 15000);
+  } catch {}
+});
+
 server.on('upgrade', (req, socket, head) => {
   try {
     if (bareServer.shouldRoute(req)) {
+      try { socket.setNoDelay(true); socket.setKeepAlive(true, 15000); } catch {}
       bareServer.routeUpgrade(req, socket, head);
       return;
     }

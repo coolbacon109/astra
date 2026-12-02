@@ -1,12 +1,26 @@
-// Lazy-loaded Astra AI View (/ai) - Reference-Grade Layout (Sidebar Search, Usage Bar, 2x2 Cards, Bottom Model Popover, Screen Share)
+// Lazy-loaded Astra AI View (/ai) - Reference-Grade Layout (Model Logos, Mode Selector, Copy/Regenerate/Export, Screen Share)
 const AI_MODEL_STORAGE = 'astra.ai.model';
+const AI_MODE_STORAGE = 'astra.ai.mode';
+
+const LOGO_NVIDIA = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#76b900" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.8" fill="#76b900"/></svg>`;
+const LOGO_GEMMA = `<svg width="14" height="14" viewBox="0 0 24 24" fill="#60a5fa" style="flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>`;
+const LOGO_DEEPSEEK = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M3 14c3-5 7-7 13-6 2.5.4 4.5 2 5 4-2 2.5-5 4-9 4-4 0-6.5-1-9-2Z"/><circle cx="15" cy="11.5" r="1" fill="#38bdf8"/></svg>`;
+const LOGO_LLAMA = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M7.5 16.5c-2.5 0-4.5-2-4.5-4.5s2-4.5 4.5-4.5c2 0 3.5 1.5 4.5 4.5 1 3 2.5 4.5 4.5 4.5 2.5 0 4.5-2 4.5-4.5s-2-4.5-4.5-4.5c-2 0-3.5 1.5-4.5 4.5-1 3-2.5 4.5-4.5 4.5Z"/></svg>`;
+const LOGO_QWEN = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polygon points="12 2 20 7 20 17 12 22 4 17 4 7 12 2"/><circle cx="12" cy="12" r="2.5"/></svg>`;
 
 const MODELS = [
-  { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Nemotron 3.5 VL', desc: 'Best for vision, math & screenshots' },
-  { id: 'google/gemma-3-27b-it:free', label: 'Gemma 3 27B', desc: 'Fast vision & reading comprehension' },
-  { id: 'deepseek/deepseek-chat-v3-0324:free', label: 'DeepSeek V3', desc: 'Deep coding & reasoning' },
-  { id: 'meta-llama/llama-3.3-70b-instruct:free', label: 'Llama 3.3 70B', desc: 'Fast everyday answers' },
-  { id: 'qwen/qwen3-32b:free', label: 'Qwen 3 32B', desc: 'Step-by-step math & logic' }
+  { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Nemotron 3.5 VL', desc: 'Vision, math & screenshots', logo: LOGO_NVIDIA },
+  { id: 'google/gemma-3-27b-it:free', label: 'Gemma 3 27B', desc: 'Fast vision & reading', logo: LOGO_GEMMA },
+  { id: 'deepseek/deepseek-chat-v3-0324:free', label: 'DeepSeek V3', desc: 'Deep coding & reasoning', logo: LOGO_DEEPSEEK },
+  { id: 'meta-llama/llama-3.3-70b-instruct:free', label: 'Llama 3.3 70B', desc: 'Fast everyday answers', logo: LOGO_LLAMA },
+  { id: 'qwen/qwen3-32b:free', label: 'Qwen 3 32B', desc: 'Step-by-step math & logic', logo: LOGO_QWEN }
+];
+
+const MODES = [
+  { id: 'balanced', label: 'Balanced' },
+  { id: 'concise', label: 'Concise' },
+  { id: 'step-by-step', label: 'Step-by-Step' },
+  { id: 'code', label: 'Code' }
 ];
 
 const SUGGESTIONS = [
@@ -36,12 +50,24 @@ export async function mount(container, ctx) {
   let menuOpen = false;
   let selectedModel = localStorage.getItem(AI_MODEL_STORAGE) || MODELS[0].id;
   if (!MODELS.some((m) => m.id === selectedModel)) selectedModel = MODELS[0].id;
+  let selectedMode = localStorage.getItem(AI_MODE_STORAGE) || 'balanced';
+  if (!MODES.some((m) => m.id === selectedMode)) selectedMode = 'balanced';
 
   const userName = ctx.appState.user?.displayName || ctx.appState.user?.username || '';
   const greeting = getTimeGreeting(userName);
+
   const STAR_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent);flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>`;
   const SCREEN_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`;
   const EDIT_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+  const MENU_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>`;
+  const CLOSE_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+  const PLUS_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+  const CHEVRON_SVG = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.7;"><polyline points="6 9 12 15 18 9"/></svg>`;
+  const SEND_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>`;
+  const CHECK_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent);"><polyline points="20 6 9 17 4 12"/></svg>`;
+  const COPY_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+  const REGEN_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`;
+  const EXPORT_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`;
 
   container.innerHTML = `
     <div style="display:flex;margin:-16px -20px;height:calc(100% + 32px);min-height:0;overflow:hidden;">
@@ -53,7 +79,7 @@ export async function mount(container, ctx) {
           <button type="button" class="tb-icon-btn" id="aiNewChatBtn" title="New Chat" style="width:28px;height:28px;">${EDIT_SVG}</button>
         </div>
         <input type="text" id="aiSearchInput" class="field-input" placeholder="Search chats..." style="height:32px;font-size:12px;border-radius:9px;" />
-        <div style="font-size:10.5px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-muted);padding:2px 6px 0;">Chats</div>
+        <div style="font-size:11px;font-weight:700;color:var(--text-muted);padding:2px 6px 0;">Chats</div>
         <div id="aiThreadList" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:3px;"></div>
         <div id="aiUsageBox" style="padding:10px;border-radius:12px;background:var(--bg-2-base);border:1px solid var(--border-4);display:flex;flex-direction:column;gap:7px;">
           <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;">
@@ -70,10 +96,13 @@ export async function mount(container, ctx) {
       <section style="flex:1;min-width:0;display:flex;flex-direction:column;height:100%;padding:12px 20px 10px;position:relative;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:820px;width:100%;margin:0 auto 6px;">
           <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-            <button type="button" class="tb-icon-btn" id="aiToggleSideBtn" title="Toggle sidebar">☰</button>
+            <button type="button" class="tb-icon-btn" id="aiToggleSideBtn" title="Toggle sidebar">${MENU_SVG}</button>
             <span id="aiChatTitle" style="font-size:13.5px;font-weight:700;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Welcome to Astra AI.</span>
           </div>
-          <button type="button" class="btn" id="aiShareScreenBtn" style="height:30px;padding:0 11px;font-size:12px;border-radius:999px;gap:6px;" title="Share screen">${SCREEN_SVG}<span>Share Screen</span></button>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button type="button" class="btn" id="aiExportBtn" style="height:30px;padding:0 10px;font-size:12px;border-radius:999px;gap:5px;" title="Export chat as Markdown">${EXPORT_SVG}<span>Export</span></button>
+            <button type="button" class="btn" id="aiShareScreenBtn" style="height:30px;padding:0 11px;font-size:12px;border-radius:999px;gap:6px;" title="Share screen">${SCREEN_SVG}<span>Share Screen</span></button>
+          </div>
         </div>
 
         <div id="aiScreenBar" style="display:none;align-items:center;gap:12px;padding:8px 12px;border-radius:14px;max-width:820px;width:100%;margin:0 auto 8px;background:color-mix(in srgb,var(--accent) 10%,var(--bg-2-base));border:1px solid color-mix(in srgb,var(--accent) 36%,transparent);">
@@ -91,30 +120,33 @@ export async function mount(container, ctx) {
           <div id="aiAttachPreview" style="display:none;align-items:center;gap:10px;padding:7px 12px;margin-bottom:8px;border-radius:12px;background:var(--bg-2-base);border:1px solid var(--border-3);">
             <img id="aiAttachImg" alt="" style="width:38px;height:38px;border-radius:8px;object-fit:cover;" />
             <span style="font-size:12px;color:var(--text-muted);flex:1;">Image attached</span>
-            <button type="button" class="tb-icon-btn" id="aiAttachRm">✕</button>
+            <button type="button" class="tb-icon-btn" id="aiAttachRm">${CLOSE_SVG}</button>
           </div>
 
-          <div id="aiModelMenu" style="display:none;position:absolute;right:52px;bottom:84px;z-index:30;width:260px;padding:6px;border-radius:14px;background:#141419;border:1px solid var(--border-2);box-shadow:0 16px 40px rgba(0,0,0,0.75);flex-direction:column;gap:2px;"></div>
+          <div id="aiModelMenu" style="display:none;position:absolute;right:52px;bottom:88px;z-index:30;width:270px;padding:6px;border-radius:14px;background:#141419;border:1px solid var(--border-2);box-shadow:0 16px 40px rgba(0,0,0,0.75);flex-direction:column;gap:2px;"></div>
 
           <form id="aiForm" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px 8px 14px;border-radius:20px;background:#16161b;border:1px solid var(--border-3);box-shadow:0 8px 28px rgba(0,0,0,0.45);">
             <input type="file" id="aiFileInput" accept="image/*" style="display:none;" />
-            <input type="text" id="aiPromptInput" placeholder="Message Astra AI" autocomplete="off" style="width:100%;height:34px;background:transparent;border:none;outline:none;color:var(--bright-text);font-size:14.2px;" />
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <div style="display:flex;align-items:center;gap:4px;">
-                <button type="button" class="tb-icon-btn" id="aiAttachBtn" title="Attach image" style="width:30px;height:30px;border-radius:8px;font-size:16px;">+</button>
+            <textarea id="aiPromptInput" rows="1" placeholder="Message Astra AI (Shift+Enter for new line)" autocomplete="off" style="width:100%;min-height:26px;max-height:130px;resize:none;background:transparent;border:none;outline:none;color:var(--bright-text);font-size:14.2px;line-height:1.45;font-family:inherit;overflow-y:auto;"></textarea>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <button type="button" class="tb-icon-btn" id="aiAttachBtn" title="Attach image" style="width:30px;height:30px;border-radius:8px;">${PLUS_SVG}</button>
                 <button type="button" class="tb-icon-btn" id="aiQuickScreenBtn" title="Share screen" style="width:30px;height:30px;border-radius:8px;">${SCREEN_SVG}</button>
+                <select id="aiModeSelect" title="Response style" style="height:28px;padding:0 8px;border-radius:999px;border:1px solid var(--border-4);background:#202028;color:var(--text);font-size:11.5px;font-weight:600;outline:none;cursor:pointer;">
+                  ${MODES.map((m) => `<option value="${m.id}" ${m.id === selectedMode ? 'selected' : ''}>${m.label}</option>`).join('')}
+                </select>
               </div>
               <div style="display:flex;align-items:center;gap:6px;">
                 <button type="button" id="aiModelBtn" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--border-4);background:#202028;color:var(--bright-text);font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
-                  ${STAR_SVG}
-                  <span id="aiModelBtnLabel">Nemotron 3.5 VL</span>
-                  <span style="font-size:10px;opacity:0.7;">▾</span>
+                  <span id="aiModelBtnLogo" style="display:inline-flex;align-items:center;">${MODELS[0].logo}</span>
+                  <span id="aiModelBtnLabel">${MODELS[0].label}</span>
+                  ${CHEVRON_SVG}
                 </button>
-                <button type="submit" class="btn btn-accent" id="aiSendBtn" style="width:32px;height:32px;padding:0;border-radius:50%;font-size:15px;justify-content:center;" title="Send">↑</button>
+                <button type="submit" class="btn btn-accent" id="aiSendBtn" style="width:32px;height:32px;padding:0;border-radius:50%;justify-content:center;" title="Send">${SEND_SVG}</button>
               </div>
             </div>
           </form>
-          <div style="text-align:center;font-size:11px;color:var(--text-muted);margin-top:6px;">Astra AI can make mistakes, so double-check it.</div>
+          <div style="text-align:center;font-size:11px;color:var(--text-muted);margin-top:6px;">Astra AI can make mistakes, so double-check important answers.</div>
         </div>
       </section>
     </div>
@@ -132,8 +164,10 @@ export async function mount(container, ctx) {
   const attachPreview = container.querySelector('#aiAttachPreview');
   const attachImg = container.querySelector('#aiAttachImg');
   const modelBtn = container.querySelector('#aiModelBtn');
+  const modelBtnLogo = container.querySelector('#aiModelBtnLogo');
   const modelBtnLabel = container.querySelector('#aiModelBtnLabel');
   const modelMenu = container.querySelector('#aiModelMenu');
+  const modeSelect = container.querySelector('#aiModeSelect');
   const usageText = container.querySelector('#aiUsageText');
   const usageBar = container.querySelector('#aiUsageBar');
   const upgradeBtn = container.querySelector('#aiUpgradeBtn');
@@ -141,13 +175,24 @@ export async function mount(container, ctx) {
   const screenVideo = container.querySelector('#aiScreenVideo');
   const shareBtn = container.querySelector('#aiShareScreenBtn');
 
+  function getModelMeta(id) {
+    return MODELS.find((m) => m.id === id) || MODELS[0];
+  }
+
   function syncModelUi() {
-    const cur = MODELS.find((m) => m.id === selectedModel) || MODELS[0];
+    const cur = getModelMeta(selectedModel);
+    if (modelBtnLogo) modelBtnLogo.innerHTML = cur.logo;
     if (modelBtnLabel) modelBtnLabel.textContent = cur.label;
     if (modelMenu) {
       modelMenu.innerHTML = MODELS.map((m) => {
         const act = m.id === selectedModel;
-        return `<button type="button" data-pick-model="${ctx.escapeHtml(m.id)}" style="width:100%;text-align:left;padding:8px 10px;border-radius:10px;border:none;background:${act ? 'rgba(255,255,255,0.1)' : 'transparent'};color:#f4f4f6;cursor:pointer;display:flex;flex-direction:column;gap:2px;"><div style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:700;"><span>${ctx.escapeHtml(m.label)}</span>${act ? '<span style="color:var(--accent);">✓</span>' : ''}</div><div style="font-size:11px;color:#9ca3af;">${ctx.escapeHtml(m.desc)}</div></button>`;
+        return `<button type="button" data-pick-model="${ctx.escapeHtml(m.id)}" style="width:100%;text-align:left;padding:8px 10px;border-radius:10px;border:none;background:${act ? 'rgba(255,255,255,0.1)' : 'transparent'};color:#f4f4f6;cursor:pointer;display:flex;align-items:center;gap:9px;">
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;background:rgba(255,255,255,0.06);flex-shrink:0;">${m.logo}</span>
+          <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;">
+            <span style="font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:space-between;"><span>${ctx.escapeHtml(m.label)}</span>${act ? CHECK_SVG : ''}</span>
+            <span style="font-size:11px;color:#9ca3af;">${ctx.escapeHtml(m.desc)}</span>
+          </span>
+        </button>`;
       }).join('');
       modelMenu.querySelectorAll('[data-pick-model]').forEach((b) => {
         b.onclick = () => {
@@ -161,6 +206,11 @@ export async function mount(container, ctx) {
     }
   }
   syncModelUi();
+
+  modeSelect?.addEventListener('change', () => {
+    selectedMode = modeSelect.value || 'balanced';
+    try { localStorage.setItem(AI_MODE_STORAGE, selectedMode); } catch {}
+  });
 
   modelBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -180,11 +230,27 @@ export async function mount(container, ctx) {
   }
 
   function formatAiText(raw) {
+    let codeBlocks = [];
     let html = ctx.escapeHtml(String(raw || ''));
-    html = html.replace(/```([a-z0-9_-]*)\n([\s\S]*?)```/gi, (_, _lang, code) => `<pre style="margin:10px 0;padding:12px 14px;border-radius:12px;background:#0a0a0f;border:1px solid var(--border-3);overflow-x:auto;font-family:var(--font-mono);font-size:12.5px;"><code>${code}</code></pre>`);
+    html = html.replace(/```([a-z0-9_-]*)\n([\s\S]*?)```/gi, (_, lang, code) => {
+      const idx = codeBlocks.length;
+      codeBlocks.push({ lang: lang || 'code', code });
+      return `__ASTRA_CODE_${idx}__`;
+    });
     html = html.replace(/`([^`]+)`/g, '<code style="font-family:var(--font-mono);font-size:12.5px;padding:1px 6px;border-radius:6px;background:var(--bg-3-base);">$1</code>');
     html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    html = html.replace(/__ASTRA_CODE_(\d+)__/g, (_, i) => {
+      const blk = codeBlocks[Number(i)];
+      if (!blk) return '';
+      return `<div style="margin:10px 0;border-radius:12px;background:#0a0a0f;border:1px solid var(--border-3);overflow:hidden;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 12px;border-bottom:1px solid var(--border-4);background:rgba(255,255,255,0.03);font-size:11px;color:var(--text-muted);">
+          <span>${ctx.escapeHtml(blk.lang)}</span>
+          <button type="button" class="btn" data-copy-code style="height:22px;padding:0 8px;font-size:11px;gap:4px;">${COPY_SVG}<span>Copy</span></button>
+        </div>
+        <pre style="margin:0;padding:12px 14px;overflow-x:auto;font-family:var(--font-mono);font-size:12.5px;line-height:1.5;"><code>${blk.code}</code></pre>
+      </div>`;
+    });
     return html;
   }
 
@@ -208,7 +274,7 @@ export async function mount(container, ctx) {
     }
     threadListEl.innerHTML = visible.map((t) => {
       const act = t.id === activeThreadId;
-      return `<div data-tid="${ctx.escapeHtml(t.id)}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:9px;cursor:pointer;background:${act ? 'rgba(255,255,255,0.09)' : 'transparent'};"><span style="font-size:12.5px;font-weight:${act ? '700' : '500'};color:${act ? 'var(--bright-text)' : 'var(--text)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;">${ctx.escapeHtml(t.title || 'New chat')}</span><button type="button" class="tb-icon-btn" data-del-tid="${ctx.escapeHtml(t.id)}" style="width:20px;height:20px;font-size:11px;opacity:0.6;" title="Delete">✕</button></div>`;
+      return `<div data-tid="${ctx.escapeHtml(t.id)}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:9px;cursor:pointer;background:${act ? 'rgba(255,255,255,0.09)' : 'transparent'};"><span style="font-size:12.5px;font-weight:${act ? '700' : '500'};color:${act ? 'var(--bright-text)' : 'var(--text)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;">${ctx.escapeHtml(t.title || 'New chat')}</span><button type="button" class="tb-icon-btn" data-del-tid="${ctx.escapeHtml(t.id)}" style="width:20px;height:20px;opacity:0.6;" title="Delete">${CLOSE_SVG}</button></div>`;
     }).join('');
     threadListEl.querySelectorAll('[data-tid]').forEach((row) => {
       row.onclick = (e) => {
@@ -243,12 +309,49 @@ export async function mount(container, ctx) {
       return;
     }
 
-    msgsEl.innerHTML = msgs.map((m) => {
+    msgsEl.innerHTML = msgs.map((m, idx) => {
       if (m.role === 'user') {
         return `<div style="align-self:flex-end;max-width:74%;padding:11px 16px;border-radius:20px;background:#1d1e24;color:var(--bright-text);font-size:14px;line-height:1.5;word-break:break-word;white-space:pre-wrap;">${ctx.escapeHtml(m.text)}</div>`;
       }
-      return `<div style="align-self:flex-start;width:100%;display:flex;align-items:flex-start;gap:12px;padding:4px 2px;color:var(--bright-text);font-size:14.2px;line-height:1.65;word-break:break-word;"><div style="margin-top:4px;">${STAR_SVG}</div><div style="flex:1;min-width:0;white-space:pre-wrap;">${formatAiText(m.text)}</div></div>`;
+      const meta = getModelMeta(m.model || selectedModel);
+      const isLast = idx === msgs.length - 1;
+      return `<div style="align-self:flex-start;width:100%;display:flex;align-items:flex-start;gap:12px;padding:4px 2px;color:var(--bright-text);font-size:14.2px;line-height:1.65;word-break:break-word;">
+        <div style="margin-top:4px;flex-shrink:0;" title="${ctx.escapeHtml(meta.label)}">${meta.logo}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="white-space:pre-wrap;">${formatAiText(m.text)}</div>
+          <div style="display:flex;align-items:center;gap:6px;margin-top:8px;">
+            <button type="button" class="btn" data-copy-msg="${idx}" style="height:24px;padding:0 8px;font-size:11px;gap:4px;opacity:0.8;">${COPY_SVG}<span>Copy</span></button>
+            ${isLast && !busy ? `<button type="button" class="btn" data-regen-last style="height:24px;padding:0 8px;font-size:11px;gap:4px;opacity:0.8;">${REGEN_SVG}<span>Regenerate</span></button>` : ''}
+            <span style="font-size:11px;color:var(--text-muted);margin-left:2px;">${ctx.escapeHtml(meta.label)}</span>
+          </div>
+        </div>
+      </div>`;
     }).join('') + (busy ? `<div style="align-self:flex-start;display:flex;align-items:center;gap:10px;padding:4px 2px;color:var(--text-muted);font-size:13.5px;">${STAR_SVG}<span>Thinking...</span></div>` : '');
+
+    msgsEl.querySelectorAll('[data-copy-msg]').forEach((b) => {
+      b.onclick = async () => {
+        const msg = msgs[Number(b.dataset.copyMsg)];
+        if (!msg) return;
+        try {
+          await navigator.clipboard.writeText(msg.text || '');
+          ctx.showToast('Copied response');
+        } catch {}
+      };
+    });
+    msgsEl.querySelectorAll('[data-copy-code]').forEach((b) => {
+      b.onclick = async () => {
+        const codeEl = b.closest('div')?.nextElementSibling?.querySelector('code');
+        if (!codeEl) return;
+        try {
+          await navigator.clipboard.writeText(codeEl.textContent || '');
+          ctx.showToast('Copied code');
+        } catch {}
+      };
+    });
+    msgsEl.querySelector('[data-regen-last]')?.addEventListener('click', () => {
+      regenerateLast();
+    });
+
     msgsEl.scrollTop = msgsEl.scrollHeight;
   }
 
@@ -345,6 +448,19 @@ export async function mount(container, ctx) {
     renderMessages();
     input?.focus();
   });
+  container.querySelector('#aiExportBtn')?.addEventListener('click', () => {
+    const cur = activeThread();
+    if (!cur || !cur.messages.length) return ctx.showToast('No messages to export');
+    const md = [`# ${cur.title || 'Astra AI Chat'}\n`].concat(
+      cur.messages.map((m) => `### ${m.role === 'user' ? 'You' : 'Astra AI'}\n${m.text}\n`)
+    ).join('\n');
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(cur.title || 'astra-chat').replace(/[^a-z0-9_-]+/gi, '-').slice(0, 32)}.md`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  });
 
   container.querySelector('#aiAttachBtn')?.addEventListener('click', () => fileInput?.click());
   container.querySelector('#aiAttachRm')?.addEventListener('click', () => {
@@ -364,6 +480,66 @@ export async function mount(container, ctx) {
     };
     reader.readAsDataURL(f);
   });
+
+  input?.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = Math.min(130, input.scrollHeight) + 'px';
+  });
+  input?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      form?.requestSubmit();
+    }
+  });
+
+  async function sendToAi(cur, prompt, priorHistory, imgPayload) {
+    busy = true;
+    sendBtn.disabled = true;
+    renderThreadList();
+    renderMessages();
+    try {
+      const r = await fetch('/api/ai/openrouter', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt,
+          model: selectedModel,
+          mode: selectedMode,
+          history: priorHistory,
+          imageBase64: imgPayload ? imgPayload.base64 : '',
+          mimeType: imgPayload ? imgPayload.mimeType : ''
+        })
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) ctx.showToast('Session expired — reload and sign in again');
+      if (j && j.usage) updateUsageUi(j.usage);
+      const reply = (r.ok && j && j.ok && j.reply)
+        ? j.reply
+        : (r.status === 401 ? 'Your session expired after a server update. Reload the page and sign back in to continue.' : (j.error || `Error (${r.status})`));
+      cur.messages.push({ role: 'model', text: reply, model: selectedModel, reasoning_details: j.reasoning_details || undefined });
+      cur.updatedAt = Date.now();
+      saveThreadsToServer();
+    } catch {
+      cur.messages.push({ role: 'model', text: 'Network error reaching Astra AI.', model: selectedModel });
+    } finally {
+      busy = false;
+      sendBtn.disabled = false;
+      renderThreadList();
+      renderMessages();
+    }
+  }
+
+  async function regenerateLast() {
+    if (busy) return;
+    const cur = activeThread();
+    if (!cur || cur.messages.length < 2) return;
+    if (cur.messages[cur.messages.length - 1].role === 'model') cur.messages.pop();
+    const lastUser = cur.messages[cur.messages.length - 1];
+    if (!lastUser || lastUser.role !== 'user') return;
+    const priorHistory = cur.messages.slice(0, -1).slice(-10);
+    await sendToAi(cur, lastUser.text, priorHistory, null);
+  }
 
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -390,44 +566,12 @@ export async function mount(container, ctx) {
     cur.messages.push({ role: 'user', text: userText });
     cur.updatedAt = Date.now();
     input.value = '';
+    input.style.height = 'auto';
     pendingImg = null;
     attachPreview.style.display = 'none';
     if (fileInput) fileInput.value = '';
 
-    busy = true;
-    sendBtn.disabled = true;
-    renderThreadList();
-    renderMessages();
-    try {
-      const r = await fetch('/api/ai/openrouter', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt,
-          model: selectedModel,
-          history: priorHistory,
-          imageBase64: imgPayload ? imgPayload.base64 : '',
-          mimeType: imgPayload ? imgPayload.mimeType : ''
-        })
-      });
-      const j = await r.json().catch(() => ({}));
-      if (r.status === 401) ctx.showToast('Session expired — reload and sign in again');
-      if (j && j.usage) updateUsageUi(j.usage);
-      const reply = (r.ok && j && j.ok && j.reply)
-        ? j.reply
-        : (r.status === 401 ? 'Your session expired after a server update. Reload the page and sign back in to continue.' : (j.error || `Error (${r.status})`));
-      cur.messages.push({ role: 'model', text: reply, reasoning_details: j.reasoning_details || undefined });
-      cur.updatedAt = Date.now();
-      saveThreadsToServer();
-    } catch {
-      cur.messages.push({ role: 'model', text: 'Network error reaching Astra AI.' });
-    } finally {
-      busy = false;
-      sendBtn.disabled = false;
-      renderThreadList();
-      renderMessages();
-    }
+    await sendToAi(cur, prompt, priorHistory, imgPayload);
   });
 
   renderThreadList();

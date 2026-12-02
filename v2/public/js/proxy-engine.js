@@ -7,7 +7,7 @@ let frameWatchdogTimer = null;
 
 export const proxyPrefs = {
   engine: 'scramjet', // scramjet is always primary default
-  transport: 'libcurl', // libcurl | epoxy
+  transport: 'epoxy', // epoxy (fast multiplexed TLS) | libcurl
   adblock: true,
   identityMode: 'mirror', // mirror | disguise
   devicePreset: 'default',
@@ -154,7 +154,11 @@ export async function ensureProxyRuntimeReady(browserFrameEl = null) {
         }
         if (navigator.serviceWorker?.register) {
           const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' });
-          try { await reg.update(); } catch {}
+          if (reg.active) {
+            try { reg.update().catch(() => {}); } catch {}
+          } else {
+            try { await reg.update(); } catch {}
+          }
           if (reg.waiting) {
             try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch {}
           }
@@ -173,11 +177,12 @@ export async function ensureProxyRuntimeReady(browserFrameEl = null) {
           bareMuxConn = new window.BareMux.BareMuxConnection('/baremux/worker.js');
           const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
           const wispUrl = `${proto}${location.host}/wisp/`;
-          const target = proxyPrefs.transport === 'epoxy' ? '/epoxy/index.mjs' : '/libcurl/index.mjs?v=astra3';
+          const target = proxyPrefs.transport === 'libcurl' ? '/libcurl/index.mjs?v=astra3' : '/epoxy/index.mjs';
+          const fallback = proxyPrefs.transport === 'libcurl' ? '/epoxy/index.mjs' : '/libcurl/index.mjs?v=astra3';
           try {
             await bareMuxConn.setTransport(target, [{ wisp: wispUrl }]);
           } catch {
-            await bareMuxConn.setTransport('/epoxy/index.mjs', [{ wisp: wispUrl }]);
+            await bareMuxConn.setTransport(fallback, [{ wisp: wispUrl }]);
           }
         }
         return true;

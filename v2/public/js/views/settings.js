@@ -18,13 +18,21 @@ const THEMES = [
 
 const WALLPAPERS = [
   { id: 'aether-silk', label: 'Aether Silk (60fps)' },
+  { id: 'aurora-borealis', label: 'Aurora Borealis (60fps)' },
+  { id: 'crimson-horizon', label: 'Crimson Horizon (60fps)' },
+  { id: 'cyber-grid', label: 'Cyber Grid (60fps)' },
   { id: 'dot-grid', label: 'Dot Grid (60fps)' },
+  { id: 'nebula-drift', label: 'Nebula Drift' },
+  { id: 'obsidian-prism', label: 'Obsidian Prism' },
   { id: 'lunar-moon', label: 'Lunar Moon' },
   { id: 'black-hole', label: 'Black Hole' },
   { id: 'solar-eclipse', label: 'Solar Eclipse' },
   { id: 'saturn-cosmos', label: 'Saturn Cosmos' },
   { id: 'milky-way', label: 'Milky Way' },
   { id: 'achromaon-bg', label: 'ACH Background (video)' },
+  { id: 'dreamy-aquatic', label: 'Dreamy Aquatic (video)' },
+  { id: 'bw-abstract', label: 'BW Abstract (video)' },
+  { id: 'grey-3d-topo', label: 'Grey 3D Topo (video)' },
   { id: 'backrooms', label: 'Backrooms (video)' },
   { id: 'electric-space', label: 'Electric Space (video)' },
   { id: 'bw-topo', label: 'BW Topo (video)' }
@@ -360,7 +368,7 @@ export async function mount(container, ctx) {
               <strong>${ctx.escapeHtml(r.title || 'Untitled')}</strong>
               <span>${ctx.escapeHtml(r.artist || 'YouTube')}${r.duration ? ' &bull; ' + ctx.escapeHtml(r.duration) : ''}</span>
             </div>
-            <span class="wp-card-tag">${active ? 'Active ✓' : 'Set as background'}</span>
+            <span class="wp-card-tag">${active ? 'Active' : 'Set as background'}</span>
           </button>
         `;
       }).join('');

@@ -1021,6 +1021,27 @@
   background-size: 160% 160%;
   animation: aetherSilkFlow 18s ease-in-out infinite alternate;
 }
+.bg-stage.aurora-borealis {
+  background:
+    radial-gradient(ellipse 85% 60% at 18% 18%, rgba(34, 211, 238, 0.24), transparent 62%),
+    radial-gradient(ellipse 75% 65% at 82% 28%, rgba(52, 211, 153, 0.22), transparent 60%),
+    radial-gradient(ellipse 80% 70% at 50% 85%, rgba(99, 102, 241, 0.22), transparent 62%),
+    linear-gradient(160deg, #070b12 0%, #09131c 50%, #070912 100%);
+}
+.bg-stage.crimson-horizon {
+  background:
+    radial-gradient(ellipse 80% 60% at 75% 22%, rgba(244, 63, 94, 0.26), transparent 62%),
+    radial-gradient(ellipse 70% 60% at 24% 78%, rgba(251, 146, 60, 0.18), transparent 60%),
+    linear-gradient(145deg, #0d070a 0%, #180b10 55%, #09070a 100%);
+}
+.bg-stage.cyber-grid {
+  background-color: #07070c;
+  background-image:
+    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(139, 92, 246, 0.22), transparent 65%),
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 36px 36px, 36px 36px;
+}
 @keyframes aetherSilkFlow {
   0% { background-position: 0% 25%; }
   50% { background-position: 85% 65%; }

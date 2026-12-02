@@ -41,7 +41,8 @@ export async function mount(container, ctx) {
         </div>
 
         <div class="chat-pin-bar" id="chatPinBar">
-          <span id="chatPinText">📌 Pinned</span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;color:var(--accent);"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+          <span id="chatPinText">Pinned</span>
         </div>
 
         <div class="chat-feed" id="chatFeed"></div>
@@ -60,7 +61,7 @@ export async function mount(container, ctx) {
             <input type="file" id="chatFileInput" accept="image/*,video/mp4,video/webm,.pdf,.txt" style="display:none;" />
             <button type="button" class="tb-icon-btn" id="chatUploadBtn" title="Upload image or file" style="width:30px;height:30px;font-size:16px;font-weight:800;">+</button>
             <input type="text" id="chatInput" placeholder="Message #general" autocomplete="off" />
-            <button type="button" class="tb-icon-btn" id="chatEmojiBtn" title="Insert emoji" style="width:30px;height:30px;">😀</button>
+            <button type="button" class="tb-icon-btn" id="chatEmojiBtn" title="Insert emoji" style="width:30px;height:30px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg></button>
             <button type="submit" class="btn btn-accent" style="height:30px;padding:0 12px;font-size:12px;">Send</button>
           </form>
         </div>
@@ -263,7 +264,7 @@ export async function mount(container, ctx) {
     const pins = messages.filter((m) => m.pinned);
     if (pins.length) {
       pinBar.classList.add('visible');
-      pinText.textContent = `📌 ${cleanDisplay(pins[pins.length - 1])}: ${pins[pins.length - 1].text || ''}`;
+      pinText.textContent = `${cleanDisplay(pins[pins.length - 1])}: ${pins[pins.length - 1].text || ''}`;
     } else {
       pinBar.classList.remove('visible');
     }
@@ -296,7 +297,7 @@ export async function mount(container, ctx) {
             if (/^image\//i.test(a.mimeType || '')) {
               return `<img class="chat-attach-img" src="${ctx.escapeHtml(a.url)}" alt="${ctx.escapeHtml(a.filename || 'image')}" loading="lazy" />`;
             }
-            return `<a href="${ctx.escapeHtml(a.url)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;font-size:12px;color:var(--accent);">📎 ${ctx.escapeHtml(a.filename || 'Attachment')}</a>`;
+            return `<a href="${ctx.escapeHtml(a.url)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:12px;color:var(--accent);"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span>${ctx.escapeHtml(a.filename || 'Attachment')}</span></a>`;
           }).join('')
         : '';
       const reactEntries = Object.entries(m.reactions || {}).filter(([, users]) => Array.isArray(users) && users.length);
@@ -494,7 +495,7 @@ export async function mount(container, ctx) {
         const j = await r.json();
         if (r.ok && j.ok && j.attachment) {
           pendingAttachment = j.attachment;
-          if (pendingNameEl) pendingNameEl.textContent = `📎 ${j.attachment.filename}`;
+          if (pendingNameEl) pendingNameEl.textContent = `Attached: ${j.attachment.filename}`;
         } else {
           pendingAttachment = null;
           pendingAttachEl?.classList.remove('visible');
