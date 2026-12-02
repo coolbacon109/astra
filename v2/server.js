@@ -5322,6 +5322,130 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (pathname === '/api/roblox/quick-login/create' && req.method === 'POST') {
+    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
+    try {
+      const headers = {
+        'Content-Type': 'application/json',
+        'Origin': 'https://www.roblox.com',
+        'Referer': 'https://www.roblox.com/'
+      };
+      let r = await fetch('https://apis.roblox.com/auth-token-service/v1/login/create', {
+        method: 'POST',
+        headers,
+        body: '{}',
+        signal: AbortSignal.timeout(10000)
+      });
+      if (r.status === 403 && r.headers.get('x-csrf-token')) {
+        r = await fetch('https://apis.roblox.com/auth-token-service/v1/login/create', {
+          method: 'POST',
+          headers: { ...headers, 'x-csrf-token': r.headers.get('x-csrf-token') },
+          body: '{}',
+          signal: AbortSignal.timeout(10000)
+        });
+      }
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j || !j.code || !j.privateKey) {
+        return sendJson(res, 200, { ok: false, error: (j && j.errors && j.errors[0]?.message) || 'Could not create Quick Sign-in code.' });
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        code: j.code,
+        privateKey: j.privateKey,
+        expirationTime: j.expirationTime || '',
+        qrUrl: `/api/roblox/quick-login/qr?code=${encodeURIComponent(j.code)}&key=${encodeURIComponent(j.privateKey)}`
+      });
+    } catch (err) {
+      return sendJson(res, 200, { ok: false, error: err.message || 'Roblox Quick Sign-in request failed.' });
+    }
+  }
+
+  if (pathname === '/api/roblox/quick-login/qr' && req.method === 'GET') {
+    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
+    const code = String(reqUrl.searchParams.get('code') || '').replace(/[^A-Z0-9]/gi, '').slice(0, 12);
+    const key = String(reqUrl.searchParams.get('key') || '').replace(/[^a-z0-9-]/gi, '').slice(0, 64);
+    if (!code || !key) return sendJson(res, 400, { ok: false, error: 'Missing code or key' });
+    try {
+      const qrRes = await fetch(`https://apis.roblox.com/auth-token-service/v1/login/qr-code-image?key=${encodeURIComponent(key)}&code=${encodeURIComponent(code)}`, {
+        headers: { 'Origin': 'https://www.roblox.com', 'Referer': 'https://www.roblox.com/' },
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!qrRes.ok) return sendJson(res, qrRes.status, { ok: false });
+      const buf = Buffer.from(await qrRes.arrayBuffer());
+      res.writeHead(200, {
+        'Content-Type': qrRes.headers.get('content-type') || 'image/png',
+        'Cache-Control': 'no-store'
+      });
+      return res.end(buf);
+    } catch {
+      return sendJson(res, 502, { ok: false });
+    }
+  }
+
+  if (pathname === '/api/roblox/quick-login/status' && req.method === 'POST') {
+    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
+    try {
+      const body = await readJsonBody(req);
+      const code = String(body.code || '').trim();
+      const privateKey = String(body.privateKey || '').trim();
+      if (!code || !privateKey) return sendJson(res, 400, { ok: false, error: 'Missing code or privateKey' });
+
+      const postWithCsrf = async (url, payload) => {
+        const hdrs = {
+          'Content-Type': 'application/json',
+          'Origin': 'https://www.roblox.com',
+          'Referer': 'https://www.roblox.com/'
+        };
+        let resp = await fetch(url, { method: 'POST', headers: hdrs, body: JSON.stringify(payload), signal: AbortSignal.timeout(10000) });
+        if (resp.status === 403 && resp.headers.get('x-csrf-token')) {
+          resp = await fetch(url, {
+            method: 'POST',
+            headers: { ...hdrs, 'x-csrf-token': resp.headers.get('x-csrf-token') },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(10000)
+          });
+        }
+        return resp;
+      };
+
+      const stResp = await postWithCsrf('https://apis.roblox.com/auth-token-service/v1/login/status', { code, privateKey });
+      const stJson = await stResp.json().catch(() => null);
+      if (!stResp.ok || !stJson) {
+        return sendJson(res, 200, { ok: false, error: 'Could not check Quick Sign-in status.' });
+      }
+      if (stJson.status !== 'Validated') {
+        return sendJson(res, 200, {
+          ok: true,
+          status: stJson.status || 'Created',
+          signedIn: false,
+          accountName: stJson.accountName || null
+        });
+      }
+
+      // Confirmed by user on their device! Redeem for .ROBLOSECURITY cookie
+      const enterResp = await postWithCsrf('https://apis.roblox.com/auth-token-service/v1/login/enter', { code, privateKey });
+      const setCookies = typeof enterResp.headers.getSetCookie === 'function'
+        ? enterResp.headers.getSetCookie()
+        : [enterResp.headers.get('set-cookie') || ''];
+      const cookieVal = robloxCaptureSecurityCookie({ 'set-cookie': setCookies });
+      if (!cookieVal) {
+        return sendJson(res, 200, { ok: false, status: 'Validated', signedIn: false, error: 'Roblox confirmed the code but did not return a session cookie.' });
+      }
+      const clean = normalizeRoblosecurityInput(cookieVal) || cookieVal;
+      const check = await verifyRoblosecurityWithRoblox(clean);
+      setUserRoblosecurityCookie(sessionUser.username, clean);
+      return sendJson(res, 200, {
+        ok: true,
+        status: 'Validated',
+        signedIn: true,
+        cookie: clean,
+        user: (check && check.user) || (stJson.accountName ? { name: stJson.accountName } : null)
+      });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message || 'Quick Sign-in check failed' });
+    }
+  }
+
   if (pathname.startsWith('/api/admin/')) {
     if (!sessionUser || sessionUser.role !== 'admin') {
       return sendJson(res, 403, { ok: false, error: 'admin access required' });

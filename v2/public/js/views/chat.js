@@ -52,8 +52,15 @@ export async function mount(container, ctx) {
         </div>
 
         <div class="chat-composer-wrap">
+          <div class="chat-pending-attach" id="chatPendingAttach">
+            <span id="chatPendingName">Attachment ready</span>
+            <button type="button" class="chat-act-btn" id="chatPendingRm">✕</button>
+          </div>
           <form class="chat-composer" id="chatForm">
+            <input type="file" id="chatFileInput" accept="image/*,video/mp4,video/webm,.pdf,.txt" style="display:none;" />
+            <button type="button" class="tb-icon-btn" id="chatUploadBtn" title="Upload image or file" style="width:30px;height:30px;font-size:16px;font-weight:800;">+</button>
             <input type="text" id="chatInput" placeholder="Message #general" autocomplete="off" />
+            <button type="button" class="tb-icon-btn" id="chatEmojiBtn" title="Insert emoji" style="width:30px;height:30px;">😀</button>
             <button type="submit" class="btn btn-accent" style="height:30px;padding:0 12px;font-size:12px;">Send</button>
           </form>
         </div>
@@ -91,6 +98,15 @@ export async function mount(container, ctx) {
     return [...new Set(matches.filter((u) => !isSocialUrl(u)))];
   }
 
+  function formatSegment(seg) {
+    let h = ctx.escapeHtml(seg);
+    h = h.replace(/`([^`]+)`/g, '<code class="chat-code-inline">$1</code>');
+    h = h.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    h = h.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    h = h.replace(/(^|\s)(@[a-zA-Z0-9_.-]{2,24})/g, '$1<span class="chat-mention">$2</span>');
+    return h;
+  }
+
   function formatChatText(raw) {
     const text = String(raw || '');
     const re = /(https?:\/\/[^\s<>"']+)/gi;
@@ -98,7 +114,7 @@ export async function mount(container, ctx) {
     let last = 0;
     let m;
     while ((m = re.exec(text)) !== null) {
-      out += ctx.escapeHtml(text.slice(last, m.index));
+      out += formatSegment(text.slice(last, m.index));
       const url = m[1];
       if (isSocialUrl(url)) {
         out += `<span style="color:var(--text-muted);">${ctx.escapeHtml(url)}</span>`;
@@ -107,7 +123,7 @@ export async function mount(container, ctx) {
       }
       last = m.index + m[0].length;
     }
-    out += ctx.escapeHtml(text.slice(last));
+    out += formatSegment(text.slice(last));
     return out;
   }
 
@@ -207,7 +223,7 @@ export async function mount(container, ctx) {
   }
 
   function renderChannels() {
-    chListEl.innerHTML = channels.filter((c) => c.type !== 'voice').map((c) => `
+    chListEl.innerHTML = `<div class="chat-cat-head">Text Channels</div>` + channels.filter((c) => c.type !== 'voice').map((c) => `
       <button type="button" class="chat-ch-btn ${c.id === activeChannel ? 'active' : ''}" data-ch="${ctx.escapeHtml(c.id)}">
         <span><span style="opacity:0.6;">#</span> ${ctx.escapeHtml(c.name || c.id)}</span>
       </button>
@@ -218,13 +234,29 @@ export async function mount(container, ctx) {
   }
 
   function renderMembers() {
-    membersEl.innerHTML = `<div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;padding:0 6px;">Members (${members.length})</div>` +
-      members.map((m) => `
-        <div class="chat-member-row">
-          <span class="chat-dot ${m.online ? 'online' : ''}"></span>
-          <span style="font-size:12.5px;font-weight:600;color:${m.online ? 'var(--bright-text)' : 'var(--text-muted)'};">${ctx.escapeHtml(cleanDisplay(m))}</span>
-        </div>
-      `).join('');
+    const online = members.filter((m) => m.online);
+    const offline = members.filter((m) => !m.online);
+    const rowHtml = (m) => `
+      <div class="chat-member-row">
+        <span class="chat-dot ${m.online ? 'online' : ''}"></span>
+        <span style="font-size:12.5px;font-weight:600;color:${m.online ? 'var(--bright-text)' : 'var(--text-muted)'};">${ctx.escapeHtml(cleanDisplay(m))}</span>
+        ${m.role === 'admin' ? `<span class="chat-role-badge" style="color:var(--accent);margin-left:auto;font-size:9.5px;">ADMIN</span>` : ''}
+      </div>
+    `;
+    membersEl.innerHTML =
+      `<div class="chat-cat-head">Online — ${online.length}</div>` +
+      online.map(rowHtml).join('') +
+      (offline.length ? `<div class="chat-cat-head" style="margin-top:8px;">Offline — ${offline.length}</div>` + offline.map(rowHtml).join('') : '');
+  }
+
+  function formatDayLabel(ts) {
+    const d = new Date(ts || Date.now());
+    const now = new Date();
+    if (d.toDateString() === now.toDateString()) return 'Today';
+    const yest = new Date(now);
+    yest.setDate(now.getDate() - 1);
+    if (d.toDateString() === yest.toDateString()) return 'Yesterday';
+    return d.toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' });
   }
 
   function renderMessages() {
@@ -237,27 +269,67 @@ export async function mount(container, ctx) {
     }
 
     const me = ctx.appState.user;
+    let lastDay = '';
+    let prevMsg = null;
     feedEl.innerHTML = messages.map((m) => {
       const name = cleanDisplay(m);
+      const tsNum = m.ts || Date.now();
+      const dayLbl = formatDayLabel(tsNum);
+      let dividerHtml = '';
+      if (dayLbl !== lastDay) {
+        lastDay = dayLbl;
+        prevMsg = null;
+        dividerHtml = `<div class="chat-date-divider">${ctx.escapeHtml(dayLbl)}</div>`;
+      }
+      const isGrouped = !!(prevMsg && prevMsg.username === m.username && !m.replyTo && (tsNum - (prevMsg.ts || 0)) < 5 * 60 * 1000);
+      prevMsg = m;
+
       const av = m.avatar ? `<img src="${ctx.escapeHtml(m.avatar)}" alt="" />` : ctx.escapeHtml(name[0].toUpperCase());
-      const ts = new Date(m.ts || Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      const ts = new Date(tsNum).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       const canMod = me && (me.role === 'admin' || me.username === m.username);
-      const replyHdr = m.replyTo ? `<div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">↳ ${ctx.escapeHtml(m.replyTo.displayName || m.replyTo.username)}: ${ctx.escapeHtml(String(m.replyTo.text || '').slice(0, 60))}</div>` : '';
-      return `
-        <div class="chat-msg" data-msg-id="${ctx.escapeHtml(m.id)}">
-          <div class="chat-msg-pfp">${av}</div>
+      const replyHdr = m.replyTo
+        ? `<div class="chat-reply-ref"><span class="chat-reply-spine"></span><span><strong>@${ctx.escapeHtml(m.replyTo.displayName || m.replyTo.username)}</strong> ${ctx.escapeHtml(String(m.replyTo.text || '').slice(0, 60))}</span></div>`
+        : '';
+      const attachHtml = Array.isArray(m.attachments) && m.attachments.length
+        ? m.attachments.map((a) => {
+            if (!a || !a.url) return '';
+            if (/^image\//i.test(a.mimeType || '')) {
+              return `<img class="chat-attach-img" src="${ctx.escapeHtml(a.url)}" alt="${ctx.escapeHtml(a.filename || 'image')}" loading="lazy" />`;
+            }
+            return `<a href="${ctx.escapeHtml(a.url)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;font-size:12px;color:var(--accent);">📎 ${ctx.escapeHtml(a.filename || 'Attachment')}</a>`;
+          }).join('')
+        : '';
+      const reactEntries = Object.entries(m.reactions || {}).filter(([, users]) => Array.isArray(users) && users.length);
+      const reactHtml = reactEntries.length
+        ? `<div class="chat-reactions">${reactEntries.map(([emoji, users]) => {
+            const mine = me && users.includes(me.username);
+            return `<button type="button" class="chat-react-pill ${mine ? 'me' : ''}" data-react-msg="${ctx.escapeHtml(m.id)}" data-emoji="${ctx.escapeHtml(emoji)}">${ctx.escapeHtml(emoji)} <span>${users.length}</span></button>`;
+          }).join('')}</div>`
+        : '';
+
+      return `${dividerHtml}
+        <div class="chat-msg ${isGrouped ? 'grouped' : ''}" data-msg-id="${ctx.escapeHtml(m.id)}">
+          ${isGrouped
+            ? `<div class="chat-msg-gutter-time">${ts}</div>`
+            : `<div class="chat-msg-pfp">${av}</div>`}
           <div class="chat-msg-body">
             ${replyHdr}
-            <div class="chat-msg-head">
-              <span class="chat-msg-author">${ctx.escapeHtml(name)}</span>
-              ${m.role === 'admin' ? `<span class="chat-role-badge" style="color:var(--accent);">Admin</span>` : ''}
-              <span class="chat-msg-time">${ts}${m.editedAt ? ' (edited)' : ''}</span>
-            </div>
+            ${isGrouped ? '' : `
+              <div class="chat-msg-head">
+                <span class="chat-msg-author">${ctx.escapeHtml(name)}</span>
+                ${m.role === 'admin' ? `<span class="chat-role-badge" style="color:var(--accent);">Admin</span>` : ''}
+                <span class="chat-msg-time">${ts}${m.editedAt ? ' (edited)' : ''}</span>
+              </div>
+            `}
             <div class="chat-msg-text">${formatChatText(m.text || '')}</div>
+            ${attachHtml}
+            ${reactHtml}
           </div>
           <div class="chat-msg-actions">
+            ${['👍', '❤️', '😂', '🔥'].map((em) => `<button type="button" class="chat-act-btn" data-quick-react="${em}" title="React ${em}">${em}</button>`).join('')}
             ${extractSiteUrls(m.text).length ? `<button type="button" class="chat-act-btn" data-scan-msg="${ctx.escapeHtml(extractSiteUrls(m.text)[0])}">Scan Links</button>` : ''}
             <button type="button" class="chat-act-btn" data-act="reply">Reply</button>
+            ${canMod ? `<button type="button" class="chat-act-btn" data-act="pin">${m.pinned ? 'Unpin' : 'Pin'}</button>` : ''}
             ${canMod ? `<button type="button" class="chat-act-btn" data-act="edit">Edit</button>` : ''}
             ${canMod ? `<button type="button" class="chat-act-btn" data-act="del">Delete</button>` : ''}
           </div>
@@ -271,6 +343,28 @@ export async function mount(container, ctx) {
     });
     feedEl.querySelectorAll('[data-scan-msg]').forEach((b) => {
       b.onclick = () => openLinksModal(b.dataset.scanMsg);
+    });
+    const toggleReact = async (messageId, emoji) => {
+      const r = await fetch('/api/chat/react', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel: activeChannel, messageId, emoji })
+      });
+      if (r.ok) {
+        const j = await r.json();
+        const idx = messages.findIndex((x) => x.id === messageId);
+        if (idx !== -1 && j.message) { messages[idx] = j.message; renderMessages(); }
+      }
+    };
+    feedEl.querySelectorAll('[data-quick-react]').forEach((b) => {
+      b.onclick = () => {
+        const msgId = b.closest('[data-msg-id]')?.dataset.msgId;
+        if (msgId) toggleReact(msgId, b.dataset.quickReact);
+      };
+    });
+    feedEl.querySelectorAll('[data-react-msg]').forEach((b) => {
+      b.onclick = () => toggleReact(b.dataset.reactMsg, b.dataset.emoji);
     });
 
     feedEl.querySelectorAll('[data-act]').forEach((btn) => {
@@ -287,6 +381,19 @@ export async function mount(container, ctx) {
           await fetch(`/api/chat/messages?channel=${encodeURIComponent(activeChannel)}&id=${encodeURIComponent(msgId)}`, { method: 'DELETE', credentials: 'same-origin' });
           messages = messages.filter((x) => x.id !== msgId);
           renderMessages();
+        } else if (act === 'pin') {
+          const r = await fetch('/api/chat/pin', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ channel: activeChannel, messageId: msgId, pinned: !msg.pinned })
+          });
+          if (r.ok) {
+            const j = await r.json();
+            const idx = messages.findIndex((x) => x.id === msgId);
+            if (idx !== -1 && j.message) messages[idx] = j.message;
+            renderMessages();
+          }
         } else if (act === 'edit') {
           const next = prompt('Edit message:', msg.text || '');
           if (next === null || !next.trim()) return;
@@ -360,12 +467,65 @@ export async function mount(container, ctx) {
     };
   }
 
+  let pendingAttachment = null;
+  const pendingAttachEl = container.querySelector('#chatPendingAttach');
+  const pendingNameEl = container.querySelector('#chatPendingName');
+  const fileInput = container.querySelector('#chatFileInput');
+  container.querySelector('#chatUploadBtn')?.addEventListener('click', () => fileInput?.click());
+  container.querySelector('#chatPendingRm')?.addEventListener('click', () => {
+    pendingAttachment = null;
+    pendingAttachEl?.classList.remove('visible');
+    if (fileInput) fileInput.value = '';
+  });
+  fileInput?.addEventListener('change', () => {
+    const f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      if (pendingNameEl) pendingNameEl.textContent = `Uploading ${f.name}...`;
+      pendingAttachEl?.classList.add('visible');
+      try {
+        const r = await fetch('/api/chat/upload', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: f.name, dataBase64: String(reader.result || '') })
+        });
+        const j = await r.json();
+        if (r.ok && j.ok && j.attachment) {
+          pendingAttachment = j.attachment;
+          if (pendingNameEl) pendingNameEl.textContent = `📎 ${j.attachment.filename}`;
+        } else {
+          pendingAttachment = null;
+          pendingAttachEl?.classList.remove('visible');
+          ctx.showToast((j && j.error) || 'Upload failed');
+        }
+      } catch {
+        pendingAttachment = null;
+        pendingAttachEl?.classList.remove('visible');
+        ctx.showToast('Upload failed');
+      }
+    };
+    reader.readAsDataURL(f);
+  });
+  container.querySelector('#chatEmojiBtn')?.addEventListener('click', () => {
+    const inp = container.querySelector('#chatInput');
+    if (!inp) return;
+    const emojis = ['😂', '🔥', '💀', '👍', '❤️', '👀', '😭', '💯'];
+    inp.value = (inp.value ? inp.value + ' ' : '') + emojis[Math.floor(Math.random() * emojis.length)];
+    inp.focus();
+  });
+
   container.querySelector('#chatForm').onsubmit = async (e) => {
     e.preventDefault();
     const inp = container.querySelector('#chatInput');
     const text = inp.value.trim();
-    if (!text) return;
+    if (!text && !pendingAttachment) return;
     inp.value = '';
+    const attachPayload = pendingAttachment ? [pendingAttachment] : [];
+    pendingAttachment = null;
+    pendingAttachEl?.classList.remove('visible');
+    if (fileInput) fileInput.value = '';
     const tempId = 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     const r = await fetch('/api/chat/messages', {
       method: 'POST',
@@ -374,6 +534,7 @@ export async function mount(container, ctx) {
       body: JSON.stringify({
         channel: activeChannel,
         text,
+        attachments: attachPayload,
         clientTempId: tempId,
         replyToId: replyTarget?.id || null
       })

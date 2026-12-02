@@ -95,7 +95,23 @@ export async function mount(container, ctx) {
     if (state.step === 2) {
       return `
         <h1 class="rbx-title">Sign in to Roblox</h1>
-        <p class="rbx-body">Use Roblox's own sign in below (${ctx.escapeHtml(state.loginEngine)}). Tip: if password login gets blocked, use <strong>Email a code</strong> or <strong>QR code</strong>.</p>
+        <p class="rbx-body">Use <strong>Quick Sign-in</strong> below to bypass Roblox captcha &amp; verification completely, or sign in via the frame.</p>
+        <div class="rbx-quick-box" id="rbxQuickBox" style="width:100%;padding:14px 16px;border-radius:14px;background:color-mix(in srgb, var(--bg-2-base) 88%, transparent);border:1px solid color-mix(in srgb, var(--accent) 32%, var(--border-3));margin-bottom:12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:13.5px;font-weight:800;color:var(--bright-text);">Quick Sign-in (Recommended • No Verification)</div>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">In the Roblox app on your phone/PC: <strong>More → Quick Sign-in</strong> and enter the code.</div>
+            </div>
+            <button type="button" class="rbx-cta" id="rbxQuickCodeBtn">Get 6-Digit Code</button>
+          </div>
+          <div id="rbxQuickCodePanel" style="display:none;margin-top:12px;align-items:center;gap:16px;flex-wrap:wrap;">
+            <img id="rbxQuickQrImg" alt="Quick Sign-in QR" style="width:104px;height:104px;border-radius:10px;background:#fff;padding:4px;display:none;" />
+            <div style="display:flex;flex-direction:column;gap:4px;">
+              <div id="rbxQuickCodeVal" style="font-family:var(--font-mono);font-size:26px;font-weight:800;letter-spacing:0.18em;color:var(--bright-text);">------</div>
+              <div id="rbxQuickCodeStatus" style="font-size:12px;color:var(--text-muted);">Waiting for you to confirm in Roblox...</div>
+            </div>
+          </div>
+        </div>
         <div class="rbx-login-frame-wrap">
           <iframe class="rbx-login-frame" id="rbxLoginFrame" data-target="${ctx.escapeHtml(ROBLOX_LOGIN)}" title="Roblox sign in" allow="clipboard-write"></iframe>
         </div>
@@ -234,9 +250,11 @@ export async function mount(container, ctx) {
   // Polls the proxy cookie jar while the Roblox page is open. Roblox writes the
   // session cookie itself, so there is nothing to type a code into here.
   let loginWatch = null;
+  let quickPoll = null;
 
   function stopLoginWatch() {
     if (loginWatch) { clearInterval(loginWatch); loginWatch = null; }
+    if (quickPoll) { clearInterval(quickPoll); quickPoll = null; }
   }
 
   async function checkRobloxLogin({ quiet = false } = {}) {
@@ -433,6 +451,59 @@ export async function mount(container, ctx) {
         setNote('Waiting for Roblox to finish signing you in.');
         startLoginWatch();
       })();
+    }
+
+    const quickCodeBtn = container.querySelector('#rbxQuickCodeBtn');
+    if (quickCodeBtn) {
+      quickCodeBtn.onclick = async () => {
+        quickCodeBtn.disabled = true;
+        quickCodeBtn.textContent = 'Creating...';
+        try {
+          const r = await fetch('/api/roblox/quick-login/create', { method: 'POST', credentials: 'same-origin' });
+          const j = await r.json();
+          if (!j || !j.ok || !j.code) {
+            quickCodeBtn.disabled = false;
+            quickCodeBtn.textContent = 'Get 6-Digit Code';
+            return ctx.showToast((j && j.error) || 'Could not create Quick Sign-in code');
+          }
+          const panel = container.querySelector('#rbxQuickCodePanel');
+          const codeEl = container.querySelector('#rbxQuickCodeVal');
+          const stEl = container.querySelector('#rbxQuickCodeStatus');
+          const qrImg = container.querySelector('#rbxQuickQrImg');
+          if (panel) panel.style.display = 'flex';
+          if (codeEl) codeEl.textContent = j.code;
+          if (stEl) stEl.textContent = 'Enter this code in Roblox → More → Quick Sign-in...';
+          if (qrImg && j.qrUrl) { qrImg.src = j.qrUrl; qrImg.style.display = 'block'; }
+          quickCodeBtn.disabled = false;
+          quickCodeBtn.textContent = 'New Code';
+
+          if (quickPoll) clearInterval(quickPoll);
+          quickPoll = setInterval(async () => {
+            if (state.step !== 2 || !document.body.contains(quickCodeBtn)) {
+              clearInterval(quickPoll); quickPoll = null; return;
+            }
+            try {
+              const sr = await fetch('/api/roblox/quick-login/status', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code: j.code, privateKey: j.privateKey })
+              });
+              const sj = await sr.json();
+              if (sj && sj.signedIn) {
+                clearInterval(quickPoll); quickPoll = null;
+                signedIn(sj);
+              } else if (sj && sj.status === 'UserEnterCode' && stEl) {
+                stEl.textContent = `Confirming${sj.accountName ? ` as @${sj.accountName}` : ''}...`;
+              }
+            } catch {}
+          }, 2500);
+        } catch {
+          quickCodeBtn.disabled = false;
+          quickCodeBtn.textContent = 'Get 6-Digit Code';
+          ctx.showToast('Network error creating Quick Sign-in code');
+        }
+      };
     }
 
     const reloadLoginBtn = container.querySelector('#rbxLoginReloadBtn');
