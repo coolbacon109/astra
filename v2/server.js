@@ -4629,6 +4629,8 @@ function getPublicServerConfig(user = null) {
       bannerHtml: String(rawSlots.bannerHtml || ''),
       socialBarScript: String(rawSlots.socialBarScript || '')
     },
+    hasOpenRouterKey: !!(process.env.OPENROUTER_API_KEY || serverConfig.openrouterApiKey),
+    openrouterModel: serverConfig.openrouterModel || 'nvidia/nemotron-3.5-super-vl:free',
     version: 'v2.0.0'
   };
 }
@@ -5563,6 +5565,12 @@ const server = http.createServer(async (req, res) => {
             bannerHtml: String(body.adSlots.bannerHtml || '').slice(0, 6000),
             socialBarScript: String(body.adSlots.socialBarScript || '').slice(0, 6000)
           };
+        }
+        if (typeof body.openrouterApiKey === 'string') {
+          serverConfig.openrouterApiKey = body.openrouterApiKey.trim().slice(0, 200);
+        }
+        if (typeof body.openrouterModel === 'string' && body.openrouterModel.trim()) {
+          serverConfig.openrouterModel = body.openrouterModel.trim().slice(0, 120);
         }
         saveServerConfig();
         return sendJson(res, 200, {
@@ -7662,6 +7670,86 @@ const server = http.createServer(async (req, res) => {
       } catch (e) {
         return sendJson(res, 400, { ok: false, error: e.message || 'bad payload' });
       }
+    }
+  }
+
+  if (pathname === '/api/ai/openrouter' && req.method === 'POST') {
+    if (!sessionUser) {
+      return sendJson(res, 401, { ok: false, error: 'login required' });
+    }
+    try {
+      const body = await readJsonBody(req, 6 * 1024 * 1024);
+      const apiKey = String(body.apiKey || process.env.OPENROUTER_API_KEY || serverConfig.openrouterApiKey || '').trim();
+      if (!apiKey) {
+        return sendJson(res, 400, { ok: false, error: 'No OpenRouter API key configured. Set OPENROUTER_API_KEY or click API Key in AI.' });
+      }
+      const model = String(body.model || serverConfig.openrouterModel || 'nvidia/nemotron-3.5-super-vl:free').trim();
+      const prompt = String(body.prompt || '').trim();
+      const rawImg = String(body.imageBase64 || '').trim();
+      const mimeType = String(body.mimeType || 'image/jpeg').trim() || 'image/jpeg';
+      const history = Array.isArray(body.history) ? body.history.slice(-12) : [];
+      if (!prompt && !rawImg) {
+        return sendJson(res, 400, { ok: false, error: 'Prompt or image required.' });
+      }
+
+      const messages = [
+        { role: 'system', content: 'You are Astra AI. Be concise, helpful, and direct.' }
+      ];
+      for (const turn of history) {
+        if (!turn || !turn.text) continue;
+        const msgObj = {
+          role: turn.role === 'model' || turn.role === 'assistant' ? 'assistant' : 'user',
+          content: String(turn.text).slice(0, 4000)
+        };
+        if (turn.reasoning_details) msgObj.reasoning_details = turn.reasoning_details;
+        messages.push(msgObj);
+      }
+
+      if (rawImg) {
+        const dataUrl = rawImg.startsWith('data:') ? rawImg : `data:${mimeType};base64,${rawImg}`;
+        messages.push({
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt || 'Describe this image and help me with it.' },
+            { type: 'image_url', image_url: { url: dataUrl } }
+          ]
+        });
+      } else {
+        messages.push({ role: 'user', content: prompt });
+      }
+
+      const upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`,
+          'HTTP-Referer': 'https://astra.local',
+          'X-Title': 'Astra'
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          max_tokens: 1500
+        }),
+        signal: AbortSignal.timeout(35000)
+      });
+      const data = await upstream.json().catch(() => null);
+      if (!upstream.ok || !data) {
+        return sendJson(res, upstream.status >= 400 ? upstream.status : 502, {
+          ok: false,
+          error: data?.error?.message || data?.message || `OpenRouter error (${upstream.status})`
+        });
+      }
+      const msg = data?.choices?.[0]?.message || {};
+      const reply = String(msg.content || msg.reasoning || '').trim() || 'No response generated.';
+      return sendJson(res, 200, {
+        ok: true,
+        reply,
+        reasoning_details: msg.reasoning_details || null,
+        model: data.model || model
+      });
+    } catch (err) {
+      return sendJson(res, 502, { ok: false, error: err.message || 'OpenRouter request failed' });
     }
   }
 
