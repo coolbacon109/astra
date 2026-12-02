@@ -985,6 +985,9 @@ async function onAuthenticated(userData, srvCfg) {
   } catch {}
   updateWorkspacePill();
   applyAllExtensions(browserFrame);
+  if (!appState.reduceMotion && (!navigator.hardwareConcurrency || navigator.hardwareConcurrency > 2)) {
+    startSnowfall();
+  }
 
   swWarmPromise.then(() => restoreProxyCookiesFromAccount()).then(() => syncRobloxSession()).catch(() => {});
 
@@ -1104,7 +1107,6 @@ window.addEventListener('popstate', (e) => {
 (async function boot() {
   applyTheme('void');
   applyRailIcons();
-  startSnowfall();
   const hideSplash = () => {
     const sp = document.getElementById('astraBootSplash');
     if (sp) sp.classList.add('done');

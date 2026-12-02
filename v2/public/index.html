@@ -31,21 +31,26 @@
   <!-- Auth Gate Overlay -->
   <div class="auth-gate" id="authGate">
     <form class="auth-card" id="authForm">
-      <div style="display:flex;align-items:center;justify-content:space-between;">
-        <div>
-          <div style="font-size:21px;font-weight:800;letter-spacing:-0.02em;color:var(--bright-text);">astra</div>
-          <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">sign in to sync cookies, music &amp; chat</div>
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,0.06);border:1px solid var(--border-3);display:flex;align-items:center;justify-content:center;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="color:#ffffff;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>
+          </div>
+          <div>
+            <div style="font-size:22px;font-weight:800;letter-spacing:-0.025em;color:var(--bright-text);">Welcome to Astra</div>
+            <div style="font-size:12.5px;color:var(--text-muted);margin-top:3px;">Sign in to sync your tabs, music, chat &amp; AI.</div>
+          </div>
         </div>
         <button type="button" class="tb-icon-btn" id="openCloakBtn" title="Switch to Clever Cloak">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
         </button>
       </div>
-      <div style="display:flex;flex-direction:column;gap:8px;">
+      <div style="display:flex;flex-direction:column;gap:9px;margin-top:4px;">
         <input class="field-input" id="authUser" type="text" placeholder="Username" autocomplete="username" required />
         <input class="field-input" id="authPass" type="password" placeholder="Password" autocomplete="current-password" required />
       </div>
       <div id="authError" style="font-size:12px;color:#fda4af;min-height:16px;"></div>
-      <button type="submit" class="btn btn-accent" id="authSubmitBtn" style="width:100%;">Sign in</button>
+      <button type="submit" class="btn btn-accent" id="authSubmitBtn" style="width:100%;height:40px;font-size:13.5px;justify-content:center;">Sign in</button>
     </form>
   </div>
 
