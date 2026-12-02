@@ -1,25 +1,35 @@
-// Lazy-loaded Plans & Terms of Service (/plans)
+// Lazy-loaded Astra-Plus Plans, Feature Comparison & Terms of Service (/plans)
 export async function mount(container, ctx) {
   ctx.ensureCssLoaded('/css/views.css');
   const u = ctx.appState.user || {};
   const isAdFree = !!(u.adFree || u.role === 'admin');
 
+  const compareRows = [
+    ['Price', '$0 / mo', 'Paid / VIP'],
+    ['Ads', 'Ad-supported', '100% Ad-Free'],
+    ['Astra AI & Screen Share', '15 messages / day', '∞ Unlimited'],
+    ['Scramjet & Ultraviolet Proxy', '✓ Included', '✓ Included'],
+    ['Music, Games, Anime & Movies', '✓ Included', '✓ Included'],
+    ['Extensions & Volume Booster (400%)', '✓ Included', '✓ Included'],
+    ['Workspaces, Split Screen & Sync', '✓ Included', '✓ Included'],
+    ['VIP Badge & Priority Access', '—', '✓ Included']
+  ];
+
   container.innerHTML = `
-    <div class="page-wrap" style="max-width:900px;margin:0 auto;">
+    <div class="page-wrap" style="max-width:920px;margin:0 auto;">
       <div class="page-header">
         <div>
-          <h1 class="page-title">Plans &amp; TOS</h1>
-          <div class="page-sub">How Astra stays fast &amp; unblocked, Ad-Free VIP access, and Terms of Service</div>
+          <h1 class="page-title">Astra-Plus &amp; TOS</h1>
+          <div class="page-sub">Compare Free vs Astra-Plus, learn why ads run, and read our Terms of Service</div>
         </div>
-        <span class="badge-pill ${isAdFree ? 'ok' : ''}">${isAdFree ? 'Ad-Free VIP Active ✓' : 'Free Plan (Ad-Supported)'}</span>
+        <span class="badge-pill ${isAdFree ? 'ok' : ''}">${isAdFree ? 'Astra-Plus Active ✓' : 'Free Plan'}</span>
       </div>
 
       <div class="surface-card" style="margin-bottom:14px;">
-        <strong style="font-size:14.5px;color:var(--bright-text);">Why Ads?</strong>
-        <p style="margin:6px 0 0;font-size:13px;line-height:1.55;color:var(--text-muted);">
-          Running proxy servers, music streaming, and fast unblocked bandwidth costs money every month.
-          Free accounts help cover server costs with lightweight ads (never on the Clever cloak).
-          Founders, VIPs, and paid supporters get a completely <strong>100% ad-free</strong> experience across the entire site.
+        <strong style="font-size:14.5px;color:var(--bright-text);">A quick note about ads</strong>
+        <p style="margin:6px 0 0;font-size:13px;line-height:1.58;color:var(--text-muted);">
+          Ads help cover hosting, proxy bandwidth, and streaming costs so you can browse, play games, watch media, and do whatever you want on Astra for free.
+          Want a completely clean, zero-ad experience with unlimited AI? <strong>Be Ad-free with Astra-Plus.</strong>
         </p>
       </div>
 
@@ -41,10 +51,10 @@ export async function mount(container, ctx) {
 
         <div class="surface-card" style="display:flex;flex-direction:column;gap:10px;${isAdFree ? 'border-color:color-mix(in srgb,var(--accent) 55%,transparent);' : ''}">
           <div style="display:flex;align-items:center;justify-content:space-between;">
-            <strong style="font-size:16px;color:var(--bright-text);">Ad-Free VIP</strong>
-            <span class="badge-pill ok">${isAdFree ? 'Active' : 'Paid / VIP'}</span>
+            <strong style="font-size:16px;color:var(--bright-text);">Astra-Plus</strong>
+            <span class="badge-pill ok">${isAdFree ? 'Active' : 'Be Ad-Free'}</span>
           </div>
-          <div style="font-size:12.5px;color:var(--text-muted);">Zero ads anywhere in Astra — faster, cleaner, and supports hosting.</div>
+          <div style="font-size:12.5px;color:var(--text-muted);">Zero ads anywhere in Astra — faster, cleaner, and unlimited AI.</div>
           <ul style="margin:4px 0 0;padding-left:18px;font-size:12.5px;color:var(--text);display:flex;flex-direction:column;gap:5px;">
             <li><strong>Zero ads</strong> across Home, Games, Media &amp; shell</li>
             <li><strong>Unlimited</strong> Astra AI &amp; Screen Share</li>
@@ -52,9 +62,31 @@ export async function mount(container, ctx) {
             <li>Everything in Free + Extensions &amp; Split Screen</li>
           </ul>
           ${isAdFree
-            ? `<div style="margin-top:auto;font-size:12px;font-weight:700;color:#4ade80;">✓ Ad-Free is enabled on @${ctx.escapeHtml(u.username || 'user')}</div>`
-            : `<div style="margin-top:auto;font-size:12px;color:var(--text-muted);">Message <strong>coolbacon</strong> in Chat to get Ad-Free VIP enabled on your account.</div>`}
+            ? `<div style="margin-top:auto;font-size:12px;font-weight:700;color:#4ade80;">✓ Astra-Plus is active on @${ctx.escapeHtml(u.username || 'user')}</div>`
+            : `<div style="margin-top:auto;font-size:12px;color:var(--text-muted);">Message <strong>coolbacon</strong> in Chat to upgrade to Astra-Plus.</div>`}
         </div>
+      </div>
+
+      <div class="surface-card" style="margin-bottom:16px;overflow-x:auto;">
+        <strong style="font-size:15px;color:var(--bright-text);margin-bottom:8px;display:block;">Compare Features</strong>
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <thead>
+            <tr style="border-bottom:1px solid var(--border-3);text-align:left;">
+              <th style="padding:8px 10px;color:var(--text-muted);font-weight:700;">Feature</th>
+              <th style="padding:8px 10px;color:var(--bright-text);font-weight:700;">Free</th>
+              <th style="padding:8px 10px;color:var(--accent);font-weight:800;">Astra-Plus</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${compareRows.map(([feat, freeVal, plusVal]) => `
+              <tr style="border-bottom:1px solid var(--border-4);">
+                <td style="padding:8px 10px;color:var(--text);">${ctx.escapeHtml(feat)}</td>
+                <td style="padding:8px 10px;color:var(--text-muted);">${ctx.escapeHtml(freeVal)}</td>
+                <td style="padding:8px 10px;color:var(--bright-text);font-weight:600;">${ctx.escapeHtml(plusVal)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
       </div>
 
       <div class="surface-card" style="border-color:rgba(251,113,133,0.32);">

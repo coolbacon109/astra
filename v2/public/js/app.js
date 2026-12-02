@@ -1001,6 +1001,35 @@ async function onAuthenticated(userData, srvCfg) {
   if (forceTour && initPath === '/h') {
     setTimeout(startTourNow, 500);
   }
+  if (!userData.adFree && srvCfg?.adSlots?.enabled) {
+    try {
+      if (!sessionStorage.getItem('astra.ads.noted')) {
+        sessionStorage.setItem('astra.ads.noted', '1');
+        setTimeout(() => {
+          openModal(`
+            <div class="modal-head"><span>A quick note about ads</span><button type="button" class="tb-icon-btn" id="adNoteClose">✕</button></div>
+            <div style="font-size:13.5px;line-height:1.58;color:var(--text);">
+              Ads help keep Astra fast, online, and unblocked — you can browse, play games, stream music, and do whatever you want here for free.
+            </div>
+            <div style="margin-top:4px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,var(--bg-2-base));border:1px solid color-mix(in srgb,var(--accent) 32%,transparent);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div>
+                <div style="font-size:13px;font-weight:700;color:var(--bright-text);">Be Ad-free with Astra-Plus</div>
+                <div style="font-size:11.5px;color:var(--text-muted);">Zero ads + unlimited Astra AI &amp; Screen Share</div>
+              </div>
+              <button type="button" class="btn btn-accent" id="adNotePlusBtn" style="height:30px;padding:0 12px;font-size:12px;">View Astra-Plus</button>
+            </div>
+            <div style="display:flex;justify-content:flex-end;margin-top:6px;">
+              <button type="button" class="btn" id="adNoteOkBtn">Continue</button>
+            </div>
+          `, (card) => {
+            card.querySelector('#adNoteClose').onclick = closeModal;
+            card.querySelector('#adNoteOkBtn').onclick = closeModal;
+            card.querySelector('#adNotePlusBtn').onclick = () => { closeModal(); navigateRoute('/plans'); };
+          });
+        }, 250);
+      }
+    } catch {}
+  }
 }
 
 if (authForm) {
@@ -1042,15 +1071,21 @@ window.addEventListener('popstate', (e) => {
   applyTheme('void');
   applyRailIcons();
   startSnowfall();
+  const hideSplash = () => {
+    const sp = document.getElementById('astraBootSplash');
+    if (sp) sp.classList.add('done');
+  };
   try {
     const r = await fetch('/api/auth/me', { credentials: 'same-origin' });
     if (r.ok) {
       const j = await r.json();
       if (j && j.authenticated && j.user) {
         await onAuthenticated(j.user, j.serverConfig);
+        hideSplash();
         return;
       }
     }
   } catch {}
   authGate?.classList.remove('hidden');
+  hideSplash();
 })();
