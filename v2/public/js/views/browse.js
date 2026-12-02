@@ -90,6 +90,7 @@ export function mountBrowse({ frame, url, forceReload, engineOverride, onTabMeta
   // The proxied frame is same-origin (served under /scramjet/), so poll its real
   // location and title; this keeps the omnibox line live as the user browses.
   frameWatchTimer = setInterval(() => {
+    if (document.hidden || !frame.closest('.browse-stage.visible')) return;
     let href = '';
     let title = '';
     try {

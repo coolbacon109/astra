@@ -3358,6 +3358,7 @@ function fetchAndProxy(targetUrl, adblock, req, res, redirectsLeft = 5, engine =
 
 const STATIC_GZIP_EXTS = new Set(['.html', '.js', '.mjs', '.cjs', '.css', '.json', '.svg', '.wasm', '.txt']);
 const staticGzipCache = new Map();
+const staticRawCache = new Map();
 
 function serveStaticFile(filePath, req, res, extraHeaders = {}) {
   fs.stat(filePath, (err, stats) => {
@@ -3453,11 +3454,45 @@ function serveStaticFile(filePath, req, res, extraHeaders = {}) {
         });
       });
     } else {
+      const rawKey = `${filePath}:${stats.mtimeMs}`;
+      const rawHit = stats.size <= 262144 ? staticRawCache.get(rawKey) : null;
+      if (rawHit) {
+        res.writeHead(200, {
+          'Content-Length': rawHit.length,
+          'Content-Type': contentType,
+          ETag: etag,
+          'Cache-Control': defaultCache,
+          ...extraHeaders
+        });
+        return res.end(rawHit);
+      }
+      if (stats.size <= 262144) {
+        fs.readFile(filePath, (readErr, buf) => {
+          if (readErr) {
+            res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+            return res.end('Read error');
+          }
+          if (staticRawCache.size >= 150) {
+            const first = staticRawCache.keys().next().value;
+            if (first) staticRawCache.delete(first);
+          }
+          staticRawCache.set(rawKey, buf);
+          res.writeHead(200, {
+            'Content-Length': buf.length,
+            'Content-Type': contentType,
+            ETag: etag,
+            'Cache-Control': defaultCache,
+            ...extraHeaders
+          });
+          return res.end(buf);
+        });
+        return;
+      }
       res.writeHead(200, {
         'Content-Length': stats.size,
         'Content-Type': contentType,
         ETag: etag,
-        'Cache-Control': 'no-cache, must-revalidate',
+        'Cache-Control': defaultCache,
         ...extraHeaders
       });
       fs.createReadStream(filePath).pipe(res);
@@ -8134,7 +8169,8 @@ while ($ws.State -eq [System.Net.WebSockets.WebSocketState]::Open) {
   }
 
   if (pathname.startsWith('/css/') || pathname.startsWith('/js/')) {
-    return serveFromDir(PUBLIC_DIR, pathname, req, res, { 'Cache-Control': 'no-cache, must-revalidate' });
+    const isHtmlReq = /\.html?$/i.test(pathname);
+  return serveFromDir(PUBLIC_DIR, pathname, req, res, isHtmlReq ? { 'Cache-Control': 'no-cache, must-revalidate' } : {});
   }
 
   if (pathname.startsWith('/clever-cloak/')) {

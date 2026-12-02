@@ -178,11 +178,6 @@ export function initTabCloak() {
   if (cfg.on) applyCloak();
   watchTitle();
   watchFocus();
-  /* Build the cover once, off screen, so the first click away shows it straight
-   * away instead of a white box while the page loads. */
-  if (cfg.on && cfg.shield) {
-    setTimeout(() => { try { buildShield(); } catch {} }, 3000);
-  }
   return getCloak();
 }
 
