@@ -95,7 +95,7 @@ export async function mount(container, ctx) {
     if (state.step === 2) {
       return `
         <h1 class="rbx-title">Sign in to Roblox</h1>
-        <p class="rbx-body">Use Roblox's own sign in below (${ctx.escapeHtml(state.loginEngine)}). Astra saves the finished session to your account.</p>
+        <p class="rbx-body">Use Roblox's own sign in below (${ctx.escapeHtml(state.loginEngine)}). Tip: if password login gets blocked, use <strong>Email a code</strong> or <strong>QR code</strong>.</p>
         <div class="rbx-login-frame-wrap">
           <iframe class="rbx-login-frame" id="rbxLoginFrame" data-target="${ctx.escapeHtml(ROBLOX_LOGIN)}" title="Roblox sign in" allow="clipboard-write"></iframe>
         </div>
