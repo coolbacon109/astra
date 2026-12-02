@@ -57,15 +57,6 @@ export function isTikTokUrl(url) {
   }
 }
 
-export function isIvyUrl(url) {
-  try {
-    const h = new URL(String(url)).hostname.toLowerCase();
-    return h === 'ivy.rest' || h.endsWith('.ivy.rest');
-  } catch {
-    return /(?:^|\/\/|\.)ivy\.rest/i.test(String(url || ''));
-  }
-}
-
 let navSeq = 0;
 let activeLoadHandler = null;
 
@@ -73,7 +64,6 @@ let activeLoadHandler = null;
 export function resolveEngineForUrl(url, explicitOverride = null) {
   if (explicitOverride === 'scramjet' || explicitOverride === 'ultraviolet') return explicitOverride;
   if (isTikTokUrl(url)) return 'ultraviolet';
-  if (isIvyUrl(url)) return 'scramjet';
   return proxyPrefs.engine === 'ultraviolet' ? 'ultraviolet' : 'scramjet';
 }
 

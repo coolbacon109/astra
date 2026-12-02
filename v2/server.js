@@ -680,7 +680,7 @@ function applyWispDnsAndFilters(cfg) {
     }
     if (cfg && cfg.dnsAdFilter !== false) {
       const blocked = [...AD_HOSTS, ...((Array.isArray(cfg.extraBlockedHosts) ? cfg.extraBlockedHosts : []))];
-      const safeSet = new Set(['tiktok.com', 'www.tiktok.com', 'roblox.com', 'www.roblox.com', 'youtube.com', 'www.youtube.com', 'google.com', 'discord.com', 'ivy.rest']);
+      const safeSet = new Set(['tiktok.com', 'www.tiktok.com', 'roblox.com', 'www.roblox.com', 'youtube.com', 'www.youtube.com', 'google.com', 'discord.com']);
       wisp.server.options.hostname_blacklist = blocked
         .map((h) => String(h || '').trim().toLowerCase())
         .filter((h) => h && !safeSet.has(h))

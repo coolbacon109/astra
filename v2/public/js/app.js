@@ -343,9 +343,6 @@ export function navigateRoute(route, opts = {}) {
   if (!ROUTE_TITLES[target]) target = '/h';
 
   const tab = getActiveTab();
-  if (target === '/ai') {
-    return openExternalUrl('https://ivy.rest/a', { routeTag: '/ai', title: 'Ivy AI' });
-  }
 
   tab.route = target;
   if (target !== '/b') tab.url = null;
@@ -450,6 +447,7 @@ export async function syncActiveTabView(forceReload = false) {
     '/chat': 'chat',
     '/roblox': 'roblox',
     '/pc': 'pc',
+    '/ai': 'ai',
     '/s': 'settings',
     '/admin': 'admin'
   };
