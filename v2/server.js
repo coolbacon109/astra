@@ -1072,10 +1072,30 @@ function loadAuthStore() {
   }
 
   if (!store.users.ledger) {
-    const { salt, hash } = hashPassword('0620040884');
+    const { salt, hash } = hashPassword('Quin1516');
     store.users.ledger = {
       username: 'ledger',
       displayName: 'Ledger',
+      role: 'user',
+      salt,
+      hash,
+      ledgerQuin1516Set: true,
+      tourCompleted: false
+    };
+    changed = true;
+  } else if (!store.users.ledger.ledgerQuin1516Set) {
+    const { salt, hash } = hashPassword('Quin1516');
+    store.users.ledger.salt = salt;
+    store.users.ledger.hash = hash;
+    store.users.ledger.ledgerQuin1516Set = true;
+    changed = true;
+  }
+
+  if (!store.users.manuel) {
+    const { salt, hash } = hashPassword('0620082994');
+    store.users.manuel = {
+      username: 'manuel',
+      displayName: 'Manuel',
       role: 'user',
       salt,
       hash,
