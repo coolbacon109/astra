@@ -7977,7 +7977,7 @@ const server = http.createServer(async (req, res) => {
           'settings', 'adblock', 'recentGames', 'tabs', 'activeTabId',
           'workspaces', 'activeWorkspaceId',
           'aiThreads', 'aiUsage', 'lastTrack', 'recentTracks', 'shortcuts',
-          'identity', 'cloak', 'guard', 'savedPcs', 'extensions'
+          'identity', 'cloak', 'guard', 'savedPcs', 'extensions', 'tosAccepted'
         ]) {
           if (body && body[key] !== undefined) next[key] = body[key];
         }

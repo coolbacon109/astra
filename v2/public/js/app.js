@@ -917,6 +917,10 @@ async function onAuthenticated(userData, srvCfg) {
     if (stRes.ok) {
       const sj = await stRes.json();
       const s = sj?.state?.settings || {};
+      if (sj?.state?.tosAccepted) {
+        appState.tosAccepted = sj.state.tosAccepted;
+        try { localStorage.setItem('astra.tos.accepted', sj.state.tosAccepted); } catch {}
+      }
       if (s.theme) applyTheme(s.theme);
       if (typeof s.customAccent === 'string' && /^#[0-9a-f]{6}$/i.test(s.customAccent)) {
         appState.customAccent = s.customAccent;
@@ -1028,6 +1032,53 @@ async function onAuthenticated(userData, srvCfg) {
   if (forceTour && initPath === '/h') {
     setTimeout(startTourNow, 500);
   }
+
+  const TOS_VERSION = 'v2.1';
+  const localTos = (() => { try { return localStorage.getItem('astra.tos.accepted') || ''; } catch { return ''; } })();
+  const syncedTos = appState.tosAccepted || localTos;
+  if (syncedTos !== TOS_VERSION) {
+    const tosGate = document.createElement('div');
+    tosGate.id = 'astraTosGate';
+    tosGate.className = 'auth-gate';
+    tosGate.style.zIndex = '90';
+    tosGate.innerHTML = `
+      <div class="auth-card" style="max-width:440px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent);flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>
+          <div>
+            <div style="font-size:18px;font-weight:800;color:var(--bright-text);">Astra has updated their TOS. Approve?</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">Please review and approve to continue into Astra.</div>
+          </div>
+        </div>
+        <ul style="margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.58;color:var(--text);display:flex;flex-direction:column;gap:6px;">
+          <li><strong>No Leaking:</strong> If you leak this website, share private links publicly, or say anything to expose it, your account can be <strong>removed</strong>.</li>
+          <li><strong>Keep It Private:</strong> Do not share your login credentials outside the group.</li>
+          <li><strong>No Abuse:</strong> No spamming, DDoS, or trying to break the site.</li>
+        </ul>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
+          <button type="button" class="btn" id="tosDeclineBtn">Decline</button>
+          <button type="button" class="btn btn-accent" id="tosApproveBtn">Approve &amp; Continue</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(tosGate);
+    tosGate.querySelector('#tosDeclineBtn').onclick = async () => {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+      location.reload();
+    };
+    tosGate.querySelector('#tosApproveBtn').onclick = () => {
+      appState.tosAccepted = TOS_VERSION;
+      try { localStorage.setItem('astra.tos.accepted', TOS_VERSION); } catch {}
+      fetch('/api/user/state', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tosAccepted: TOS_VERSION })
+      }).catch(() => {});
+      tosGate.remove();
+    };
+  }
+
   if (!userData.adFree && srvCfg?.adSlots?.enabled) {
     try {
       if (!sessionStorage.getItem('astra.ads.noted')) {
