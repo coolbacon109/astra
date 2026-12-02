@@ -24,11 +24,14 @@ export function guardOn() {
   }
 }
 
-export function setGuard(next) {
+export function setGuard(next, silent = false) {
   on = !!next;
   try { localStorage.setItem(KEY, JSON.stringify(on)); } catch {}
   if (on) arm();
   else disarm();
+  if (!silent) {
+    try { window.dispatchEvent(new CustomEvent('astra:sync-dirty')); } catch {}
+  }
   return on;
 }
 

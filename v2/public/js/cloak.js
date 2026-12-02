@@ -41,6 +41,25 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {}
 }
 
+export function hydrateCloak(nextCfg) {
+  if (!nextCfg || typeof nextCfg !== 'object') return getCloak();
+  cfg = {
+    on: nextCfg.on !== false,
+    title: typeof nextCfg.title === 'string' && nextCfg.title.trim() ? nextCfg.title : CLOAK_TITLE,
+    icon: typeof nextCfg.icon === 'string' && nextCfg.icon.trim() ? nextCfg.icon : CLOAK_ICON,
+    shield: nextCfg.shield !== false
+  };
+  save();
+  if (cfg.on) applyCloak();
+  else {
+    dropIcon();
+    dropShield();
+    if (baseTitle) document.title = baseTitle;
+  }
+  try { window.dispatchEvent(new CustomEvent('astra:sync-dirty')); } catch {}
+  return getCloak();
+}
+
 function iconEl() {
   let el = document.getElementById('astra-cloak-icon');
   if (!el) {
@@ -133,6 +152,7 @@ export function setCloak(patch = {}) {
     dropShield();
     if (baseTitle) document.title = baseTitle;
   }
+  try { window.dispatchEvent(new CustomEvent('astra:sync-dirty')); } catch {}
   return getCloak();
 }
 

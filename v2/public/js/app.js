@@ -2,14 +2,18 @@
 import { applyRailIcons } from '/js/icons.js';
 import { startSnowfall, setSnowPaused } from '/js/snow.js';
 import {
-  subscribeMusic, togglePlayPause, nextTrack, prevTrack, stopAndExitMusic, loadLibraryData
+  subscribeMusic, togglePlayPause, nextTrack, prevTrack, stopAndExitMusic, loadLibraryData,
+  getRecentTracks, hydrateRecentTracks
 } from '/js/music-engine.js';
 import {
   proxyPrefs, ensureProxyRuntimeReady, restoreProxyCookiesFromAccount,
   syncIdentityToSw, resolveEngineForUrl, decodeProxyClientUrl, syncRobloxSession
 } from '/js/proxy-engine.js';
-import { initTabCloak, applyCloak } from '/js/cloak.js';
-import { initGuard } from '/js/guard.js';
+import { initTabCloak, applyCloak, getCloak, hydrateCloak } from '/js/cloak.js';
+import { initGuard, guardOn, setGuard } from '/js/guard.js';
+import {
+  getExtensions, hydrateExtensions, openExtensionsModal, applyAllExtensions
+} from '/js/extensions.js';
 
 // The tab reads as the saved cloak (Clever by default) from the first paint.
 initTabCloak();
@@ -39,7 +43,6 @@ const ROUTE_TITLES = {
   '/chat': 'Chat',
   '/roblox': 'Roblox',
   '/pc': 'PC Viewer',
-  '/fun': 'astraisbetter.fun',
   '/ai': 'AI',
   '/s': 'Settings',
   '/admin': 'Admin'
@@ -171,6 +174,17 @@ export function saveUserState() {
   if (!appState.user) return;
   clearTimeout(saveStateTimer);
   saveStateTimer = setTimeout(() => {
+    let savedPcs = [];
+    try { savedPcs = JSON.parse(localStorage.getItem('astra.pc.saved') || '[]'); } catch {}
+    const cleanTabs = Array.isArray(appState.tabs)
+      ? appState.tabs.slice(0, 12).map((t) => ({
+          id: Number(t.id) || 1,
+          route: String(t.route || '/h'),
+          title: String(t.title || 'Home').slice(0, 48),
+          url: t.url || null,
+          engine: t.engine || null
+        }))
+      : [];
     fetch('/api/user/state', {
       method: 'POST',
       credentials: 'same-origin',
@@ -191,11 +205,19 @@ export function saveUserState() {
           identityMode: proxyPrefs.identityMode,
           devicePreset: proxyPrefs.devicePreset,
           customUa: proxyPrefs.customUa
-        }
+        },
+        cloak: getCloak(),
+        guard: guardOn(),
+        recentTracks: getRecentTracks(),
+        savedPcs: Array.isArray(savedPcs) ? savedPcs.slice(0, 12) : [],
+        extensions: getExtensions(),
+        tabs: cleanTabs,
+        activeTabId: appState.activeTabId
       })
     }).catch(() => {});
   }, 500);
 }
+window.addEventListener('astra:sync-dirty', () => saveUserState());
 
 // Cherri .spot spotlight mouse tracker (minimal overhead)
 document.addEventListener('pointermove', (e) => {
@@ -264,6 +286,7 @@ export function createNewTab(route = '/h') {
   appState.activeTabId = t.id;
   renderTabs();
   navigateRoute(cleanRoute, { skipPush: false });
+  saveUserState();
 }
 
 export function switchTab(id) {
@@ -272,6 +295,7 @@ export function switchTab(id) {
   appState.activeTabId = hit.id;
   renderTabs();
   syncActiveTabView();
+  saveUserState();
 }
 
 export function closeTab(id) {
@@ -283,6 +307,7 @@ export function closeTab(id) {
     only.loading = false;
     renderTabs();
     syncActiveTabView();
+    saveUserState();
     return;
   }
   const idx = appState.tabs.findIndex((t) => t.id === id);
@@ -293,6 +318,7 @@ export function closeTab(id) {
   }
   renderTabs();
   syncActiveTabView();
+  saveUserState();
 }
 
 export function updateOmniboxAndRail(tab) {
@@ -424,7 +450,6 @@ export async function syncActiveTabView(forceReload = false) {
     '/chat': 'chat',
     '/roblox': 'roblox',
     '/pc': 'pc',
-    '/fun': 'astrafun',
     '/s': 'settings',
     '/admin': 'admin'
   };
@@ -540,6 +565,9 @@ bookmarkBtn?.addEventListener('click', () => {
   }
   updateOmniboxAndRail(tab);
   saveUserState();
+});
+document.getElementById('extensionsBtn')?.addEventListener('click', () => {
+  openExtensionsModal({ openModal, closeModal, showToast });
 });
 document.getElementById('popoutBlankBtn')?.addEventListener('click', () => {
   const win = window.open('about:blank', '_blank');
@@ -685,8 +713,28 @@ async function onAuthenticated(userData, srvCfg) {
       if (idn.identityMode) proxyPrefs.identityMode = idn.identityMode;
       if (idn.devicePreset) proxyPrefs.devicePreset = idn.devicePreset;
       if (idn.customUa) proxyPrefs.customUa = idn.customUa;
+      if (sj?.state?.cloak) hydrateCloak(sj.state.cloak);
+      if (typeof sj?.state?.guard === 'boolean') setGuard(sj.state.guard, true);
+      if (Array.isArray(sj?.state?.recentTracks)) hydrateRecentTracks(sj.state.recentTracks);
+      if (Array.isArray(sj?.state?.savedPcs) && sj.state.savedPcs.length) {
+        try { localStorage.setItem('astra.pc.saved', JSON.stringify(sj.state.savedPcs.slice(0, 12))); } catch {}
+      }
+      if (sj?.state?.extensions) hydrateExtensions(sj.state.extensions);
+      if (Array.isArray(sj?.state?.tabs) && sj.state.tabs.length) {
+        const restored = sj.state.tabs
+          .filter((t) => t && ROUTE_TITLES[t.route])
+          .map((t) => ({ id: Number(t.id) || 1, route: t.route, title: t.title || ROUTE_TITLES[t.route], url: t.url || null, loading: false, engine: t.engine || null }));
+        if (restored.length) {
+          appState.tabs = restored;
+          const maxId = Math.max(...restored.map((t) => t.id));
+          appState.nextTabId = Math.max(appState.nextTabId, maxId + 1);
+          const wantedId = Number(sj.state.activeTabId);
+          appState.activeTabId = restored.some((t) => t.id === wantedId) ? wantedId : restored[0].id;
+        }
+      }
     }
   } catch {}
+  applyAllExtensions(browserFrame);
 
   loadLibraryData();
   // Pre-warm Scramjet SW & BareMux immediately in background!

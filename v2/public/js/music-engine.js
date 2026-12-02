@@ -19,6 +19,64 @@ let recentTracks = (() => {
     return Array.isArray(arr) ? arr.slice(0, 60) : [];
   } catch { return []; }
 })();
+let musicBoostPct = 100;
+let musicBassBoost = false;
+let audioCtx = null;
+let audioGain = null;
+let audioBass = null;
+let audioSourceBound = false;
+
+function ensureAudioGraph() {
+  if (audioSourceBound) return true;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return false;
+  try {
+    audioCtx = new Ctx();
+    const src = audioCtx.createMediaElementSource(audioEl);
+    audioBass = audioCtx.createBiquadFilter();
+    audioBass.type = 'lowshelf';
+    audioBass.frequency.value = 140;
+    audioBass.gain.value = 0;
+    audioGain = audioCtx.createGain();
+    audioGain.gain.value = 1;
+    src.connect(audioBass);
+    audioBass.connect(audioGain);
+    audioGain.connect(audioCtx.destination);
+    audioSourceBound = true;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function setMusicBooster(pct, bass = musicBassBoost) {
+  musicBoostPct = Math.min(400, Math.max(0, Number(pct) || 100));
+  musicBassBoost = !!bass;
+  if (musicBoostPct !== 100 || musicBassBoost || audioSourceBound) {
+    if (ensureAudioGraph()) {
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      if (audioGain) audioGain.gain.value = musicBoostPct / 100;
+      if (audioBass) audioBass.gain.value = musicBassBoost ? 6.5 : 0;
+    }
+  }
+  emit();
+}
+
+export function getMusicBooster() {
+  return { volumeBoost: musicBoostPct, bassBoost: musicBassBoost };
+}
+
+export function getRecentTracks() {
+  return recentTracks.slice(0, 60);
+}
+
+export function hydrateRecentTracks(arr) {
+  if (!Array.isArray(arr)) return;
+  const merged = [...arr, ...recentTracks].filter((x, i, self) => x && x.id && self.findIndex((y) => y && y.id === x.id) === i).slice(0, 60);
+  recentTracks = merged;
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(recentTracks)); } catch {}
+  emit();
+}
 let sleepEndAt = 0;
 let sleepAfterTrack = false;
 let sleepTimerId = null;
@@ -30,11 +88,13 @@ function recordRecent(track) {
     ...recentTracks.filter((x) => x && x.id !== track.id)
   ].slice(0, 60);
   try { localStorage.setItem(RECENT_KEY, JSON.stringify(recentTracks)); } catch {}
+  try { window.dispatchEvent(new CustomEvent('astra:sync-dirty')); } catch {}
 }
 
 export function clearRecentTracks() {
   recentTracks = [];
   try { localStorage.removeItem(RECENT_KEY); } catch {}
+  try { window.dispatchEvent(new CustomEvent('astra:sync-dirty')); } catch {}
   emit();
 }
 

@@ -14,12 +14,14 @@ function savePcEntry(code, name) {
   const list = readSavedPcs().filter((x) => x && x.code !== cleanCode);
   list.unshift({ code: cleanCode, name: String(name || cleanCode).slice(0, 48), lastSeen: Date.now() });
   try { localStorage.setItem(SAVED_PCS_KEY, JSON.stringify(list.slice(0, 12))); } catch {}
+  try { window.dispatchEvent(new CustomEvent('astra:sync-dirty')); } catch {}
 }
 
 function removeSavedPc(code) {
   const cleanCode = normalizePcCode(code);
   const list = readSavedPcs().filter((x) => x && x.code !== cleanCode);
   try { localStorage.setItem(SAVED_PCS_KEY, JSON.stringify(list)); } catch {}
+  try { window.dispatchEvent(new CustomEvent('astra:sync-dirty')); } catch {}
 }
 
 function normalizePcCode(raw) {

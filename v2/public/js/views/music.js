@@ -5,6 +5,7 @@ import {
   stopAndExitMusic, isSongLiked, toggleLikeSong, loadLibraryData, getState,
   getAudioElement, clearRecentTracks, setSleepTimer
 } from '/js/music-engine.js';
+import { getExtensions, openExtensionsModal } from '/js/extensions.js';
 
 let homeCatalog = { quickPicks: [], newReleases: [], topHits: [] };
 let searchResults = [];
@@ -94,6 +95,7 @@ export async function mount(container, ctx) {
           <button type="button" class="btn" id="mpSleepBtn" style="height:30px;padding:0 9px;font-size:12px;" title="Sleep Timer">Sleep</button>
           <button type="button" class="btn" id="mpQueueBtn" style="height:30px;padding:0 11px;font-size:12px;">Queue</button>
           <button type="button" class="btn" id="mpLyricsBtn" style="height:30px;padding:0 11px;font-size:12px;">Lyrics</button>
+          <button type="button" class="btn music-boost-btn" id="mpBoostBtn" style="height:30px;padding:0 9px;font-size:12px;" title="Volume Booster &amp; Extensions">🔊 100%</button>
           <input type="range" class="music-range" id="mpVolBar" min="0" max="100" value="85" style="max-width:90px;" title="Volume" />
           <button type="button" class="music-exit-pill" id="mpExitBtn" title="Stop &amp; unload track">✕ Exit</button>
         </div>
@@ -409,11 +411,30 @@ export async function mount(container, ctx) {
             renderCarousel('Top Hits', homeCatalog.topHits);
         }
       }
+      const heroHtml = (!hasResults && !searchEmpty && st.track) ? `
+        <div class="music-hero-card" style="--hero-art:url('${ctx.escapeHtml(String(st.track.thumbnail || '').replace(/["\\']/g, ''))}')">
+          <img class="music-hero-art" src="${ctx.escapeHtml(st.track.thumbnail || '/assets/astra-logo.png')}" alt="" />
+          <div class="music-hero-meta">
+            <div class="music-hero-kicker">
+              <span class="music-eq ${st.paused ? 'paused' : ''}"><i></i><i></i><i></i><i></i></span>
+              <span>${st.paused ? 'Paused' : 'Now Playing'}</span>
+            </div>
+            <div class="music-hero-title">${ctx.escapeHtml(st.track.title)}</div>
+            <div class="music-hero-artist">${ctx.escapeHtml(st.track.artist || '')}</div>
+            <div class="music-hero-actions">
+              <button type="button" class="btn btn-accent" id="heroPlayBtn">${st.paused ? '▶ Resume' : '⏸ Pause'}</button>
+              <button type="button" class="btn" id="heroLyricsBtn">Lyrics</button>
+              <button type="button" class="btn" id="heroBoostBtn">🔊 Boost ${getExtensions().volumeBoost}%</button>
+            </div>
+          </div>
+        </div>
+      ` : '';
       stage.innerHTML = `
         <div class="music-stage-head">
           <h1 class="music-stage-title">${(hasResults || searchEmpty) ? 'Search Results' : 'Discover'}</h1>
           ${(hasResults || searchEmpty) ? `<button type="button" class="btn" id="msClearBtn" style="height:30px;padding:0 12px;font-size:12px;">Back to Discover</button>` : ''}
         </div>
+        ${heroHtml}
         <form class="music-search-row" id="msForm">
           <div class="music-search-box">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -444,6 +465,9 @@ export async function mount(container, ctx) {
             : (shelves || `<div style="padding:28px;color:var(--text-muted);font-size:13px;">Loading shelves...</div>`)}
         </div>
       `;
+      stage.querySelector('#heroPlayBtn')?.addEventListener('click', togglePlayPause);
+      stage.querySelector('#heroLyricsBtn')?.addEventListener('click', () => container.querySelector('#mpLyricsBtn')?.click());
+      stage.querySelector('#heroBoostBtn')?.addEventListener('click', () => openExtensionsModal({ openModal: ctx.openModal, closeModal: ctx.closeModal, showToast: ctx.showToast }));
       stage.querySelectorAll('[data-dtab]').forEach((b) => {
         b.onclick = () => {
           discoverSubTab = b.dataset.dtab;
@@ -766,6 +790,22 @@ export async function mount(container, ctx) {
       lyricsMount.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);">Play a song to view synced lyrics.</div>`;
     }
   };
+  container.querySelector('#mpBoostBtn')?.addEventListener('click', () => {
+    openExtensionsModal({ openModal: ctx.openModal, closeModal: ctx.closeModal, showToast: ctx.showToast });
+  });
+  const syncBoostLabels = () => {
+    const ext = getExtensions();
+    const b1 = container.querySelector('#mpBoostBtn');
+    const b2 = container.querySelector('#heroBoostBtn');
+    if (b1) {
+      b1.textContent = `🔊 ${ext.volumeBoost}%`;
+      b1.classList.toggle('btn-accent', ext.volumeBoost > 100 || ext.bassBoost);
+    }
+    if (b2) b2.textContent = `🔊 Boost ${ext.volumeBoost}%`;
+  };
+  syncBoostLabels();
+  const onExtChanged = () => syncBoostLabels();
+  window.addEventListener('astra:extensions-changed', onExtChanged);
   container.querySelector('#musicCloseLyricsBtn').onclick = () => lyricsPane.classList.remove('open');
 
   // New Playlist / Spotify Import Modal
@@ -852,5 +892,6 @@ export async function mount(container, ctx) {
 
   return () => {
     unsub();
+    window.removeEventListener('astra:extensions-changed', onExtChanged);
   };
 }

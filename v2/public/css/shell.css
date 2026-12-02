@@ -677,3 +677,120 @@
 @media (max-width: 780px) {
   .mini-music-pill { display: none; }
 }
+
+/* Extensions Modal & Toolbar Badge */
+.ext-toolbar-btn {
+  position: relative;
+}
+.ext-toolbar-btn.ext-active {
+  color: var(--accent);
+}
+.ext-toolbar-btn.ext-active::after {
+  content: attr(data-badge);
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  min-width: 16px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.ext-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ext-card {
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg-2-base) 82%, transparent);
+  border: 1px solid var(--border-3);
+  transition: border-color 0.2s var(--ease-morph, ease), transform 0.2s var(--ease-morph, ease);
+}
+.ext-card:hover {
+  border-color: var(--border-2);
+}
+.ext-toggle-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+.ext-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ext-card-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--bright-text);
+}
+.ext-card-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.ext-boost-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 18%, var(--bg-3-base));
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--bright-text);
+  font-size: 12px;
+  font-weight: 800;
+}
+.ext-preset-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.ext-preset-btn {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+.ext-inline-toggle {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bright-text);
+  cursor: pointer;
+}
+.ext-switch {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.astra-ext-hud {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 25;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(10, 10, 14, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  color: #e8f5ff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}

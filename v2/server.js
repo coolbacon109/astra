@@ -7574,7 +7574,11 @@ const server = http.createServer(async (req, res) => {
         const all = readProfiles();
         const prev = all[sessionUser.username] || {};
         const next = { ...prev };
-        for (const key of ['settings', 'adblock', 'recentGames', 'tabs', 'aiThreads', 'aiUsage', 'lastTrack', 'shortcuts', 'identity']) {
+        for (const key of [
+          'settings', 'adblock', 'recentGames', 'tabs', 'activeTabId',
+          'aiThreads', 'aiUsage', 'lastTrack', 'recentTracks', 'shortcuts',
+          'identity', 'cloak', 'guard', 'savedPcs', 'extensions'
+        ]) {
           if (body && body[key] !== undefined) next[key] = body[key];
         }
         next.updatedAt = Date.now();
@@ -7855,7 +7859,7 @@ while ($ws.State -eq [System.Net.WebSockets.WebSocketState]::Open) {
     return res.end(ps1);
   }
 
-  const SPA_APP_ROUTES = new Set(['/', '/index.html', '/h', '/b', '/g', '/m', '/a', '/music', '/chat', '/roblox', '/pc', '/fun', '/ai', '/s', '/admin', '/login']);
+  const SPA_APP_ROUTES = new Set(['/', '/index.html', '/h', '/b', '/g', '/m', '/a', '/music', '/chat', '/roblox', '/pc', '/ai', '/s', '/admin', '/login']);
   // deep links like /v2a (ai) or /v2b (browse) open the same app shell
   if (SPA_APP_ROUTES.has(pathname) || pathname === '/v2' || /^\/v2[a-z0-9]*$/i.test(pathname)) {
     const isProtectedAppRoute =

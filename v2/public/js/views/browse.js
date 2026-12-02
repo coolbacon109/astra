@@ -1,5 +1,6 @@
 // Lazy-loaded Browse View (/b): Scramjet-Primary + Automatic Scramjet <-> Ultraviolet Fallback
 import { navigateFrameWithFallback, decodeProxyClientUrl, syncRobloxSession } from '/js/proxy-engine.js';
+import { applyExtensionsToFrame } from '/js/extensions.js';
 
 // One global browser frame: keep a single watcher across remounts so the omnibox
 // line keeps tracking in-site navigation (link clicks, SPA pushState, redirects).
@@ -32,6 +33,7 @@ function bindFrameFade(frame) {
     // A blank reset while switching engines is not a page.
     if (!href || href === 'about:blank') return;
     revealFrame(frame);
+    applyExtensionsToFrame(frame);
   });
 }
 
@@ -76,6 +78,7 @@ export function mountBrowse({ frame, url, forceReload, engineOverride, onTabMeta
   function handleLoaded(info) {
     frame.dataset.hasRendered = '1';
     revealFrame(frame);
+    applyExtensionsToFrame(frame);
     if (banner) banner.classList.remove('visible');
     if (bar) {
       bar.classList.remove('active');
