@@ -133,6 +133,9 @@ export function applyCloak() {
   const title = cfg.title || CLOAK_TITLE;
   const href = cfg.icon || CLOAK_ICON;
   if (document.title !== title) document.title = title;
+  document.querySelectorAll('link[rel*="icon"]').forEach((lnk) => {
+    if (lnk.id !== 'astra-cloak-icon') lnk.remove();
+  });
   const el = iconEl();
   if (el.getAttribute('href') !== href) el.setAttribute('href', href);
   if (!el.getAttribute('type')) el.setAttribute('type', 'image/png');

@@ -97,9 +97,5 @@ export async function mount(container, ctx) {
       }
     } catch {}
   }
-  // Our own additions go first in the catalog. Added once: the list is cached
-  // between visits to this view.
-  const fluid = { name: 'WebGL Fluid', url: 'https://paveldogreat.github.io/WebGL-Fluid-Simulation/' };
-  if (!cachedGames.some((g) => g.url === fluid.url)) cachedGames.unshift(fluid);
   renderGames();
 }
