@@ -72,6 +72,125 @@ const ENTRY_TOKEN = crypto.createHmac('sha256', ENTRY_CODE)
   .update('astra-front-entry')
   .digest('base64url');
 
+/* ------------------------------------------------------------------ */
+/* Per-person codes                                                    */
+/*                                                                     */
+/* The bypass field accepts an account password. It is checked here    */
+/* against the same scrypt hashes v2 uses, so a wrong guess never      */
+/* reaches the login rate limiter and a right one signs the person in  */
+/* in a single step. The master code above still works for recovery.   */
+/* ------------------------------------------------------------------ */
+
+function authStorePaths() {
+  const bases = [
+    process.env.ASTRA_DATA_DIR,
+    process.env.DATA_DIR,
+    path.join(ROOT, 'data'),
+    '/var/astra-data'
+  ].filter(Boolean);
+  const out = [];
+  for (const b of bases) {
+    out.push(path.join(b, 'v2', 'auth-store.json'));
+    out.push(path.join(b, 'auth-store.json'));
+  }
+  return out;
+}
+
+let authCache = { at: 0, users: null };
+
+function loadAccounts() {
+  if (authCache.users && Date.now() - authCache.at < 15000) return authCache.users;
+  for (const file of authStorePaths()) {
+    try {
+      const raw = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.users) {
+        authCache = { at: Date.now(), users: parsed.users };
+        return parsed.users;
+      }
+    } catch (e) {}
+  }
+  authCache = { at: Date.now(), users: {} };
+  return {};
+}
+
+function hashMatches(password, salt, hash) {
+  if (!salt || !hash) return false;
+  try {
+    const derived = crypto.scryptSync(String(password), salt, 64);
+    const stored = Buffer.from(hash, 'hex');
+    if (derived.length !== stored.length) return false;
+    return crypto.timingSafeEqual(derived, stored);
+  } catch (e) {
+    return false;
+  }
+}
+
+function accountForPassword(password) {
+  if (!password) return null;
+  const users = loadAccounts();
+  for (const name of Object.keys(users)) {
+    const rec = users[name];
+    if (!rec) continue;
+    if (hashMatches(password, rec.salt, rec.hash)) return name;
+    if (Array.isArray(rec.extraHashes)) {
+      for (const entry of rec.extraHashes) {
+        if (entry && hashMatches(password, entry.salt, entry.hash)) return name;
+      }
+    }
+  }
+  return null;
+}
+
+/* Ask v2 for a real session, so the visitor lands already signed in. */
+function loginSession(username, password) {
+  return new Promise((resolve) => {
+    const payload = JSON.stringify({ username, password, remember: true });
+    const reqUp = http.request(
+      {
+        host: '127.0.0.1',
+        port: V2_PORT,
+        method: 'POST',
+        path: '/api/auth/login',
+        headers: {
+          'content-type': 'application/json',
+          'content-length': Buffer.byteLength(payload),
+          'x-forwarded-for': '127.0.0.1'
+        }
+      },
+      (up) => {
+        let body = '';
+        up.on('data', (c) => { body += c; if (body.length > 4096) body = body.slice(0, 4096); });
+        up.on('end', () => {
+          const raw = up.headers['set-cookie'];
+          const list = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+          const session = list.find((c) => /^astra_session=/.test(c));
+          resolve(up.statusCode === 200 && session ? session : null);
+        });
+      }
+    );
+    reqUp.on('error', () => resolve(null));
+    reqUp.setTimeout(5000, () => { try { reqUp.destroy(); } catch (e) {} resolve(null); });
+    reqUp.end(payload);
+  });
+}
+
+/* Crude but enough: six wrong codes per address per five minutes. */
+const entryAttempts = new Map();
+function entryLimited(ip) {
+  const now = Date.now();
+  const rec = entryAttempts.get(ip);
+  if (!rec || now > rec.resetAt) return false;
+  return rec.count >= 6;
+}
+function noteEntryFailure(ip) {
+  const now = Date.now();
+  const rec = entryAttempts.get(ip);
+  if (!rec || now > rec.resetAt) entryAttempts.set(ip, { count: 1, resetAt: now + 5 * 60 * 1000 });
+  else rec.count += 1;
+  if (entryAttempts.size > 2000) entryAttempts.clear();
+}
+
 function cookieValue(req, name) {
   const raw = String(req.headers.cookie || '');
   const m = raw.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]+)'));
@@ -293,9 +412,15 @@ const server = http.createServer((req, res) => {
     return res.end('astra front ok');
   }
 
-  /* the only way in: post the code, get a year-long cookie */
+  /* the only way in: a password (or the master code) buys the entry cookie */
   if (p === '/__entry') {
     if (req.method !== 'POST') return sendSimple(res, 405, 'Method not allowed');
+    const ip = String(req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || 'unknown')
+      .split(',')[0].trim();
+    if (entryLimited(ip)) {
+      res.writeHead(429, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      return res.end(JSON.stringify({ ok: false, error: 'too many attempts' }));
+    }
     let body = '';
     let tooBig = false;
     req.on('data', (chunk) => {
@@ -315,13 +440,36 @@ const server = http.createServer((req, res) => {
       const given = code.toUpperCase();
       const a = Buffer.from(given.padEnd(64, '\0').slice(0, 64));
       const b = Buffer.from(ENTRY_CODE.padEnd(64, '\0').slice(0, 64));
-      const ok = given.length > 0 && crypto.timingSafeEqual(a, b);
-      res.writeHead(ok ? 200 : 401, {
-        'content-type': 'application/json; charset=utf-8',
-        'cache-control': 'no-store',
-        ...(ok ? { 'set-cookie': entryCookie(req) } : {})
+      const master = given.length > 0 && crypto.timingSafeEqual(a, b);
+      if (master) {
+        res.writeHead(200, {
+          'content-type': 'application/json; charset=utf-8',
+          'cache-control': 'no-store',
+          'set-cookie': entryCookie(req)
+        });
+        return res.end(JSON.stringify({ ok: true, next: '/v2' }));
+      }
+      const account = accountForPassword(code);
+      if (!account) {
+        noteEntryFailure(ip);
+        res.writeHead(401, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+        return res.end(JSON.stringify({ ok: false }));
+      }
+      loginSession(account, code).then((sessionCookie) => {
+        const cookies = [entryCookie(req)];
+        if (sessionCookie) {
+          const cleaned = sessionCookie
+            .replace(/;\s*SameSite=None;\s*Secure/gi, '; SameSite=Lax')
+            .replace(/;\s*Domain=[^;]+/gi, '');
+          cookies.push(cleaned);
+        }
+        res.writeHead(200, {
+          'content-type': 'application/json; charset=utf-8',
+          'cache-control': 'no-store',
+          'set-cookie': cookies
+        });
+        res.end(JSON.stringify({ ok: true, next: sessionCookie ? '/h' : '/v2' }));
       });
-      res.end(JSON.stringify(ok ? { ok: true, next: '/v2' } : { ok: false }));
     });
     return;
   }
@@ -472,7 +620,9 @@ function shutdown() {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
-ensureV2();
+/* ASTRA_NO_CHILD=1 skips spawning the app, for running the front router against
+ * an already-running backend. */
+if (process.env.ASTRA_NO_CHILD !== '1') ensureV2();
 
 server.listen(FRONT_PORT, HOST, () => {
   console.log(`astra front router on http://${HOST}:${FRONT_PORT} (landing /, v2 :${V2_PORT})`);
