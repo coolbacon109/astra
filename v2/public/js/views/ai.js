@@ -2,11 +2,11 @@
 const AI_MODEL_STORAGE = 'astra.ai.model';
 const AI_MODE_STORAGE = 'astra.ai.mode';
 
-const LOGO_NVIDIA = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#76b900" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.8" fill="#76b900"/></svg>`;
-const LOGO_GEMMA = `<svg width="14" height="14" viewBox="0 0 24 24" fill="#60a5fa" style="flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>`;
-const LOGO_DEEPSEEK = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M3 14c3-5 7-7 13-6 2.5.4 4.5 2 5 4-2 2.5-5 4-9 4-4 0-6.5-1-9-2Z"/><circle cx="15" cy="11.5" r="1" fill="#38bdf8"/></svg>`;
-const LOGO_LLAMA = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M7.5 16.5c-2.5 0-4.5-2-4.5-4.5s2-4.5 4.5-4.5c2 0 3.5 1.5 4.5 4.5 1 3 2.5 4.5 4.5 4.5 2.5 0 4.5-2 4.5-4.5s-2-4.5-4.5-4.5c-2 0-3.5 1.5-4.5 4.5-1 3-2.5 4.5-4.5 4.5Z"/></svg>`;
-const LOGO_QWEN = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polygon points="12 2 20 7 20 17 12 22 4 17 4 7 12 2"/><circle cx="12" cy="12" r="2.5"/></svg>`;
+const LOGO_NVIDIA = `<img src="/assets/ai/nvidia.png" alt="NVIDIA" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
+const LOGO_GEMMA = `<img src="/assets/ai/gemma.png" alt="Gemma" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
+const LOGO_DEEPSEEK = `<img src="/assets/ai/deepseek.png" alt="DeepSeek" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
+const LOGO_LLAMA = `<img src="/assets/ai/meta.png" alt="Meta Llama" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
+const LOGO_QWEN = `<img src="/assets/ai/qwen.png" alt="Qwen" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
 
 const MODELS = [
   { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Nemotron 3.5 VL', desc: 'Vision, math & screenshots', logo: LOGO_NVIDIA },
@@ -101,7 +101,7 @@ export async function mount(container, ctx) {
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:820px;width:100%;margin:0 auto 6px;">
           <div style="display:flex;align-items:center;gap:8px;min-width:0;">
             <button type="button" class="tb-icon-btn" id="aiToggleSideBtn" title="Toggle sidebar">${MENU_SVG}</button>
-            <span id="aiChatTitle" style="font-size:13.5px;font-weight:700;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Welcome to Astra AI.</span>
+            <span id="aiChatTitle" style="font-size:13.5px;font-weight:700;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
           </div>
           <div style="display:flex;align-items:center;gap:6px;">
             <button type="button" class="btn" id="aiExportBtn" style="height:30px;padding:0 10px;font-size:12px;border-radius:999px;gap:5px;" title="Export chat as Markdown">${EXPORT_SVG}<span>Export</span></button>
@@ -325,7 +325,7 @@ export async function mount(container, ctx) {
   function renderMessages() {
     const cur = activeThread();
     const msgs = cur ? cur.messages : [];
-    if (chatTitleEl) chatTitleEl.textContent = cur ? (cur.title || 'Welcome to Astra AI.') : 'Welcome to Astra AI.';
+    if (chatTitleEl) chatTitleEl.textContent = cur ? (cur.title || 'New Chat') : '';
 
     if (!msgs.length) {
       msgsEl.innerHTML = `<div style="margin:auto;text-align:center;max-width:560px;padding:18px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;"><div>${STAR_SVG}</div><div style="font-size:13.5px;font-weight:700;color:var(--text-muted);">${ctx.escapeHtml(greeting)}</div><h2 style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em;color:var(--bright-text);">Welcome to Astra AI.</h2><div style="font-size:14px;color:var(--text-muted);">How can I help you today?</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;margin-top:10px;text-align:left;">${SUGGESTIONS.map((s) => `<button type="button" data-suggest="${ctx.escapeHtml(s.prompt)}" style="padding:12px 14px;border-radius:12px;border:1px solid var(--border-4);background:color-mix(in srgb,var(--bg-2-base) 76%,transparent);cursor:pointer;display:flex;flex-direction:column;gap:3px;"><span style="font-size:13px;font-weight:700;color:var(--bright-text);">${ctx.escapeHtml(s.title)}</span><span style="font-size:11.5px;color:var(--text-muted);line-height:1.35;">${ctx.escapeHtml(s.sub)}</span></button>`).join('')}</div></div>`;
