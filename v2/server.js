@@ -4974,6 +4974,13 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/sw.js') {
+    // 53 KB of inline scramjet code, self-identifying. Anonymous probes get the
+    // same nothing as every other dead path; a signed-in page still registers it
+    // because a service worker script request carries the session cookie.
+    if (!sessionUser) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('Not found');
+    }
     res.writeHead(200, {
       'Content-Type': 'application/javascript; charset=utf-8',
       'Service-Worker-Allowed': '/',
@@ -4983,6 +4990,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/astra-sw.js') {
+    if (!sessionUser) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('Not found');
+    }
     res.writeHead(200, {
       'Content-Type': 'application/javascript; charset=utf-8',
       'Service-Worker-Allowed': '/',
@@ -5097,6 +5108,24 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === '/3to1s93ve' || pathname.startsWith('/3to1s93ve/')) {
     return await serveWebbloxAsset(pathname === '/3to1s93ve' ? '' : pathname.slice('/3to1s93ve/'.length), reqUrl, req, res);
+  }
+
+  // The engine bundles name themselves: 'Ultraviolet', 'scramjet', 'bare-mux'.
+  // Served to anyone they are a signed confession that this host is a proxy,
+  // and every blocklist vendor greps for exactly those paths. Signed-in pages
+  // still fetch them (a service worker script request carries the session
+  // cookie), so the app is unaffected; an anonymous prober now gets the same
+  // nine-byte 404 as any dead path.
+  if (!sessionUser && (
+    pathname.startsWith('/scram/') ||
+    pathname.startsWith('/uv/') ||
+    pathname.startsWith('/baremux/') ||
+    pathname.startsWith('/epoxy/') ||
+    pathname.startsWith('/libcurl/') ||
+    pathname === '/sw.js'
+  )) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Not found');
   }
 
   if (pathname === '/uv/uv.config.js') {
