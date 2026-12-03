@@ -531,8 +531,9 @@ export async function mount(container, ctx) {
         shareBtn.innerHTML = `${SCREEN_SVG}<span>Sharing</span>`;
       }
     } catch (err) {
-      const msg = err && err.name === 'NotAllowedError'
-        ? 'Screen share permission denied'
+      const isBlocked = err && (err.name === 'NotAllowedError' || /not supported/i.test(err.message || ''));
+      const msg = isBlocked
+        ? 'Screen share blocked by browser — press Ctrl+V to paste a screenshot instead'
         : ((err && err.message) ? `Screen share failed: ${err.message}` : 'Screen share cancelled');
       ctx.showToast(msg);
     }
@@ -706,6 +707,29 @@ export async function mount(container, ctx) {
     };
     reader.readAsDataURL(f);
   });
+
+  const onPaste = (e) => {
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type && item.type.startsWith('image/')) {
+        const f = item.getAsFile();
+        if (!f) continue;
+        e.preventDefault();
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || '');
+          pendingImg = { base64: dataUrl, mimeType: f.type || 'image/png' };
+          attachImg.src = dataUrl;
+          attachPreview.style.display = 'flex';
+          ctx.showToast('Screenshot pasted');
+        };
+        reader.readAsDataURL(f);
+        break;
+      }
+    }
+  };
+  input?.addEventListener('paste', onPaste);
 
   input?.addEventListener('input', () => {
     input.style.height = 'auto';
