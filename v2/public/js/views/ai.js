@@ -3,16 +3,17 @@ const AI_MODEL_STORAGE = 'astra.ai.model';
 const AI_MODE_STORAGE = 'astra.ai.mode';
 const AI_PERSONA_STORAGE = 'astra.ai.persona';
 
-const VERITY_ICON_SVG = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><defs><radialGradient id="verityGrad" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#facc15"/><stop offset="100%" stop-color="#ca8a04"/></radialGradient></defs><circle cx="12" cy="12" r="10.5" fill="url(#verityGrad)" stroke="#a16207" stroke-width="1"/><ellipse cx="8.8" cy="9.6" rx="1.25" ry="1.95" fill="#09090b"/><ellipse cx="15.2" cy="9.6" rx="1.25" ry="1.95" fill="#09090b"/><path d="M7.6 14.3 Q12 18.2 16.4 14.3" stroke="#09090b" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>`;
-const JARVIS_MASK_SVG = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M6.2 3.2 L17.8 3.2 L20.4 8.8 L18.9 18.2 L12 22 L5.1 18.2 L3.6 8.8 Z" fill="#b91c1c" stroke="#7f1d1d" stroke-width="1"/><path d="M8.1 4.6 L15.9 4.6 L17.4 9.2 L16.2 17.2 L12 19.6 L7.8 17.2 L6.6 9.2 Z" fill="#facc15" stroke="#ca8a04" stroke-width="0.7"/><path d="M9.6 4.6 L10.6 7.5 L13.4 7.5 L14.4 4.6" fill="#991b1b"/><path d="M7.1 9.8 L11 10.6 L10.3 12.1 L7.4 11.4 Z" fill="#67e8f9" stroke="#0284c7" stroke-width="0.6"/><path d="M16.9 9.8 L13 10.6 L13.7 12.1 L16.6 11.4 Z" fill="#67e8f9" stroke="#0284c7" stroke-width="0.6"/><path d="M9.4 15.8 L14.6 15.8" stroke="#991b1b" stroke-width="1.4" stroke-linecap="round"/><path d="M8.8 17.4 L15.2 17.4" stroke="#b91c1c" stroke-width="0.9" stroke-linecap="round"/></svg>`;
-const FRIDAY_MASK_SVG = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M6.2 3.2 L17.8 3.2 L20.4 8.8 L18.9 18.2 L12 22 L5.1 18.2 L3.6 8.8 Z" fill="#334155" stroke="#0f172a" stroke-width="1"/><path d="M8.1 4.6 L15.9 4.6 L17.4 9.2 L16.2 17.2 L12 19.6 L7.8 17.2 L6.6 9.2 Z" fill="#b91c1c" stroke="#7f1d1d" stroke-width="0.7"/><path d="M9.6 4.6 L10.8 7.6 L13.2 7.6 L14.4 4.6" fill="#cbd5e1"/><path d="M7.1 9.8 L11 10.6 L10.3 12.1 L7.4 11.4 Z" fill="#38bdf8" stroke="#e0f2fe" stroke-width="0.6"/><path d="M16.9 9.8 L13 10.6 L13.7 12.1 L16.6 11.4 Z" fill="#38bdf8" stroke="#e0f2fe" stroke-width="0.6"/><path d="M9.5 15.9 L14.5 15.9" stroke="#e2e8f0" stroke-width="1.3" stroke-linecap="round"/></svg>`;
-const ASTRA_ICON_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#181822" stroke="var(--accent)" stroke-width="1.5"/><path d="M12 5 Q12 12 19 12 Q12 12 12 19 Q12 12 5 12 Q12 12 12 5 Z" fill="var(--accent)"/></svg>`;
+const VERITY_ICON_IMG = `<img src="/assets/ai/verity.png?v=1" alt="Verity" style="width:18px;height:18px;object-fit:contain;flex-shrink:0;" />`;
+const VERITY_CURSOR_IMG = `<img src="/assets/ai/verity.png?v=1" alt="Verity" style="width:24px;height:24px;object-fit:contain;display:block;" />`;
+const IRONMAN_ICON_IMG = `<img src="/assets/ai/ironman.png?v=1" alt="Iron Man" style="width:18px;height:18px;object-fit:contain;flex-shrink:0;" />`;
+const IRONMAN_CURSOR_IMG = `<img src="/assets/ai/ironman.png?v=1" alt="Iron Man" style="width:24px;height:24px;object-fit:contain;display:block;" />`;
+const ASTRA_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#181822" stroke="var(--accent)" stroke-width="1.5"/><path d="M12 5 Q12 12 19 12 Q12 12 12 19 Q12 12 5 12 Q12 12 12 5 Z" fill="var(--accent)"/></svg>`;
 
 const PERSONAS = [
   { id: 'astra', label: 'Astra AI', desc: 'Default smart assistant', hero: 'Welcome to Astra AI.', icon: ASTRA_ICON_SVG, cursorHtml: '' },
-  { id: 'verity', label: 'Verity', desc: 'Personal Helper Friend', hero: "Hello!~ I'm Verity.", icon: VERITY_ICON_SVG, cursorHtml: VERITY_ICON_SVG },
-  { id: 'jarvis', label: 'Jarvis', desc: 'Stark British AI butler', hero: 'J.A.R.V.I.S. at your service.', icon: JARVIS_MASK_SVG, cursorHtml: JARVIS_MASK_SVG },
-  { id: 'friday', label: 'Friday', desc: 'Tactical Stark AI', hero: 'F.R.I.D.A.Y. online, Boss.', icon: FRIDAY_MASK_SVG, cursorHtml: FRIDAY_MASK_SVG }
+  { id: 'verity', label: 'Verity', desc: 'Personal Helper Friend', hero: "Hello!~ I'm Verity.", icon: VERITY_ICON_IMG, cursorHtml: VERITY_CURSOR_IMG },
+  { id: 'jarvis', label: 'Jarvis', desc: 'Stark British AI butler', hero: 'J.A.R.V.I.S. at your service.', icon: IRONMAN_ICON_IMG, cursorHtml: IRONMAN_CURSOR_IMG },
+  { id: 'friday', label: 'Friday', desc: 'Tactical Stark AI', hero: 'F.R.I.D.A.Y. online, Boss.', icon: IRONMAN_ICON_IMG, cursorHtml: IRONMAN_CURSOR_IMG }
 ];
 
 const LOGO_NVIDIA = `<img src="/assets/ai/nvidia.png" alt="NVIDIA" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
