@@ -4,53 +4,23 @@
  * Front door.
  *
  * Mirrors the real Linewize block page — same markup shape, same stylesheet
- * rules, same artwork — so a student who hits the bare domain sees the thing
- * they already know to close. "See why it's blocked" swaps in the policy
- * table; the report link at the bottom of that table is the only way through,
- * and its target is assembled at runtime so the app path never sits in the
- * markup for a crawler or a view-source to pick up.
+ * rules, same artwork — so a student who hits the domain sees the thing they
+ * already know to close. The host is read from the request, so a new domain
+ * needs no code change.
  *
- * One origin, zero third-party requests: no Google Fonts, no analytics, no
- * favicon fetch beyond this host. Nothing here reads as a proxy to anything
- * that looks at what the page is made of.
+ * "report it to your administrator" opens the bypass-code box the real filter
+ * has. The code is held by start.js, not here: this page only posts to it.
+ * Nothing in the markup names the app, so a view-source or a text scrape finds
+ * a filter notice and nothing else.
+ *
+ * One origin, zero third-party requests.
  */
 
-const SCHOOL = 'BROWARDSCHOOLS';
 const USER_LABEL = 'studentMCK2024';
 const POLICY_NAME = 'Malware &amp; VPNS';
 const RULE_TYPE = 'Standard Filtering';
 const CATEGORY = 'Proxy';
-
-const CREST = `
-<svg viewBox="0 0 200 152" width="186" height="141" role="img" aria-label="School">
-  <g fill="none" stroke="#1a5cb0" stroke-width="1.7" stroke-linecap="round">
-    <path d="M46 120c-9-9-14-21-14-35 0-16 7-30 18-40"/>
-    <path d="M55 122c-9-9-14-21-14-35 0-15 6-28 16-38"/>
-    <path d="M154 120c9-9 14-21 14-35 0-16-7-30-18-40"/>
-    <path d="M145 122c9-9 14-21 14-35 0-15-6-28-16-38"/>
-    <path d="M42 64c-8 2-13 7-15 13 6 2 12 1 17-2"/>
-    <path d="M46 78c-8 2-13 7-15 13 6 2 12 1 17-2"/>
-    <path d="M49 92c-8 2-13 7-15 13 6 2 12 1 17-2"/>
-    <path d="M158 64c8 2 13 7 15 13-6 2-12 1-17-2"/>
-    <path d="M154 78c8 2 13 7 15 13-6 2-12 1-17-2"/>
-    <path d="M151 92c8 2 13 7 15 13-6 2-12 1-17-2"/>
-  </g>
-  <g>
-    <rect x="72" y="54" width="56" height="44" rx="3" fill="#ffffff" stroke="#1a5cb0" stroke-width="2"/>
-    <path d="M100 54v44" stroke="#1a5cb0" stroke-width="2"/>
-    <path d="M80 65h13M80 73h13M80 81h13M107 65h13M107 73h13M107 81h13"
-          stroke="#1a5cb0" stroke-width="1.6" stroke-linecap="round"/>
-    <path d="M100 45l4 6-4 6-4-6z" fill="#1a5cb0"/>
-  </g>
-  <g fill="#1a5cb0">
-    <path d="M56 35h88l-8 10H64z"/>
-    <path d="M44 116h112l-8 10H52z"/>
-  </g>
-  <text x="100" y="43" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif"
-        font-size="7" font-weight="700" fill="#ffffff" letter-spacing="1.4">SCHOOL</text>
-  <text x="100" y="124" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif"
-        font-size="7.5" font-weight="700" fill="#ffffff" letter-spacing="0">BROWARDSCHOOLS</text>
-</svg>`;
+const SCHOOL_LOGO = '/static/media/broward.png';
 
 function esc(s) {
   return String(s == null ? '' : s)
@@ -62,9 +32,13 @@ function esc(s) {
 }
 
 function styles() {
-  // Rules lifted from the real block page stylesheet so the layout matches to
-  // the pixel: same widths, same shadows, same greys, same table striping.
   return `
+@font-face{font-family:'Poppins';font-style:normal;font-weight:500;font-display:swap;
+ src:url(/static/fonts/poppins-500.woff2) format('woff2')}
+@font-face{font-family:'Poppins';font-style:normal;font-weight:600;font-display:swap;
+ src:url(/static/fonts/poppins-600.woff2) format('woff2')}
+@font-face{font-family:'Roboto';font-style:normal;font-weight:100 900;font-display:swap;
+ src:url(/static/fonts/roboto-var.woff2) format('woff2')}
 *{box-sizing:border-box}
 body,html{font-family:Roboto,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;margin:0;padding:0;height:100%}
 .background{background-image:url(/static/media/background.svg);background-repeat:no-repeat;
@@ -79,11 +53,12 @@ body,html{font-family:Roboto,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,s
  display:flex;flex-direction:column;justify-content:center;margin:auto;padding:32px;position:relative;
  text-align:center;top:50%;transform:translateY(-50%);width:452px;max-width:calc(100vw - 24px)}
 .crest{margin:0 0 18px}
+.schoolLogo{display:block;width:224px;max-width:100%;height:auto}
 .title{color:#051839;font-family:Poppins,-apple-system,"Segoe UI",sans-serif;font-size:22px;
  font-weight:500;line-height:28px;margin:16px 0 8px}
 .subtitle{color:#42526e;font-size:16px;line-height:22px;max-width:386px;overflow-wrap:break-word;margin:0}
 .subtitleEmphasis{color:#051839;font-weight:500}
-.button{align-items:center;background:#515ba5;border-radius:6px;color:#fff;cursor:pointer;display:flex;
+.button{align-items:center;background:#515ba5;border-radius:6px;color:#fff;cursor:pointer;display:inline-flex;
  font-family:Roboto,sans-serif;font-size:12px;font-weight:500;height:32px;justify-content:center;
  padding:0 12px;text-align:center;white-space:nowrap;border:0}
 .button-light{background:#e1e7ff;color:#515ba5}
@@ -97,15 +72,30 @@ body,html{font-family:Roboto,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,s
 .detailTable td:nth-child(2n){color:#42526e;padding-right:12px}
 .downvoteText{color:#42526e;font-size:14px;font-weight:400;line-height:20px;margin:0}
 .link{color:#3a3879;cursor:pointer;font-size:14px;text-decoration:underline}
-.hidden{display:none}
+.hidden{display:none!important}
 .backrow{margin-top:18px}
+.bypassContainer{align-items:center;background:#e3f8ff;border-radius:6px;display:flex;flex-direction:column;
+ height:118px;justify-content:space-evenly;margin-top:24px;width:100%}
+.bypassTitle{color:#091e42;font-family:Poppins,-apple-system,"Segoe UI",sans-serif;font-size:14px;
+ font-weight:500;line-height:18px}
+.bypassContents{display:flex;flex-direction:column;align-items:center}
+.bypassRow{display:flex;align-items:center}
+.bypassInput{border:1px solid #c1c7d0;border-radius:6px;box-sizing:border-box;font-family:Roboto,sans-serif;
+ font-size:13px;height:36px;margin-right:8px;padding:8px 12px;width:210px;color:#051839;background:#fff}
+.bypassInputError{background-color:#fee;border:1px solid #b84c56}
+.infoText{align-self:flex-start;font-size:12px;padding-top:4px;margin-left:2px}
+.errorText{color:#a03b46}
+.successText{color:#1b6f50}
+.spinner{animation:spin 1s ease-in-out infinite;border:2px solid hsla(0,0%,100%,.3);border-radius:50%;
+ border-top-color:#fff;display:inline-block;height:12px;width:12px;margin-left:6px}
+@keyframes spin{to{transform:rotate(1turn)}}
 `;
 }
 
 function page(opts) {
   opts = opts || {};
   const host = esc(opts.host || 'dxastxra.rest');
-  const ip = esc(opts.ip || '—');
+  const ip = esc(opts.ip || '\u2014');
   const pathName = esc(opts.path || '');
 
   return `<!doctype html>
@@ -128,7 +118,7 @@ function page(opts) {
 
   <div class="container">
     <div id="view-home">
-      <div class="crest">${CREST}</div>
+      <div class="crest"><img src="${SCHOOL_LOGO}" class="schoolLogo" alt="Broward County Public Schools"></div>
       <img src="/static/media/blocked.svg" alt="Blocked" width="180" height="138">
       <h1 class="title">Content Blocked</h1>
       <div class="subtitle">Access to <span class="subtitleEmphasis">${host}</span> has been blocked</div>
@@ -136,7 +126,7 @@ function page(opts) {
     </div>
 
     <div id="view-detail" class="hidden">
-      <div class="crest">${CREST}</div>
+      <div class="crest"><img src="${SCHOOL_LOGO}" class="schoolLogo" alt="Broward County Public Schools"></div>
       <h1 class="title" style="margin-top:0">This website has been blocked</h1>
       <div class="subtitle" style="margin-top:6px"><span class="link">Internet Usage Policy</span></div>
       <table class="detailTable">
@@ -147,9 +137,22 @@ function page(opts) {
         <tr><td>Application/Category</td><td>${CATEGORY}</td></tr>
         <tr><td>Your IP</td><td>${ip}</td></tr>
       </table>
-      <div class="downvoteText">If you believe this site has been incorrectly blocked,<br>
+      <div class="downvoteText" id="reportRow">If you believe this site has been incorrectly blocked,<br>
         you can <span class="link" id="report">report it to your administrator</span></div>
-      <div class="backrow"><div class="button button-light" id="back" style="display:inline-flex">Back</div></div>
+
+      <div class="bypassContainer hidden" id="bypass">
+        <div class="bypassTitle">Enter bypass code</div>
+        <div class="bypassContents">
+          <div class="bypassRow">
+            <input class="bypassInput" id="code" type="text" autocomplete="off" spellcheck="false"
+                   inputmode="latin" maxlength="32" placeholder="Bypass code">
+            <button class="button" id="go">Unblock</button>
+          </div>
+          <div class="infoText" id="note"></div>
+        </div>
+      </div>
+
+      <div class="backrow"><div class="button button-light" id="back">Back</div></div>
     </div>
   </div>
 </div>
@@ -158,13 +161,46 @@ function page(opts) {
 (function(){
   var home=document.getElementById('view-home'),detail=document.getElementById('view-detail');
   document.getElementById('why').addEventListener('click',function(){home.className='hidden';detail.className='';});
-  document.getElementById('back').addEventListener('click',function(){detail.className='hidden';home.className='';});
-
-  /* The way through. Assembled at runtime so no markup, source view or text
-     scrape finds the app path sitting next to the word "blocked". */
-  document.getElementById('report').addEventListener('click',function(){
-    location.replace(String.fromCharCode(47,118,50));
+  document.getElementById('back').addEventListener('click',function(){
+    detail.className='hidden';home.className='';
+    document.getElementById('bypass').className='bypassContainer hidden';
+    document.getElementById('reportRow').className='downvoteText';
+    document.getElementById('note').textContent='';
   });
+
+  var input=document.getElementById('code'),note=document.getElementById('note'),go=document.getElementById('go');
+  document.getElementById('report').addEventListener('click',function(){
+    document.getElementById('reportRow').className='hidden';
+    document.getElementById('bypass').className='bypassContainer';
+    input.focus();
+  });
+
+  function submit(){
+    var v=String(input.value||'').trim();
+    if(!v) return;
+    go.disabled=true; note.className='infoText'; note.textContent='Checking...';
+    fetch('/__entry',{method:'POST',credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({code:v})})
+      .then(function(r){return r.ok?r.json().then(function(j){return {ok:true,j:j};})
+                                  :r.json().catch(function(){return {};}).then(function(j){return {ok:false,j:j};});})
+      .then(function(res){
+        if(res.ok){
+          note.className='infoText successText'; note.textContent='Code accepted.';
+          setTimeout(function(){ location.replace(res.j && res.j.next ? res.j.next : '/'); },300);
+        } else {
+          input.className='bypassInput bypassInputError';
+          note.className='infoText errorText'; note.textContent='The code you entered is invalid.';
+          go.disabled=false;
+        }
+      })
+      .catch(function(){
+        note.className='infoText errorText'; note.textContent='Try again.';
+        go.disabled=false;
+      });
+  }
+  go.addEventListener('click',submit);
+  input.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); submit(); } });
+  input.addEventListener('input',function(){ input.className='bypassInput'; });
 
   /* A kid who opens devtools on a block page is about to start poking. */
   document.addEventListener('contextmenu',function(e){e.preventDefault();},true);
@@ -177,9 +213,10 @@ function page(opts) {
     if(m&&(k==='u'||k==='s'||k==='p'))return stop(e);
   },true);
 
-  /* Docked devtools steal width or height from the viewport. When that happens
-     the page stops being a page and becomes a dead notice. */
-  var dead=false;
+  /* Docked devtools steal width or height from the viewport. Three ticks in a
+     row, wide margins, so a small window or a zoomed UI is never mistaken for
+     an inspector. */
+  var strikes=0,dead=false;
   function wipe(){
     if(dead)return;dead=true;
     document.documentElement.innerHTML='<body style="margin:0;height:100vh;display:flex;'+
@@ -190,9 +227,10 @@ function page(opts) {
       '</div></body>';
   }
   setInterval(function(){
-    if(Math.abs(window.outerWidth-window.innerWidth)>190)return wipe();
-    if(Math.abs(window.outerHeight-window.innerHeight)>210)return wipe();
-  },700);
+    var dw=Math.abs(window.outerWidth-window.innerWidth);
+    var dh=Math.abs(window.outerHeight-window.innerHeight);
+    if(dw>260||dh>300){ strikes++; if(strikes>=3) wipe(); } else { strikes=0; }
+  },1000);
 })();
 </script>
 </body>
@@ -204,11 +242,12 @@ function clientIp(req) {
   const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
   if (fwd) return fwd.replace(/^::ffff:/, '');
   const raw = (req.socket && (req.socket.remoteAddress || '')) || '';
-  return raw.replace(/^::ffff:/, '') || '—';
+  return raw.replace(/^::ffff:/, '') || '\u2014';
 }
 
+/* Whatever host the request arrived on. A new domain needs no code change. */
 function requestHost(req) {
-  const h = String(req.headers['x-forwarded-host'] || req.headers.host || 'dxastxra.rest').split(',')[0].trim();
+  const h = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
   return h.replace(/:\d+$/, '') || 'dxastxra.rest';
 }
 

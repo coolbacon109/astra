@@ -19,6 +19,7 @@ const http = require('http');
 const net = require('net');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const { spawn } = require('child_process');
 
 const ROOT = __dirname;
@@ -31,6 +32,80 @@ const V2_RETRIES = 40;
 const CLEVER_FILE = path.join(ROOT, 'clever-cloak', 'Clever.html');
 const FRONT_DIR = path.join(ROOT, 'front');
 const blockedPage = require('./front/blocked');
+
+/* ------------------------------------------------------------------ */
+/* Entry code                                                          */
+/*                                                                     */
+/* The app lives behind one code. Without it every path except the     */
+/* block page and its artwork answers with the block page, so typing   */
+/* /h, /v2 or /login guesses nothing. The code is generated once, kept  */
+/* outside the repo, and can be overridden with ASTRA_ENTRY_CODE.      */
+/* ------------------------------------------------------------------ */
+
+const ENTRY_COOKIE = 'astra_entry';
+
+function entryFilePath() {
+  const base = process.env.ASTRA_DATA_DIR || process.env.DATA_DIR || path.join(ROOT, 'data');
+  return path.join(base, 'entry-code.txt');
+}
+
+function loadEntryCode() {
+  const fromEnv = String(process.env.ASTRA_ENTRY_CODE || '').trim();
+  if (fromEnv) return fromEnv.toUpperCase();
+  const file = entryFilePath();
+  try {
+    const existing = fs.readFileSync(file, 'utf8').trim();
+    if (existing) return existing.toUpperCase();
+  } catch (e) {}
+  const code = crypto.randomBytes(5).toString('hex').slice(0, 10).toUpperCase();
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, code + '\n', { mode: 0o600 });
+  } catch (e) {
+    console.log('[front] could not persist entry code: ' + e.message);
+  }
+  return code;
+}
+
+const ENTRY_CODE = loadEntryCode();
+const ENTRY_TOKEN = crypto.createHmac('sha256', ENTRY_CODE)
+  .update('astra-front-entry')
+  .digest('base64url');
+
+function cookieValue(req, name) {
+  const raw = String(req.headers.cookie || '');
+  const m = raw.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]+)'));
+  return m ? m[1] : '';
+}
+
+/* A live session counts too: v2 verifies it for real, and this gate is only
+ * about not showing the app to strangers. */
+function hasEntry(req) {
+  if (cookieValue(req, ENTRY_COOKIE) === ENTRY_TOKEN) return true;
+  return Boolean(cookieValue(req, 'astra_session'));
+}
+
+function entryCookie(req) {
+  const secure = req.headers['x-forwarded-proto'] === 'https' || Boolean(req.socket && req.socket.encrypted);
+  return [
+    ENTRY_COOKIE + '=' + ENTRY_TOKEN,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    'Max-Age=31536000',
+    secure ? 'Secure' : ''
+  ].filter(Boolean).join('; ');
+}
+
+/* Paths that never need the code: the block page itself and its files. */
+function isOpenPath(p) {
+  if (p === '/' || p === '/index.html' || p === '/clever' || p === '/clever/') return true;
+  if (p === '/favicon.svg' || p === '/robots.txt' || p === '/front-health') return true;
+  if (p.startsWith('/static/media/')) return true;
+  if (p.startsWith('/static/fonts/')) return true;
+  if (p.startsWith('/.well-known/')) return true;
+  return false;
+}
 
 /* ------------------------------------------------------------------ */
 /* /clever: the saved Clever page with its asset paths lifted to the   */
@@ -105,7 +180,7 @@ function sendSimple(res, code, msg) {
 
 /* static files for the block page: fixed set, no directory walk */
 function serveFrontFile(file, res) {
-  const types = { '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+  const types = { '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff' };
   fs.readFile(file, (e, buf) => {
     if (e) return sendSimple(res, 404, 'not found');
     res.writeHead(200, {
@@ -114,6 +189,19 @@ function serveFrontFile(file, res) {
     });
     res.end(buf);
   });
+}
+
+/* The block page, served for the root and for anything the caller has not
+ * earned. Same bytes either way, so a probe cannot tell the domain from a
+ * path that exists. */
+function serveBlocked(req, res, pathname) {
+  const body = blockedPage.page({
+    host: blockedPage.requestHost(req),
+    ip: blockedPage.clientIp(req),
+    path: pathname && pathname !== '/' ? pathname : ''
+  });
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(body);
 }
 
 /* Shown only if the app really is not up after the retries. It keeps the Clever
@@ -205,29 +293,63 @@ const server = http.createServer((req, res) => {
     return res.end('astra front ok');
   }
 
-  /* the front door: a filter block page, so the bare domain reads as a site the
-   * school already stopped. the report link on the detail view opens the app. */
-  if (p === '/' || p === '/index.html' || p === '/clever' || p === '/clever/') {
-    try {
-      const body = blockedPage.page({
-        host: blockedPage.requestHost(req),
-        ip: blockedPage.clientIp(req),
-        path: p === '/' ? '' : p
+  /* the only way in: post the code, get a year-long cookie */
+  if (p === '/__entry') {
+    if (req.method !== 'POST') return sendSimple(res, 405, 'Method not allowed');
+    let body = '';
+    let tooBig = false;
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 2048) { tooBig = true; req.destroy(); }
+    });
+    req.on('end', () => {
+      if (tooBig || res.writableEnded) return;
+      let code = '';
+      try {
+        const parsed = JSON.parse(body || '{}');
+        code = String(parsed.code || '').trim();
+      } catch (e) {
+        const m = /(?:^|&)code=([^&]*)/.exec(body);
+        code = m ? decodeURIComponent(m[1].replace(/\+/g, ' ')).trim() : '';
+      }
+      const given = code.toUpperCase();
+      const a = Buffer.from(given.padEnd(64, '\0').slice(0, 64));
+      const b = Buffer.from(ENTRY_CODE.padEnd(64, '\0').slice(0, 64));
+      const ok = given.length > 0 && crypto.timingSafeEqual(a, b);
+      res.writeHead(ok ? 200 : 401, {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+        ...(ok ? { 'set-cookie': entryCookie(req) } : {})
       });
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-      return res.end(body);
-    } catch (e) {
-      return sendSimple(res, 500, 'page missing');
+      res.end(JSON.stringify(ok ? { ok: true, next: '/v2' } : { ok: false }));
+    });
+    return;
+  }
+
+  /* Everything past the block page needs the code or a live session. A typed
+   * /h, /v2 or /login guesses nothing: all of them answer with the same
+   * blocked notice, from the same bytes. */
+  if (!isOpenPath(p) && !hasEntry(req)) {
+    return serveBlocked(req, res, p);
+  }
+
+  /* the front door */
+  if (isOpenPath(p)) {
+    if (p === '/favicon.svg') return serveFrontFile(path.join(FRONT_DIR, 'favicon.svg'), res);
+    if (p.startsWith('/static/media/')) {
+      return serveFrontFile(path.join(FRONT_DIR, 'static', 'media', path.basename(p)), res);
+    }
+    if (p.startsWith('/static/fonts/')) {
+      return serveFrontFile(path.join(FRONT_DIR, 'static', 'fonts', path.basename(p)), res);
     }
   }
 
-  /* artwork for the block page, served from this host so the page makes no
-   * third-party request at all */
-  if (p === '/favicon.svg') {
-    return serveFrontFile(path.join(FRONT_DIR, 'favicon.svg'), res);
-  }
-  if (p.startsWith('/static/media/')) {
-    return serveFrontFile(path.join(FRONT_DIR, 'static', 'media', path.basename(p)), res);
+  if (p === '/' || p === '/index.html' || p === '/clever' || p === '/clever/') {
+    try {
+      return serveBlocked(req, res, p);
+    } catch (e) {
+      return sendSimple(res, 500, 'page missing');
+    }
   }
 
   /* no landing page: "Help" on the Clever page and any old /astra link go
