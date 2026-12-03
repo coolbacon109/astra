@@ -264,28 +264,37 @@ export async function mount(container, ctx) {
     const rolesHtml = Array.isArray(u.visualRoles) && u.visualRoles.length
       ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">${u.visualRoles.map((r) => `<span style="padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;background:color-mix(in srgb,${ctx.escapeHtml(r.color || '#818cf8')} 18%,transparent);border:1px solid color-mix(in srgb,${ctx.escapeHtml(r.color || '#818cf8')} 45%,transparent);color:${ctx.escapeHtml(r.color || 'var(--bright-text)')};">${ctx.escapeHtml(r.name)}</span>`).join('')}</div>`
       : '';
+    const statusText = u.online ? 'Online' : 'Offline';
     ctx.openModal(`
       <div class="chat-profile-banner" style="${bannerStyle}"></div>
-      <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:-28px;margin-bottom:6px;">
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:-30px;margin-bottom:6px;">
         <div style="padding:3px;border-radius:50%;background:var(--bg-1-base);">
-          ${renderAvatarHtml({ size: 64, name: cleanDisplay(u), avatar: u.avatar, decoration: u.decoration, showDot: true, online: u.online, uid: 'card_' + u.username })}
+          ${renderAvatarHtml({ size: 68, name: cleanDisplay(u), avatar: u.avatar, decoration: u.decoration, showDot: true, online: u.online, uid: 'card_' + u.username })}
         </div>
-        <button type="button" class="tb-icon-btn" id="mClose">${CLOSE_SVG}</button>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(255,255,255,0.06);border:1px solid var(--border-4);color:${u.online ? '#4ade80' : 'var(--text-muted)'};">${statusText}</span>
+          <button type="button" class="tb-icon-btn" id="mClose">${CLOSE_SVG}</button>
+        </div>
       </div>
       <div>
         <div style="font-size:18px;font-weight:800;color:var(--bright-text);">${ctx.escapeHtml(cleanDisplay(u))}</div>
-        <div style="font-size:12px;color:var(--text-muted);">@${ctx.escapeHtml(u.username)}${u.role === 'admin' ? ' · Admin' : u.isBot ? ' · Bot' : ''}</div>
-        ${u.customStatus ? `<div style="margin-top:4px;font-size:12px;color:var(--accent);font-weight:600;">${ctx.escapeHtml(u.customStatus)}</div>` : ''}
+        <div style="font-size:12px;color:var(--text-muted);">@${ctx.escapeHtml(u.username)}${u.role === 'admin' ? ' · Admin' : u.isBot ? ' · Verified Bot' : ''}</div>
+        ${u.customStatus ? `<div style="margin-top:6px;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--bg-2-base);border:1px solid var(--border-4);font-size:12px;color:var(--bright-text);">${ctx.escapeHtml(u.customStatus)}</div>` : ''}
         ${rolesHtml}
       </div>
-      ${u.bio ? `<div style="padding:10px 12px;border-radius:10px;background:var(--bg-2-base);border:1px solid var(--border-4);font-size:12.5px;color:var(--text);line-height:1.45;">${ctx.escapeHtml(u.bio)}</div>` : ''}
-      ${decoMeta && decoMeta.id ? `<div style="font-size:11.5px;color:var(--text-muted);">Decoration: <strong style="color:var(--bright-text);">${ctx.escapeHtml(decoMeta.label)}</strong></div>` : ''}
-      <div style="display:flex;gap:8px;margin-top:6px;">
+      <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;background:var(--bg-2-base);border:1px solid var(--border-4);">
+        <div>
+          <div style="font-size:10.5px;font-weight:700;color:var(--text-muted);margin-bottom:2px;">About Me</div>
+          <div style="font-size:12.5px;color:var(--text);line-height:1.45;">${ctx.escapeHtml(u.bio || 'No bio set yet.')}</div>
+        </div>
+        ${decoMeta && decoMeta.id ? `<div style="padding-top:6px;border-top:1px solid var(--border-4);font-size:11.5px;color:var(--text-muted);">Avatar Decoration: <strong style="color:var(--bright-text);">${ctx.escapeHtml(decoMeta.label)}</strong></div>` : ''}
+      </div>
+      <div style="display:flex;gap:8px;margin-top:4px;">
         ${isMe
           ? `<button type="button" class="btn btn-accent" id="uCardEdit" style="flex:1;justify-content:center;">Edit My Profile</button>`
           : `
             <button type="button" class="btn" id="uCardPing" style="flex:1;justify-content:center;">Ping @${ctx.escapeHtml(u.username)}</button>
-            ${!u.isBot ? `<button type="button" class="btn btn-accent" id="uCardDm" style="flex:1;justify-content:center;">Message</button>` : ''}
+            ${!u.isBot ? `<button type="button" class="btn btn-accent" id="uCardDm" style="flex:1;justify-content:center;">Direct Message</button>` : ''}
           `}
       </div>
     `);
@@ -341,10 +350,14 @@ export async function mount(container, ctx) {
       </div>
 
       <div>
-        <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:4px;">Profile Banner</label>
-        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:6px;">
+        <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:4px;">Profile Banner (Preset, Upload, or GIF URL)</label>
+        <div class="chat-profile-banner" id="epBannerPreview" style="margin:0 0 8px;border-radius:10px;height:56px;${draftBanner ? (draftBanner.startsWith('linear-gradient') ? `background:${draftBanner};` : `background-image:url('${ctx.escapeHtml(draftBanner)}');`) : ''}"></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;">
           ${BANNER_PRESETS.map((g) => `<button type="button" class="chat-banner-swatch ${draftBanner === g ? 'active' : ''}" data-pick-banner="${ctx.escapeHtml(g)}" style="background:${g};"></button>`).join('')}
+          <input type="file" id="epBannerFile" accept="image/*" style="display:none;" />
+          <button type="button" class="btn" id="epUploadBannerBtn" style="height:24px;padding:0 9px;font-size:11px;">Upload Banner</button>
         </div>
+        <input type="text" class="field-input" id="epBannerUrl" placeholder="Or paste banner image / GIF URL (Discord, Tenor, Giphy)..." value="${ctx.escapeHtml(draftBanner && !draftBanner.startsWith('data:') && !draftBanner.startsWith('linear-gradient') ? draftBanner : '')}" style="height:30px;font-size:11.5px;" />
       </div>
 
       <div>
@@ -396,11 +409,54 @@ export async function mount(container, ctx) {
       };
       reader.readAsDataURL(f);
     });
+    const refreshBannerPreview = () => {
+      const bp = document.getElementById('epBannerPreview');
+      if (!bp) return;
+      if (!draftBanner) { bp.style.background = ''; bp.style.backgroundImage = ''; return; }
+      if (draftBanner.startsWith('linear-gradient')) {
+        bp.style.backgroundImage = '';
+        bp.style.background = draftBanner;
+      } else {
+        bp.style.background = '#12121a';
+        bp.style.backgroundImage = `url("${draftBanner}")`;
+      }
+    };
     document.querySelectorAll('[data-pick-banner]').forEach((b) => {
       b.onclick = () => {
         draftBanner = b.dataset.pickBanner;
+        const urlEl = document.getElementById('epBannerUrl');
+        if (urlEl) urlEl.value = '';
         document.querySelectorAll('[data-pick-banner]').forEach((x) => x.classList.toggle('active', x === b));
+        refreshBannerPreview();
       };
+    });
+    document.getElementById('epUploadBannerBtn')?.addEventListener('click', () => document.getElementById('epBannerFile')?.click());
+    document.getElementById('epBannerUrl')?.addEventListener('input', (e) => {
+      draftBanner = e.target.value.trim() || BANNER_PRESETS[0];
+      document.querySelectorAll('[data-pick-banner]').forEach((x) => x.classList.remove('active'));
+      refreshBannerPreview();
+    });
+    document.getElementById('epBannerFile')?.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 600;
+          canvas.height = 180;
+          const c2 = canvas.getContext('2d');
+          const scale = Math.max(600 / img.width, 180 / img.height);
+          const w = img.width * scale;
+          const h = img.height * scale;
+          c2.drawImage(img, (600 - w) / 2, (180 - h) / 2, w, h);
+          draftBanner = canvas.toDataURL('image/webp', 0.86);
+          refreshBannerPreview();
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(f);
     });
     document.querySelectorAll('[data-pick-deco]').forEach((b) => {
       b.onclick = () => {
