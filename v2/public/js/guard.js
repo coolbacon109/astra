@@ -70,33 +70,11 @@ function onContextMenu(e) {
   return false;
 }
 
-function toolsOpen() {
-  // A window that reports no outer size has nothing to compare with, so it is
-  // left alone. A docked tools window takes a real bite out of the viewport;
-  // browser chrome alone never comes close to this.
-  const ow = window.outerWidth || 0;
-  const oh = window.outerHeight || 0;
-  if (!ow || !oh) return false;
-  const wGap = ow - window.innerWidth;
-  const hGap = oh - window.innerHeight;
-  return wGap > 220 || hGap > 220;
-}
-
-function tick() {
-  if (toolsOpen()) {
-    strikes += 1;
-    if (strikes >= 2) raiseShield();
-  } else {
-    strikes = 0;
-  }
-}
-
 export function arm() {
   if (armed) return;
   armed = true;
   document.addEventListener('keydown', onKeyDown, true);
   document.addEventListener('contextmenu', onContextMenu, true);
-  watchTimer = setInterval(tick, 900);
 }
 
 export function disarm() {
