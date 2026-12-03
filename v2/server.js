@@ -8521,6 +8521,38 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (pathname === '/api/games/play') {
+    if (!sessionUser) {
+      return sendJson(res, 401, { ok: false, error: 'login required' });
+    }
+    const rawTarget = (reqUrl.searchParams.get('url') || '').trim();
+    let parsed;
+    try { parsed = new URL(rawTarget); } catch { return sendJson(res, 400, { ok: false, error: 'invalid url' }); }
+    if (!['https:', 'http:'].includes(parsed.protocol) || !/^(gn-math\.github\.io|cdn\.jsdelivr\.net|raw\.githubusercontent\.com)$/i.test(parsed.hostname)) {
+      return sendJson(res, 403, { ok: false, error: 'host not allowed' });
+    }
+    try {
+      const gr = await fetch(parsed.href, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!gr.ok) return sendJson(res, 502, { ok: false, error: `Upstream ${gr.status}` });
+      let html = await gr.text();
+      html = html.replace(/<script[^>]*googletagmanager\.com\/gtag\/js[^>]*><\/script>\s*<script>[\s\S]*?gtag\([\s\S]*?<\/script>/gi, '');
+      if (!/<base\s/i.test(html)) {
+        const baseDir = parsed.href.replace(/[^/]*$/, '');
+        html = html.replace(/<head([^>]*)>/i, `<head$1><base href="${baseDir}">`);
+      }
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'private, max-age=300'
+      });
+      return res.end(html);
+    } catch (e) {
+      return sendJson(res, 502, { ok: false, error: e.message || 'Failed to load game' });
+    }
+  }
+
   if (pathname === '/api/games') {
     if (!sessionUser) {
       return sendJson(res, 401, { ok: false, error: 'login required' });

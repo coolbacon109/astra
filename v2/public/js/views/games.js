@@ -39,7 +39,33 @@ export async function mount(container, ctx) {
 
   function openGame(g) {
     if (!g || !g.url) return;
-    ctx.openExternalUrl(gameUrl(g), { title: g.name || 'Game' });
+    const targetUrl = gameUrl(g);
+    const directSrc = `/api/games/play?url=${encodeURIComponent(targetUrl)}`;
+    ctx.openModal(`
+      <div class="modal-head">
+        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(g.name || 'Game')}</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="btn" id="gpProxyBtn" style="height:28px;padding:0 10px;font-size:11.5px;">Open in Proxy</button>
+          <button type="button" class="btn btn-accent" id="gpFullBtn" style="height:28px;padding:0 10px;font-size:11.5px;">Fullscreen</button>
+          <button type="button" class="tb-icon-btn" id="gpCloseBtn">✕</button>
+        </div>
+      </div>
+      <div style="width:100%;height:72vh;background:#000;border-radius:12px;overflow:hidden;border:1px solid var(--border-3);">
+        <iframe id="gpFrame" src="${directSrc}" allow="autoplay; fullscreen; gamepad; pointer-lock" allowfullscreen style="width:100%;height:100%;border:none;"></iframe>
+      </div>
+    `, (card) => {
+      card.style.maxWidth = '960px';
+      card.style.width = '94vw';
+      const frame = card.querySelector('#gpFrame');
+      card.querySelector('#gpCloseBtn').onclick = ctx.closeModal;
+      card.querySelector('#gpFullBtn').onclick = () => {
+        try { frame.requestFullscreen?.(); } catch {}
+      };
+      card.querySelector('#gpProxyBtn').onclick = () => {
+        ctx.closeModal();
+        ctx.openExternalUrl(targetUrl, { title: g.name || 'Game', engineOverride: 'scramjet' });
+      };
+    });
   }
 
   let visibleLimit = 120;
