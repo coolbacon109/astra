@@ -7778,10 +7778,11 @@ const server = http.createServer(async (req, res) => {
       const model = String(body.model || serverConfig.openrouterModel || 'nvidia/nemotron-3.5-super-vl:free').trim();
       const MODEL_LABELS = {
         'nvidia/nemotron-3.5-super-vl:free': 'Nemotron 3.5 VL',
-        'google/gemma-3-27b-it:free': 'Gemma 3 27B',
-        'deepseek/deepseek-chat-v3-0324:free': 'DeepSeek V3',
-        'meta-llama/llama-3.3-70b-instruct:free': 'Llama 3.3 70B',
-        'qwen/qwen3-32b:free': 'Qwen 3 32B'
+        'google/gemma-4-31b-it:free': 'Gemma 4 31B',
+        'nvidia/nemotron-3-ultra-550b-a55b:free': 'Nemotron 3 Ultra 550B',
+        'nvidia/nemotron-3.5-lightning:free': 'Nemotron 3.5 Lightning',
+        'google/gemma-4-26b-a4b-it:free': 'Gemma 4 26B',
+        'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free': 'Nemotron 3 Omni'
       };
       const modelLabel = MODEL_LABELS[model] || model.replace(/:free$/i, '').split('/').pop() || 'Astra AI';
       const mode = String(body.mode || 'balanced').trim();
@@ -7829,22 +7830,39 @@ const server = http.createServer(async (req, res) => {
         messages.push({ role: 'user', content: prompt });
       }
 
-      const upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey}`,
-          'HTTP-Referer': 'https://astra.local',
-          'X-Title': 'Astra'
-        },
-        body: JSON.stringify({
-          model,
-          messages,
-          max_tokens: 1500
-        }),
-        signal: AbortSignal.timeout(35000)
-      });
-      const data = await upstream.json().catch(() => null);
+      const callOpenRouter = async (targetModel) => {
+        const up = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`,
+            'HTTP-Referer': 'https://astra.local',
+            'X-Title': 'Astra'
+          },
+          body: JSON.stringify({
+            model: targetModel,
+            messages,
+            max_tokens: 1500
+          }),
+          signal: AbortSignal.timeout(35000)
+        });
+        const d = await up.json().catch(() => null);
+        return { upstream: up, data: d };
+      };
+
+      let { upstream, data } = await callOpenRouter(model);
+      if (!upstream.ok && [400, 402, 404, 429, 503].includes(upstream.status)) {
+        const fallbacks = ['nvidia/nemotron-3.5-super-vl:free', 'google/gemma-4-31b-it:free', 'nvidia/nemotron-3.5-lightning:free'];
+        for (const fb of fallbacks) {
+          if (fb === model) continue;
+          const retry = await callOpenRouter(fb);
+          if (retry.upstream.ok && retry.data) {
+            upstream = retry.upstream;
+            data = retry.data;
+            break;
+          }
+        }
+      }
       if (!upstream.ok || !data) {
         return sendJson(res, upstream.status >= 400 ? upstream.status : 502, {
           ok: false,
