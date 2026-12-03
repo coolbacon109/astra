@@ -296,6 +296,15 @@ export function playTrack(track, pushToQueue = true) {
   audioEl.currentTime = 0;
   audioEl.play().catch(() => {});
   emit();
+  clearTimeout(window.__astraAudioWatchdog);
+  window.__astraAudioWatchdog = setTimeout(() => {
+    if (currentTrack && currentTrack.id === track.id && playbackStatus === 'loading' && !track._retriedSc && (track.title || track.artist)) {
+      track._retriedSc = true;
+      const fp = new URLSearchParams({ title: track.title || '', artist: track.artist || '', force: '1', prefer: 'sc' });
+      audioEl.src = `/api/music/audio/${encodeURIComponent(track.id)}?${fp.toString()}`;
+      audioEl.play().catch(() => {});
+    }
+  }, 5500);
   // Pre-warm the next track in queue so Next / auto-advance starts instantly
   const nextItem = queue.length > 1 ? queue[(queueIndex + 1) % queue.length] : null;
   if (nextItem && nextItem.id && nextItem.id !== track.id) {

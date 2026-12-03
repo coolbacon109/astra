@@ -225,30 +225,41 @@ async function resolveMusicAudioStreamUrl(videoId, forceRefresh = false, meta = 
       entry = await resolveSoundCloudStreamByQuery(q, cid);
     }
 
-    // Tier 1: @distube/ytdl-core HTTP 206 stream (primary Achroma method)
-    if (!entry) try {
-      const ytdl = await getYtdlInstance();
-      const info = await ytdl.getInfo(`https://www.youtube.com/watch?v=${cleanId}`);
-      const audioFmts = (info.formats || []).filter((f) => f && f.hasAudio && !f.hasVideo && f.url);
-      const mp4Fmts = audioFmts.filter((f) => /audio\/mp4/i.test(f.mimeType || '')).sort((a, b) => (b.audioBitrate || 0) - (a.audioBitrate || 0));
-      const chosen = mp4Fmts[0] || audioFmts.sort((a, b) => (b.audioBitrate || 0) - (a.audioBitrate || 0))[0] || (info.formats || []).find((f) => f && f.hasAudio && f.url);
-      if (chosen && chosen.url) {
-        entry = {
+    if (!entry) {
+      // Parallel fast race: SoundCloud progressive MP3 + ytdl-core (4s cap) + Invidious (2.5s cap)
+      const candidates = [];
+      if (meta.title || meta.artist) {
+        candidates.push((async () => {
+          const cid = await getSoundCloudClientId();
+          const q = `${meta.title || ''} ${meta.artist || ''}`.trim();
+          const sc = await resolveSoundCloudStreamByQuery(q, cid);
+          if (!sc || !sc.url) throw new Error('no sc');
+          return sc;
+        })());
+      }
+      candidates.push((async () => {
+        const ytdl = await getYtdlInstance();
+        const info = await Promise.race([
+          ytdl.getInfo(`https://www.youtube.com/watch?v=${cleanId}`),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('ytdl timeout')), 4200))
+        ]);
+        const audioFmts = (info.formats || []).filter((f) => f && f.hasAudio && !f.hasVideo && f.url);
+        const mp4Fmts = audioFmts.filter((f) => /audio\/mp4/i.test(f.mimeType || '')).sort((a, b) => (b.audioBitrate || 0) - (a.audioBitrate || 0));
+        const chosen = mp4Fmts[0] || audioFmts.sort((a, b) => (b.audioBitrate || 0) - (a.audioBitrate || 0))[0] || (info.formats || []).find((f) => f && f.hasAudio && f.url);
+        if (!chosen || !chosen.url) throw new Error('no ytdl fmt');
+        return {
           url: chosen.url,
           mime: String(chosen.mimeType || 'audio/mp4').split(';')[0].trim(),
           contentLength: chosen.contentLength ? Number(chosen.contentLength) : 0,
           expiresAt: Date.now() + 25 * 60 * 1000
         };
-      }
-    } catch {}
-
-    // Tier 2: Live healthy Invidious audio fallback (parallel race so cloud IPs don't stall 14s)
-    if (!entry) {
-      const hosts = await getLiveInvidiousHosts();
-      try {
-        entry = await Promise.any(hosts.slice(0, 4).map(async (h) => {
+      })());
+      candidates.push((async () => {
+        const hosts = await getLiveInvidiousHosts();
+        if (!hosts.length) throw new Error('no invidious');
+        return Promise.any(hosts.slice(0, 4).map(async (h) => {
           const ac = new AbortController();
-          const t = setTimeout(() => ac.abort(), 2800);
+          const t = setTimeout(() => ac.abort(), 2500);
           try {
             const vr = await fetch(`${h}/api/v1/videos/${encodeURIComponent(cleanId)}`, { signal: ac.signal });
             if (!vr.ok) throw new Error('bad status');
@@ -266,14 +277,10 @@ async function resolveMusicAudioStreamUrl(videoId, forceRefresh = false, meta = 
             clearTimeout(t);
           }
         }));
+      })());
+      try {
+        entry = await Promise.any(candidates);
       } catch {}
-    }
-
-    // Tier 3: SoundCloud progressive MP3 match using song title + artist
-    if (!entry && (meta.title || meta.artist)) {
-      const cid = await getSoundCloudClientId();
-      const q = `${meta.title || ''} ${meta.artist || ''}`.trim();
-      entry = await resolveSoundCloudStreamByQuery(q, cid);
     }
   }
 
@@ -6233,11 +6240,11 @@ const server = http.createServer(async (req, res) => {
         if (req.headers.range) {
           upHeaders.Range = req.headers.range;
         }
-        const upReq = (parsedUp.protocol === 'https:' ? https : http).get(targetUrl, { headers: upHeaders }, async (upRes) => {
+        const upReq = (parsedUp.protocol === 'https:' ? https : http).get(targetUrl, { headers: upHeaders, timeout: 7000 }, async (upRes) => {
           if ((upRes.statusCode === 403 || upRes.statusCode === 410) && !retried) {
             upRes.resume();
             try {
-              const fresh = await resolveMusicAudioStreamUrl(trackId, true, meta);
+              const fresh = await resolveMusicAudioStreamUrl(trackId, true, { ...meta, prefer: 'sc' });
               return streamFromUpstream(fresh.url, true);
             } catch (err) {
               if (!res.headersSent) return sendJson(res, 502, { ok: false, error: err.message });
@@ -6254,6 +6261,9 @@ const server = http.createServer(async (req, res) => {
           if (upRes.headers['content-range']) outHeaders['Content-Range'] = upRes.headers['content-range'];
           res.writeHead(upRes.statusCode || 200, outHeaders);
           upRes.pipe(res);
+        });
+        upReq.on('timeout', () => {
+          try { upReq.destroy(new Error('Audio upstream timeout')); } catch {}
         });
         upReq.on('error', (err) => {
           if (!res.headersSent) sendJson(res, 502, { ok: false, error: err.message || 'Audio stream error' });
@@ -8812,7 +8822,14 @@ server.on('upgrade', (req, socket, head) => {
       bareServer.routeUpgrade(req, socket, head);
       return;
     }
-    const reqUrl = new URL(req.url, `http://127.0.0.1:${PORT}`);
+    let reqUrl;
+    try {
+      reqUrl = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
+    } catch {
+      socket.write('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
     if (reqUrl.pathname === '/wisp' || reqUrl.pathname === '/wisp/') {
       if (req.url === '/wisp') req.url = '/wisp/';
       // Wisp is a raw TCP tunnel. Same rule as /bare/: no session, no tunnel.
