@@ -172,6 +172,13 @@ const server = http.createServer((req, res) => {
   const p = u.pathname;
   const search = u.search || '';
 
+  // v2 sets these on everything it answers; this router answers the front door
+  // and the landing, so it must not be the one hop that ships bare.
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
+
   if (p === '/front-health') {
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
     return res.end('astra front ok');
