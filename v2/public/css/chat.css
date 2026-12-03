@@ -420,6 +420,15 @@
   height: 100%;
   display: block;
 }
+.chat-deco-discord-img {
+  position: absolute;
+  inset: -16%;
+  width: 132%;
+  height: 132%;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 2;
+}
 .chat-av-status-dot {
   position: absolute;
   right: -1px;

@@ -3,26 +3,26 @@ let chatWs = null;
 
 const DECORATIONS = [
   { id: '', label: 'None', c1: 'transparent', c2: 'transparent', kind: 'none' },
-  { id: 'dc-phoenix', label: 'Phoenix', c1: '#f97316', c2: '#ef4444', kind: 'flame' },
-  { id: 'dc-flaming-sword', label: 'Flaming Sword', c1: '#fb7185', c2: '#f59e0b', kind: 'flame' },
-  { id: 'dc-akuma', label: 'Akuma', c1: '#dc2626', c2: '#7f1d1d', kind: 'horns' },
-  { id: 'dc-black-hole', label: 'Black Hole', c1: '#a855f7', c2: '#3b82f6', kind: 'orbit' },
-  { id: 'dc-sakura-warrior', label: 'Sakura Warrior', c1: '#f472b6', c2: '#fda4af', kind: 'petals' },
-  { id: 'dc-cat-ears', label: 'Cat Ears', c1: '#f472b6', c2: '#c084fc', kind: 'ears' },
-  { id: 'dc-straw-hat', label: 'Straw Hat', c1: '#facc15', c2: '#ef4444', kind: 'halo' },
-  { id: 'dc-potion', label: 'Potion', c1: '#34d399', c2: '#a855f7', kind: 'spark' },
-  { id: 'dc-ramen', label: 'Ramen', c1: '#fb923c', c2: '#fde047', kind: 'halo' },
-  { id: 'dc-butterflies', label: 'Butterflies', c1: '#38bdf8', c2: '#c084fc', kind: 'petals' },
-  { id: 'dc-bubble-tea', label: 'Bubble Tea', c1: '#f9a8d4', c2: '#fde68a', kind: 'spark' },
-  { id: 'dc-witch-hat', label: 'Witch Hat', c1: '#9333ea', c2: '#f59e0b', kind: 'horns' },
-  { id: 'dc-ufo', label: 'UFO', c1: '#4ade80', c2: '#22d3ee', kind: 'orbit' },
-  { id: 'dc-snowglobe', label: 'Snowglobe', c1: '#bae6fd', c2: '#ffffff', kind: 'spark' },
-  { id: 'dc-rainbow', label: 'Rainbow', c1: '#f43f5e', c2: '#38bdf8', kind: 'rainbow' },
-  { id: 'dc-candlelight', label: 'Candlelight', c1: '#fbbf24', c2: '#fb923c', kind: 'flame' },
-  { id: 'dc-heartbloom', label: 'Heartbloom', c1: '#fb7185', c2: '#f472b6', kind: 'petals' },
-  { id: 'dc-mirage', label: 'Mirage', c1: '#2dd4bf', c2: '#818cf8', kind: 'orbit' },
-  { id: 'dc-firecrackers', label: 'Firecrackers', c1: '#ef4444', c2: '#facc15', kind: 'spark' },
-  { id: 'dc-owlbear', label: 'Owlbear', c1: '#a3e635', c2: '#fbbf24', kind: 'ears' },
+  { id: 'dc-phoenix', label: 'Phoenix', asset: 'a_0e839cd79500e7b68e2bbbed54790c28' },
+  { id: 'dc-flaming-sword', label: 'Flaming Sword', asset: 'a_0f5d6c4dd8ae74662ee9c40722a56cbd' },
+  { id: 'dc-akuma', label: 'Akuma', asset: 'a_1e8cb6070b13f775a41384c84c5a53e1' },
+  { id: 'dc-black-hole', label: 'Black Hole', asset: 'a_6d16b27d9415cafe3b289053644337c4' },
+  { id: 'dc-sakura-warrior', label: 'Sakura Warrior', asset: 'a_7cf09c7e78d6eb35ae354acc1d5cc676' },
+  { id: 'dc-cat-ears', label: 'Cat Ears', asset: 'a_1acbe609daec21fa5b866df9e5a42cb7' },
+  { id: 'dc-straw-hat', label: 'Straw Hat', asset: 'a_3d1e6078b2e4c8865e0ad0f429d651b1' },
+  { id: 'dc-potion', label: 'Magical Potion', asset: 'a_1dbc603c181999b9815cb426dfec71a6' },
+  { id: 'dc-ramen', label: 'Ramen Bowl', asset: 'a_001e956faa73bd0410c455234c62818f' },
+  { id: 'dc-butterflies', label: 'Butterflies', asset: 'a_4cd9ae5a8d103c219eacd3674d7730cd' },
+  { id: 'dc-bubble-tea', label: 'Bubble Tea', asset: 'a_5b1319abfc9f928479b68a73635f591d' },
+  { id: 'dc-witch-hat', label: 'Witch Hat', asset: 'a_5e8abacc7a7454d6b08b5cc84cac1d80' },
+  { id: 'dc-ufo', label: 'UFO', asset: 'a_6fdbddb6229453eac3bbb212edf5cd1c' },
+  { id: 'dc-snowglobe', label: 'Snowglobe', asset: 'a_2ca5fb1ecf0dac410b38d76cb4aae7f9' },
+  { id: 'dc-rainbow', label: 'Hugh Rainbow', asset: 'a_0c0eeb351ae2cf48c6e1eee2cae49d40' },
+  { id: 'dc-candlelight', label: 'Candlelight', asset: 'a_3f29e6edfe1cff43736f644cf1d01278' },
+  { id: 'dc-heartbloom', label: 'Heartbloom', asset: 'a_3e1fc3c7ee2e34e8176f4737427e8f4f' },
+  { id: 'dc-mirage', label: 'Mirage', asset: 'a_6d99f670de3fcee669660fe262e896ea' },
+  { id: 'dc-firecrackers', label: 'Firecrackers', asset: 'a_0f4f1b40921ce680b60007e94427d1f2' },
+  { id: 'dc-owlbear', label: 'Owlbear Cub', asset: 'a_3c5743cedcb72131c58278278a97c143' },
   { id: 'astra-halo', label: 'Astra Halo', c1: '#818cf8', c2: '#38bdf8', kind: 'orbit' },
   { id: 'cyber-neon', label: 'Cyber Neon', c1: '#22d3ee', c2: '#e879f9', kind: 'orbit' },
   { id: 'crimson-flame', label: 'Crimson Flame', c1: '#ef4444', c2: '#f97316', kind: 'flame' },
@@ -38,6 +38,9 @@ const DECO_MAP = new Map(DECORATIONS.map((d) => [d.id, d]));
 function renderDecoOverlay(decoId, uid = '') {
   const d = DECO_MAP.get(decoId || '');
   if (!d || !d.id) return '';
+  if (d.asset) {
+    return `<img class="chat-deco-discord-img" src="https://cdn.discordapp.com/avatar-decoration-presets/${d.asset}.png?size=240&amp;passthrough=true" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='/api/chat/deco-asset?asset=${d.asset}';}else{this.style.display='none';}" alt="" />`;
+  }
   const gid = `dg_${d.id}_${uid}`.replace(/[^a-zA-Z0-9_]/g, '');
   let extra = '';
   if (d.kind === 'ears') {
@@ -434,7 +437,19 @@ export async function mount(container, ctx) {
           ctx.appState.user.avatar = draftAvatar;
           ctx.appState.user.decoration = draftDeco;
           ctx.appState.user.customStatus = customStatus;
+          ctx.appState.user.bio = bio;
+          ctx.appState.user.banner = draftBanner;
           if (displayName) ctx.appState.user.displayName = displayName;
+          try {
+            localStorage.setItem(`astra.profile.${ctx.appState.user.username}`, JSON.stringify({
+              avatar: draftAvatar,
+              decoration: draftDeco,
+              customStatus,
+              bio,
+              banner: draftBanner,
+              displayName
+            }));
+          } catch {}
         }
         syncMeBar();
         renderMembers();
@@ -643,7 +658,7 @@ export async function mount(container, ctx) {
           replyStrip.classList.add('visible');
           chatInput?.focus();
         } else if (act === 'del') {
-          await fetch(`/api/chat/messages?channel=${encodeURIComponent(activeChannel)}&id=${encodeURIComponent(msgId)}`, { method: 'DELETE', credentials: 'same-origin' });
+          await fetch(`/api/chat/messages?channel=${encodeURIComponent(activeChannel)}&messageId=${encodeURIComponent(msgId)}`, { method: 'DELETE', credentials: 'same-origin' });
           messages = messages.filter((x) => x.id !== msgId);
           renderMessages();
         } else if (act === 'pin') {
@@ -773,7 +788,7 @@ export async function mount(container, ctx) {
       try {
         const d = JSON.parse(ev.data);
         const meName = (ctx.appState.user?.username || '').toLowerCase();
-        if (d.type === 'message' && d.message) {
+        if ((d.type === 'message' || d.type === 'chat-message') && d.message) {
           if (meName && String(d.message.text || '').toLowerCase().includes('@' + meName) && d.message.username !== meName) {
             ctx.showToast(`${cleanDisplay(d.message)} pinged you`);
           }
@@ -887,8 +902,11 @@ export async function mount(container, ctx) {
     if (!r.ok || !j.ok) return ctx.showToast(j.error || 'Failed to save message');
     if (j.message && !messages.some((m) => m.id === j.message.id)) {
       messages.push(j.message);
-      renderMessages();
     }
+    if (j.botMessage && !messages.some((m) => m.id === j.botMessage.id)) {
+      messages.push(j.botMessage);
+    }
+    renderMessages();
   };
 
   container.querySelector('#chatMeBar')?.addEventListener('click', (e) => {

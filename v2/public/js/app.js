@@ -356,6 +356,7 @@ export function saveUserState() {
     });
     if (payload === lastSyncedPayload) return;
     lastSyncedPayload = payload;
+    try { localStorage.setItem(`astra.state.${appState.user.username}`, payload); } catch {}
     fetch('/api/user/state', {
       method: 'POST',
       credentials: 'same-origin',
@@ -916,11 +917,69 @@ async function onAuthenticated(userData, srvCfg) {
   loadLibraryData();
   const swWarmPromise = ensureProxyRuntimeReady(browserFrame);
 
+  // Re-sync PFP, decoration, status, bio, banner if server restarted on an ephemeral disk
+  try {
+    const profKey = `astra.profile.${userData.username}`;
+    const savedProf = JSON.parse(localStorage.getItem(profKey) || 'null');
+    if (savedProf && typeof savedProf === 'object') {
+      if (!userData.avatar && savedProf.avatar) {
+        userData.avatar = savedProf.avatar;
+        fetch('/api/chat/avatar', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ avatar: savedProf.avatar })
+        }).catch(() => {});
+      }
+      if ((!userData.decoration && savedProf.decoration) || (!userData.customStatus && savedProf.customStatus) || (!userData.bio && savedProf.bio) || (!userData.banner && savedProf.banner)) {
+        const patch = {
+          decoration: userData.decoration || savedProf.decoration || '',
+          customStatus: userData.customStatus || savedProf.customStatus || '',
+          bio: userData.bio || savedProf.bio || '',
+          banner: userData.banner || savedProf.banner || '',
+          displayName: userData.displayName || savedProf.displayName || ''
+        };
+        Object.assign(userData, patch);
+        fetch('/api/chat/decoration', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(patch)
+        }).catch(() => {});
+      }
+    } else if (userData.avatar || userData.decoration || userData.customStatus || userData.bio || userData.banner) {
+      localStorage.setItem(profKey, JSON.stringify({
+        avatar: userData.avatar || '',
+        decoration: userData.decoration || '',
+        customStatus: userData.customStatus || '',
+        bio: userData.bio || '',
+        banner: userData.banner || '',
+        displayName: userData.displayName || ''
+      }));
+    }
+  } catch {}
+
   // Restore user preferences + cookies + library
   try {
     const stRes = await fetch('/api/user/state', { credentials: 'same-origin' });
     if (stRes.ok) {
-      const sj = await stRes.json();
+      let sj = await stRes.json();
+      const localStateKey = `astra.state.${userData.username}`;
+      const serverEmpty = !sj?.state || (!sj.state.settings && !sj.state.extensions && !sj.state.workspaces);
+      if (serverEmpty) {
+        try {
+          const cached = JSON.parse(localStorage.getItem(localStateKey) || 'null');
+          if (cached && typeof cached === 'object') {
+            sj = { ok: true, state: cached };
+            fetch('/api/user/state', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(cached)
+            }).catch(() => {});
+          }
+        } catch {}
+      }
       const s = sj?.state?.settings || {};
       if (sj?.state?.tosAccepted) {
         appState.tosAccepted = sj.state.tosAccepted;

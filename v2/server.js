@@ -6625,6 +6625,32 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (pathname === '/api/chat/deco-asset') {
+    const asset = String(reqUrl.searchParams.get('asset') || '').trim();
+    if (!/^a_[a-f0-9]{16,64}$/i.test(asset)) {
+      res.writeHead(400);
+      return res.end('Bad asset');
+    }
+    try {
+      const upstream = await fetch(`https://cdn.discordapp.com/avatar-decoration-presets/${asset}.png?size=240&passthrough=true`, {
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!upstream.ok) {
+        res.writeHead(upstream.status);
+        return res.end('Not found');
+      }
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      res.writeHead(200, {
+        'Content-Type': upstream.headers.get('content-type') || 'image/png',
+        'Cache-Control': 'public, max-age=86400'
+      });
+      return res.end(buf);
+    } catch {
+      res.writeHead(502);
+      return res.end('Upstream error');
+    }
+  }
+
   if (pathname === '/api/chat/roles') {
     if (!sessionUser) {
       return sendJson(res, 401, { ok: false, error: 'login required' });
@@ -7443,17 +7469,28 @@ const server = http.createServer(async (req, res) => {
         };
         data[channel].push(entry);
 
-        if (/^!(?:updates|whatsnew|bot)$/i.test(text) || /@astra\s*bot/i.test(text)) {
+        if (/^!(?:updates|whatsnew|bot|help|ping)$/i.test(text) || /@astra[\s-]*bot/i.test(text)) {
+          const isPing = /^!ping$/i.test(text);
+          const isHelp = /^!help$/i.test(text);
+          const botTitle = isPing ? 'Astra Bot - Pong' : (isHelp ? 'Astra Bot - Commands' : 'Astra Bot - Latest Updates');
+          const botIntro = isPing
+            ? 'Online and ready!'
+            : (isHelp ? 'Available chat commands:' : 'Here is what was just added to Astra:');
+          const botBullets = isPing
+            ? [`Latency: ${Math.max(1, Date.now() - nowTs)}ms`, 'Type !updates or !help anytime']
+            : (isHelp
+              ? ['!updates — Latest Astra features & changelog', '!ping — Check bot status', '@astra-bot — Mention me anywhere']
+              : [
+                  'Profile Pictures, Custom Statuses, Bios, Banners & Real Discord Decorations',
+                  'Direct Messages (1-on-1 DMs), @Pings & Mention Autocomplete',
+                  'Astra AI with Live Model Logos, Thinking Timer & Pop-Out Screen Share',
+                  '200 AI Messages/Day, Custom Extensions & New Wallpapers'
+                ]);
           const botReply = hydrateChatMessage(buildAstraBotMessage(
             channel,
-            'Astra Bot - Latest Updates',
-            'Here is what was just added to Astra:',
-            [
-              'Permanent Atomic Chat Persistence + Edit / Pin / File Uploads / Read States',
-              'Music Player Exit/Stop & Exact Audio-Element Timestamps + Seeking',
-              'Anime Provider Selector (AnimeKai 1, AnimeKai 2, Crunchyroll, Netflix) + Saved Preference',
-              'Full-Width Browser Top Chrome + Fluid WebGL Achroma Waves & Photorealistic Space Themes'
-            ]
+            botTitle,
+            botIntro,
+            botBullets
           ));
           data[channel].push(botReply);
           if (data[channel].length > 2000) data[channel] = data[channel].slice(-2000);
