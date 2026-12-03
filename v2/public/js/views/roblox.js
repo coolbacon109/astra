@@ -91,6 +91,8 @@ export async function mount(container, ctx) {
         <div class="rbx-row">
           <button type="button" class="rbx-cta" id="rbxStartBtn">${name ? 'Continue to Play' : 'Sign in to Sync'}</button>
           <button type="button" class="rbx-ghost" id="rbxQuickCloudBtn">Open Roblox</button>
+          <button type="button" class="rbx-ghost" id="rbxStep1EasyBtn">Cloud Play (EasyFun)</button>
+          <button type="button" class="rbx-ghost" id="rbxStep1NowBtn">Cloud Play (Now.gg)</button>
         </div>
       `;
     }
@@ -425,6 +427,10 @@ export async function mount(container, ctx) {
     };
     const quickCloudBtn = container.querySelector('#rbxQuickCloudBtn');
     if (quickCloudBtn) quickCloudBtn.onclick = () => openEngine(null, 'auto');
+    const step1EasyBtn = container.querySelector('#rbxStep1EasyBtn');
+    if (step1EasyBtn) step1EasyBtn.onclick = () => openEngine(null, 'easyfun');
+    const step1NowBtn = container.querySelector('#rbxStep1NowBtn');
+    if (step1NowBtn) step1NowBtn.onclick = () => openEngine(null, 'nowgg');
 
     const helpBtn = container.querySelector('#rbxHelpBtn');
     if (helpBtn) helpBtn.onclick = helpModal;
