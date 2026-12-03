@@ -394,6 +394,16 @@ export async function mount(container, ctx) {
       if (!f) return;
       const reader = new FileReader();
       reader.onload = () => {
+        const rawUrl = String(reader.result || '');
+        if (f.type === 'image/gif' || /\.gif$/i.test(f.name)) {
+          if (rawUrl.length > 3.6 * 1024 * 1024) {
+            ctx.showToast('GIF too large (max ~2.5MB)');
+            return;
+          }
+          draftAvatar = rawUrl;
+          refreshPreview();
+          return;
+        }
         const img = new Image();
         img.onload = () => {
           const canvas = document.createElement('canvas');
@@ -405,7 +415,7 @@ export async function mount(container, ctx) {
           draftAvatar = canvas.toDataURL('image/webp', 0.88);
           refreshPreview();
         };
-        img.src = String(reader.result || '');
+        img.src = rawUrl;
       };
       reader.readAsDataURL(f);
     });
@@ -441,6 +451,16 @@ export async function mount(container, ctx) {
       if (!f) return;
       const reader = new FileReader();
       reader.onload = () => {
+        const rawUrl = String(reader.result || '');
+        if (f.type === 'image/gif' || /\.gif$/i.test(f.name)) {
+          if (rawUrl.length > 3.6 * 1024 * 1024) {
+            ctx.showToast('GIF too large (max ~2.5MB)');
+            return;
+          }
+          draftBanner = rawUrl;
+          refreshBannerPreview();
+          return;
+        }
         const img = new Image();
         img.onload = () => {
           const canvas = document.createElement('canvas');
@@ -454,7 +474,7 @@ export async function mount(container, ctx) {
           draftBanner = canvas.toDataURL('image/webp', 0.86);
           refreshBannerPreview();
         };
-        img.src = String(reader.result || '');
+        img.src = rawUrl;
       };
       reader.readAsDataURL(f);
     });
@@ -619,6 +639,9 @@ export async function mount(container, ctx) {
       const replyHdr = m.replyTo
         ? `<div class="chat-reply-ref"><span class="chat-reply-spine"></span><span><strong>@${ctx.escapeHtml(m.replyTo.displayName || m.replyTo.username)}</strong> ${ctx.escapeHtml(String(m.replyTo.text || '').slice(0, 60))}</span></div>`
         : '';
+      const mediaHtml = m.mediaUrl
+        ? `<img class="chat-attach-img" src="${ctx.escapeHtml(m.mediaUrl)}" alt="GIF" loading="lazy" />`
+        : '';
       const attachHtml = Array.isArray(m.attachments) && m.attachments.length
         ? m.attachments.map((a) => {
             if (!a || !a.url) return '';
@@ -651,6 +674,7 @@ export async function mount(container, ctx) {
               </div>
             `}
             <div class="chat-msg-text">${formatChatText(m.text || '')}</div>
+            ${mediaHtml}
             ${attachHtml}
             ${reactHtml}
           </div>
