@@ -8272,15 +8272,15 @@ const server = http.createServer(async (req, res) => {
       const mode = String(body.mode || 'balanced').trim();
 
       const pickAutoModel = () => {
-        if (rawImg) return 'google/gemma-4-31b-it:free';
+        if (rawImg) return 'nvidia/nemotron-3.5-super-vl:free';
         if (mode === 'code' || /\b(code|bug|debug|function|script|html|css|js|javascript|typescript|python|java|c\+\+|sql|regex|api|error|stack ?trace)\b/i.test(prompt)) {
           return 'nvidia/nemotron-3-ultra-550b-a55b:free';
         }
         if (mode === 'step-by-step' || /\b(solve|equation|integral|derivative|algebra|calculus|geometry|proof|step by step|calculate)\b/i.test(prompt)) {
           return 'nvidia/nemotron-3.5-super-vl:free';
         }
-        if (prompt.length <= 120) return 'google/gemma-4-26b-a4b-it:free';
-        return 'google/gemma-4-31b-it:free';
+        if (prompt.length <= 120) return 'nvidia/nemotron-3.5-lightning:free';
+        return 'nvidia/nemotron-3.5-super-vl:free';
       };
 
       const model = requestedModel === 'auto' ? pickAutoModel() : requestedModel;
@@ -8362,14 +8362,22 @@ const server = http.createServer(async (req, res) => {
         }
       };
 
+      const hasUsableReply = (resObj, jsonObj) => {
+        if (!resObj?.ok || !jsonObj || jsonObj.error) return false;
+        const m = jsonObj?.choices?.[0]?.message;
+        return !!(m && String(m.content || m.reasoning || '').trim());
+      };
+
       let usedModel = model;
       let { upstream, data } = await callOpenRouter(model);
-      if (!upstream.ok && [400, 402, 404, 429, 502, 503, 504].includes(upstream.status)) {
-        const fallbacks = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'nvidia/nemotron-3.5-lightning:free'];
+      if (!hasUsableReply(upstream, data)) {
+        const fallbacks = rawImg
+          ? ['nvidia/nemotron-3.5-super-vl:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'openrouter/free']
+          : ['nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3.5-lightning:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'openrouter/free'];
         for (const fb of fallbacks) {
           if (fb === model) continue;
           const retry = await callOpenRouter(fb);
-          if (retry.upstream.ok && retry.data) {
+          if (hasUsableReply(retry.upstream, retry.data)) {
             upstream = retry.upstream;
             data = retry.data;
             usedModel = fb;
@@ -8377,7 +8385,7 @@ const server = http.createServer(async (req, res) => {
           }
         }
       }
-      if (!upstream.ok || !data) {
+      if (!hasUsableReply(upstream, data)) {
         return sendJson(res, upstream.status >= 400 ? upstream.status : 502, {
           ok: false,
           error: data?.error?.message || data?.message || `OpenRouter error (${upstream.status})`
