@@ -29,6 +29,8 @@ const V2_PORT = Number(process.env.V2_PORT || 6742);
 const V2_RETRY_MS = 250;
 const V2_RETRIES = 40;
 const CLEVER_FILE = path.join(ROOT, 'clever-cloak', 'Clever.html');
+const FRONT_DIR = path.join(ROOT, 'front');
+const blockedPage = require('./front/blocked');
 
 /* ------------------------------------------------------------------ */
 /* /clever: the saved Clever page with its asset paths lifted to the   */
@@ -99,6 +101,19 @@ function serveCleverStatic(pathname, res) {
 function sendSimple(res, code, msg) {
   if (!res.headersSent) res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8' });
   res.end(msg);
+}
+
+/* static files for the block page: fixed set, no directory walk */
+function serveFrontFile(file, res) {
+  const types = { '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+  fs.readFile(file, (e, buf) => {
+    if (e) return sendSimple(res, 404, 'not found');
+    res.writeHead(200, {
+      'content-type': types[path.extname(file).toLowerCase()] || 'application/octet-stream',
+      'cache-control': 'public, max-age=86400'
+    });
+    res.end(buf);
+  });
 }
 
 /* Shown only if the app really is not up after the retries. It keeps the Clever
@@ -190,15 +205,29 @@ const server = http.createServer((req, res) => {
     return res.end('astra front ok');
   }
 
-  /* the front door: the saved Clever page, served at the root so the site
-   * reads as a school page before anything else. "Help" opens the landing. */
+  /* the front door: a filter block page, so the bare domain reads as a site the
+   * school already stopped. the report link on the detail view opens the app. */
   if (p === '/' || p === '/index.html' || p === '/clever' || p === '/clever/') {
     try {
+      const body = blockedPage.page({
+        host: blockedPage.requestHost(req),
+        ip: blockedPage.clientIp(req),
+        path: p === '/' ? '' : p
+      });
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-      return res.end(cleverHtml());
+      return res.end(body);
     } catch (e) {
-      return sendSimple(res, 500, 'clever page missing');
+      return sendSimple(res, 500, 'page missing');
     }
+  }
+
+  /* artwork for the block page, served from this host so the page makes no
+   * third-party request at all */
+  if (p === '/favicon.svg') {
+    return serveFrontFile(path.join(FRONT_DIR, 'favicon.svg'), res);
+  }
+  if (p.startsWith('/static/media/')) {
+    return serveFrontFile(path.join(FRONT_DIR, 'static', 'media', path.basename(p)), res);
   }
 
   /* no landing page: "Help" on the Clever page and any old /astra link go
