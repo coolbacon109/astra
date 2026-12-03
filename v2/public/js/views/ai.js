@@ -157,8 +157,8 @@ export async function mount(container, ctx) {
             </div>
           </div>
           <video id="aiPopoutVideo" autoplay muted playsinline style="display:none;"></video>
-          <div id="aiPopoutChat" style="height:220px;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.45;color:var(--text);">
-            <div style="color:var(--text-muted);">Screen sharing in background. Ask anything here — only chat is visible.</div>
+          <div id="aiPopoutChat" style="height:250px;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;font-size:12.5px;line-height:1.5;color:var(--text);background:rgba(10,10,15,0.65);">
+            <div style="color:var(--text-muted);">Screen sharing in background. Only chat is visible here.</div>
           </div>
           <div style="padding:8px 10px;display:flex;align-items:center;gap:6px;background:#121218;border-top:1px solid var(--border-4);">
             <input type="text" id="aiPopoutPrompt" class="field-input" placeholder="Ask about screen..." style="flex:1;height:28px;font-size:11.5px;border-radius:8px;" />
@@ -586,7 +586,7 @@ export async function mount(container, ctx) {
       } else {
         popoutChat.innerHTML = msgs.slice(-12).map((m) => {
           const isUser = m.role === 'user';
-          return `<div style="align-self:${isUser ? 'flex-end' : 'flex-start'};max-width:88%;padding:6px 10px;border-radius:12px;background:${isUser ? '#1d1e24' : 'rgba(255,255,255,0.06)'};color:var(--bright-text);white-space:pre-wrap;word-break:break-word;">${ctx.escapeHtml(m.text)}</div>`;
+          return `<div style="align-self:${isUser ? 'flex-end' : 'flex-start'};max-width:90%;padding:8px 11px;border-radius:14px;background:${isUser ? '#1d2433' : 'rgba(255,255,255,0.06)'};border:1px solid ${isUser ? 'rgba(56,189,248,0.22)' : 'rgba(255,255,255,0.08)'};color:var(--bright-text);white-space:pre-wrap;word-break:break-word;">${isUser ? ctx.escapeHtml(m.text) : formatAiText(m.text)}</div>`;
         }).join('') + (busy ? `<div style="color:var(--text-muted);font-style:italic;">Thinking...</div>` : '');
         popoutChat.scrollTop = popoutChat.scrollHeight;
       }
@@ -930,7 +930,8 @@ export async function mount(container, ctx) {
               body: JSON.stringify({ prompt: q, model: selectedModel, mode: selectedMode, persona: selectedPersona, history: [], imageBase64: frame?.base64 || '', mimeType: frame?.mimeType || '' })
             }, () => { aiBubble.textContent = 'Failed to fetch, automatically fixing...'; });
             const j = await r.json().catch(() => ({}));
-            aiBubble.textContent = (r.ok && j.ok && j.reply) ? j.reply : (j.error || 'Error');
+            const outText = (r.ok && j.ok && j.reply) ? j.reply : (j.error || 'Error');
+            aiBubble.innerHTML = formatAiText(outText);
           } catch {
             aiBubble.textContent = 'Failed to fetch, automatically fixing...';
           }
