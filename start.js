@@ -3,15 +3,14 @@
  * Astra front router (V2 only).
  *
  * The front door is the saved Clever page, so the site reads as a school page
- * to whoever looks at it first. Astra's own landing sits behind it at /astra,
- * and that landing opens straight into the app, which is one thing now.
+ * to whoever looks at it first. "Help" on that page opens the app directly.
  * V2 (v2/server.js) runs as a child process on an internal port and is
  * never modified here - requests pass straight through.
  *
  *   /                 the saved Clever page
  *   /clever           same page (older links still point here)
  *   /clever-cloak/*   Clever page assets
- *   /astra            Astra's landing, "Help" on the Clever page comes back here
+ *   /astra, /home     302 into the app (/v2)
  *   /v1, /v1/*        retired: 302 to /v2
  *   everything else   V2 (app routes, api, service worker, wisp upgrades)
  */
@@ -29,7 +28,6 @@ const HOST = process.env.HOST || '0.0.0.0';
 const V2_PORT = Number(process.env.V2_PORT || 6742);
 const V2_RETRY_MS = 250;
 const V2_RETRIES = 40;
-const LANDING_FILE = path.join(ROOT, 'index.html');
 const CLEVER_FILE = path.join(ROOT, 'clever-cloak', 'Clever.html');
 
 /* ------------------------------------------------------------------ */
@@ -42,7 +40,7 @@ const CLEVER_HOOK = [
   '<script>(function(){',
   '  function goHome(e){',
   '    if (e) { e.preventDefault(); e.stopPropagation(); }',
-  "    try { window.location.href = '/astra'; } catch (err) {}",
+  "    try { window.location.href = '/v2'; } catch (err) {}",
   '  }',
   "  document.addEventListener('click', function(e){",
   '    var t = e.target;',
@@ -202,17 +200,11 @@ const server = http.createServer((req, res) => {
     }
   }
 
-  /* the landing behind the front door */
+  /* no landing page: "Help" on the Clever page and any old /astra link go
+   * straight into the app. The landing file stays on disk, unreferenced. */
   if (p === '/astra' || p === '/astra/' || p === '/home') {
-    if (p !== '/astra') {
-      res.writeHead(302, { Location: '/astra' });
-      return res.end();
-    }
-    return fs.readFile(LANDING_FILE, (e, buf) => {
-      if (e) return sendSimple(res, 500, 'landing page missing');
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-      res.end(buf);
-    });
+    res.writeHead(302, { Location: '/v2' });
+    return res.end();
   }
 
   /* Clever page assets */
