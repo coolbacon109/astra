@@ -46,7 +46,8 @@ export async function mount(container, ctx) {
   let activeThreadId = '';
   let searchQuery = '';
   let pendingImg = null;
-  let screenStream = null;
+  let screenStream = window.__astraScreenStream || null;
+  let pipWindow = window.__astraPipWindow || null;
   let busy = false;
   let thinkStartMs = 0;
   let thinkTimerId = null;
@@ -422,6 +423,11 @@ export async function mount(container, ctx) {
   });
 
   function stopScreenShare() {
+    if (pipWindow && !pipWindow.closed) {
+      try { pipWindow.close(); } catch {}
+    }
+    pipWindow = null;
+    window.__astraPipWindow = null;
     if (document.pictureInPictureElement === popoutVideo || document.pictureInPictureElement === screenVideo) {
       try { document.exitPictureInPicture().catch(() => {}); } catch {}
     }
@@ -429,6 +435,7 @@ export async function mount(container, ctx) {
       try { screenStream.getTracks().forEach((t) => t.stop()); } catch {}
       screenStream = null;
     }
+    window.__astraScreenStream = null;
     if (screenVideo) screenVideo.srcObject = null;
     if (popoutVideo) popoutVideo.srcObject = null;
     if (screenBar) screenBar.style.display = 'none';
@@ -462,6 +469,7 @@ export async function mount(container, ctx) {
     }
     try {
       screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      window.__astraScreenStream = screenStream;
       const track = screenStream.getVideoTracks()[0];
       if (track) track.addEventListener('ended', stopScreenShare);
       if (screenVideo) screenVideo.srcObject = screenStream;
@@ -475,15 +483,84 @@ export async function mount(container, ctx) {
       ctx.showToast('Screen share cancelled');
     }
   }
+  if (screenStream) {
+    if (screenVideo) screenVideo.srcObject = screenStream;
+    if (popoutVideo) popoutVideo.srcObject = screenStream;
+    if (screenBar) screenBar.style.display = 'flex';
+    if (shareBtn) {
+      shareBtn.classList.add('btn-accent');
+      shareBtn.innerHTML = `${SCREEN_SVG}<span>Sharing</span>`;
+    }
+  }
+  if (screenPopout && screenPopout.parentElement !== document.body) {
+    document.body.appendChild(screenPopout);
+  }
+  async function openOsPopout() {
+    if (!screenStream) return;
+    if (window.documentPictureInPicture && typeof window.documentPictureInPicture.requestWindow === 'function') {
+      try {
+        if (pipWindow && !pipWindow.closed) { pipWindow.focus(); return; }
+        const w = await window.documentPictureInPicture.requestWindow({ width: 380, height: 320 });
+        pipWindow = w;
+        window.__astraPipWindow = w;
+        const d = w.document;
+        d.title = 'Astra AI Screen Share';
+        d.body.style.cssText = 'margin:0;background:#0b0b10;color:#f4f4f8;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;overflow:hidden;';
+        d.body.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#13131b;border-bottom:1px solid rgba(255,255,255,0.1);font-size:12px;font-weight:700;">
+            <span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:7px;height:7px;border-radius:50%;background:#22c55e;"></span>Astra Screen Share</span>
+            <button id="pipStop" style="border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.08);color:#fff;border-radius:7px;padding:3px 9px;font-size:11px;cursor:pointer;">Stop</button>
+          </div>
+          <video id="pipVid" autoplay muted playsinline style="width:100%;height:165px;object-fit:cover;background:#000;flex-shrink:0;"></video>
+          <div id="pipAns" style="flex:1;overflow-y:auto;padding:8px 10px;font-size:11.5px;line-height:1.4;color:#cbd5e1;">Ask a question about your screen below.</div>
+          <form id="pipForm" style="display:flex;gap:6px;padding:8px 10px;border-top:1px solid rgba(255,255,255,0.1);background:#121218;">
+            <input id="pipInp" type="text" placeholder="Ask Astra AI..." style="flex:1;height:30px;padding:0 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:#1a1a24;color:#fff;font-size:12px;outline:none;" />
+            <button type="submit" style="height:30px;padding:0 12px;border-radius:8px;border:none;background:#f4f4f6;color:#09090c;font-weight:700;font-size:12px;cursor:pointer;">Ask</button>
+          </form>
+        `;
+        const pv = d.getElementById('pipVid');
+        if (pv) pv.srcObject = screenStream;
+        d.getElementById('pipStop')?.addEventListener('click', () => { stopScreenShare(); });
+        d.getElementById('pipForm')?.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const inp = d.getElementById('pipInp');
+          const ans = d.getElementById('pipAns');
+          const q = inp?.value.trim();
+          if (!q || !ans) return;
+          inp.value = '';
+          ans.textContent = 'Thinking...';
+          const frame = captureScreenFrame();
+          try {
+            const r = await fetch('/api/ai/openrouter', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ prompt: q, model: selectedModel, mode: selectedMode, history: [], imageBase64: frame?.base64 || '', mimeType: frame?.mimeType || '' })
+            });
+            const j = await r.json().catch(() => ({}));
+            ans.textContent = (r.ok && j.ok && j.reply) ? j.reply : (j.error || 'Error');
+          } catch {
+            ans.textContent = 'Network error';
+          }
+        });
+        w.addEventListener('pagehide', () => { pipWindow = null; window.__astraPipWindow = null; });
+        return;
+      } catch {}
+    }
+    if (screenPopout) screenPopout.style.display = 'flex';
+    if (screenBar) screenBar.style.display = 'none';
+    try {
+      if (popoutVideo && typeof popoutVideo.requestPictureInPicture === 'function') {
+        await popoutVideo.requestPictureInPicture();
+      }
+    } catch {}
+  }
+
   shareBtn?.addEventListener('click', toggleScreenShare);
   container.querySelector('#aiQuickScreenBtn')?.addEventListener('click', toggleScreenShare);
   container.querySelector('#aiStopScreenBtn')?.addEventListener('click', stopScreenShare);
   container.querySelector('#aiPopoutStopBtn')?.addEventListener('click', stopScreenShare);
-  container.querySelector('#aiPopoutScreenBtn')?.addEventListener('click', () => {
-    if (!screenStream) return;
-    if (screenPopout) screenPopout.style.display = 'flex';
-    if (screenBar) screenBar.style.display = 'none';
-  });
+  container.querySelector('#aiPopoutScreenBtn')?.addEventListener('click', openOsPopout);
   container.querySelector('#aiPopoutDockBtn')?.addEventListener('click', () => {
     if (screenPopout) screenPopout.style.display = 'none';
     if (screenStream && screenBar) screenBar.style.display = 'flex';
@@ -695,6 +772,5 @@ export async function mount(container, ctx) {
   return () => {
     clearInterval(thinkTimerId);
     document.removeEventListener('click', closeMenuOnDoc);
-    stopScreenShare();
   };
 }
