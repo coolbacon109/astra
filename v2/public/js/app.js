@@ -568,7 +568,7 @@ export function openExternalUrl(rawInput, opts = {}) {
 const loadedModules = new Map();
 async function loadRouteModule(routeKey) {
   if (!loadedModules.has(routeKey)) {
-    loadedModules.set(routeKey, import(`/js/views/${routeKey}.js`));
+    loadedModules.set(routeKey, import(`/js/views/${routeKey}.js?v=4`));
   }
   return await loadedModules.get(routeKey);
 }

@@ -1,10 +1,17 @@
 // Lazy-loaded Anime Provider Selection Hub (/a) - opens providers THROUGH the proxy
 const BUILTIN_PROVIDERS = [
-  { id: 'animekai-1', name: 'AnimeKai 1', url: 'https://animekai.be', description: 'Current AnimeKai destination.', order: 1, enabled: true, hue: 335 },
-  { id: 'animekai-2', name: 'AnimeKai 2', url: 'https://animekai.com.ro', description: 'Alternative AnimeKai destination.', order: 2, enabled: true, hue: 285 },
-  { id: 'animetsu', name: 'Animetsu', url: 'https://animetsu.site/', description: 'Clean, fast anime streaming.', order: 3, enabled: true, hue: 255 },
-  { id: 'crunchyroll', name: 'Crunchyroll', url: 'https://www.crunchyroll.com', description: 'Official anime streaming platform.', order: 4, enabled: true, hue: 15 },
-  { id: 'netflix', name: 'Netflix', url: 'https://www.netflix.com', description: 'Anime and other entertainment.', order: 5, enabled: true, hue: 355 }
+  { id: 'animetsu', name: 'Animetsu', url: 'https://animetsu.site/', description: 'Clean, fast anime streaming with HD sub & dub.', order: 1, recommended: true, enabled: true, hue: 255 },
+  { id: 'reanime', name: 'Re:Anime', url: 'https://reanime.cz/home', description: 'Modern anime hub with fast streams & clean UI.', order: 2, enabled: true, hue: 95 },
+  { id: 'kotoplay', name: 'KotoPlay', url: 'https://kotoplay.to', description: 'Smooth anime catalog & multi-server playback.', order: 3, enabled: true, hue: 195 },
+  { id: 'miruro', name: 'Miruro', url: 'https://www.miruro.com', description: 'Multi-scraper anime player with AniList sync.', order: 4, enabled: true, hue: 220 },
+  { id: 'gotaku', name: 'Gotaku', url: 'https://gotaku.to', description: 'Sleek anime interface with fast episode switching.', order: 5, badge: 'NEW', enabled: true, hue: 40 },
+  { id: 'anipm', name: 'ani.pm', url: 'https://ani.pm', description: 'Minimalist anime catalog & instant streaming.', order: 6, badge: 'NEW', enabled: true, hue: 210 },
+  { id: 'animepahe', name: 'animepahe', url: 'https://animepahe.si', description: 'Lightweight, crisp encoded anime episodes.', order: 7, enabled: true, hue: 350 },
+  { id: 'anizone', name: 'AniZone', url: 'https://anizone.to', description: 'Subbed & dubbed anime index with clean layout.', order: 8, enabled: true, hue: 325 },
+  { id: 'animekai-1', name: 'AnimeKai 1', url: 'https://animekai.be', description: 'Current AnimeKai destination.', order: 9, enabled: true, hue: 335 },
+  { id: 'animekai-2', name: 'AnimeKai 2', url: 'https://animekai.com.ro', description: 'Alternative AnimeKai destination.', order: 10, enabled: true, hue: 285 },
+  { id: 'crunchyroll', name: 'Crunchyroll', url: 'https://www.crunchyroll.com', description: 'Official anime streaming platform.', order: 11, enabled: true, hue: 15 },
+  { id: 'netflix', name: 'Netflix', url: 'https://www.netflix.com', description: 'Anime and other entertainment.', order: 12, enabled: true, hue: 355 }
 ];
 
 const initialsFor = (name) => {
@@ -17,6 +24,7 @@ const initialsFor = (name) => {
 // Brand banner art - the user's real reference assets (downloaded brand imagery),
 // served from /assets/anime and cover-fitted into each banner.
 const BRAND_ART = {
+  'animetsu': `<img class="prov-art" src="/assets/anime/animetsu-ref.jpg" alt="Animetsu" draggable="false" />`,
   'animekai-1': `<img class="prov-art" src="/assets/anime/animekai-ref.jpg" alt="AnimeKai" draggable="false" />`,
   'animekai-2': `<img class="prov-art" src="/assets/anime/animekai-ref.jpg" alt="AnimeKai" draggable="false" />`,
   'crunchyroll': `<img class="prov-art" src="/assets/anime/crunchyroll-ref.jpg" alt="Crunchyroll" draggable="false" />`,
@@ -95,6 +103,7 @@ export async function mount(container, ctx) {
             <div class="prov-card spot ${isPreferred ? 'preferred' : ''}">
               <div class="prov-banner ${art ? 'has-art' : ''}" style="--h:${hue};">
                 ${art || `<span class="prov-banner-glyph">${ctx.escapeHtml(initialsFor(p.name))}</span>`}
+                ${p.recommended ? `<span style="position:absolute;top:10px;left:10px;z-index:2;padding:3px 9px;border-radius:999px;background:var(--accent);color:#fff;font-size:10.5px;font-weight:800;letter-spacing:0.03em;box-shadow:0 4px 12px rgba(0,0,0,0.45);">Recommended</span>` : (p.badge ? `<span style="position:absolute;top:10px;left:10px;z-index:2;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.22);color:#fbbf24;font-size:10px;font-weight:800;letter-spacing:0.04em;">${ctx.escapeHtml(p.badge)}</span>` : '')}
                 <span class="prov-live" data-check-url="${ctx.escapeHtml(p.url)}">
                   <span class="prov-status-dot checking"></span><span class="prov-status-text">checking</span>
                 </span>

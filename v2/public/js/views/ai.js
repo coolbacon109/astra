@@ -111,6 +111,12 @@ export async function mount(container, ctx) {
           <div style="height:5px;border-radius:999px;background:var(--bg-4-base);overflow:hidden;">
             <div id="aiUsageBar" style="height:100%;width:0%;background:var(--accent);border-radius:999px;transition:width 0.25s ease;"></div>
           </div>
+          <div id="aiUsageDetails" style="display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:var(--text-muted);line-height:1.35;">
+            <div style="display:flex;justify-content:space-between;"><span>Remaining</span><span id="aiUsageRemain" style="color:var(--text);font-weight:600;">...</span></div>
+            <div style="display:flex;justify-content:space-between;"><span>Active model</span><span id="aiUsageModel" style="color:var(--text);font-weight:600;">Nemotron 3.5 VL</span></div>
+            <div style="display:flex;justify-content:space-between;"><span>Saved chats</span><span id="aiUsageChats" style="color:var(--text);font-weight:600;">0</span></div>
+            <div style="color:var(--text-muted);opacity:0.85;">Resets daily at 00:00 UTC</div>
+          </div>
           <button type="button" class="btn" id="aiUpgradeBtn" style="display:none;width:100%;height:28px;font-size:11.5px;justify-content:center;">Upgrade for Unlimited</button>
         </div>
       </aside>
@@ -122,6 +128,7 @@ export async function mount(container, ctx) {
             <span id="aiChatTitle" style="font-size:13.5px;font-weight:700;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
           </div>
           <div style="display:flex;align-items:center;gap:6px;">
+            <button type="button" class="btn" id="aiWritingBtn" style="height:30px;padding:0 11px;font-size:12px;border-radius:999px;gap:5px;" title="AI Detector & Rewrite">${EDIT_SVG}<span>Writing Tools</span></button>
             <button type="button" class="btn" id="aiExportBtn" style="height:30px;padding:0 10px;font-size:12px;border-radius:999px;gap:5px;" title="Export chat as Markdown">${EXPORT_SVG}<span>Export</span></button>
             <button type="button" class="btn" id="aiShareScreenBtn" style="height:30px;padding:0 11px;font-size:12px;border-radius:999px;gap:6px;" title="Share screen">${SCREEN_SVG}<span>Share Screen</span></button>
           </div>
@@ -157,6 +164,54 @@ export async function mount(container, ctx) {
         </div>
 
         <div id="aiMessages" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:20px;padding:12px 4px 18px;max-width:780px;width:100%;margin:0 auto;"></div>
+
+        <div id="aiWritingPane" style="display:none;flex:1;min-height:0;overflow-y:auto;flex-direction:column;gap:14px;padding:12px 4px 18px;max-width:780px;width:100%;margin:0 auto;">
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--border-4);padding-bottom:10px;">
+            <div>
+              <h2 style="margin:0;font-size:21px;font-weight:800;color:var(--bright-text);letter-spacing:-0.02em;">Writing tools</h2>
+              <div id="wtSubtitle" style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">Check how likely a piece of writing is to be AI generated.</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:18px;">
+              <button type="button" id="wtTabDetector" style="background:none;border:none;border-bottom:2px solid #38bdf8;padding:6px 4px 8px;color:#38bdf8;font-size:12.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><circle cx="11.5" cy="14.5" r="2.5"/><path d="M13.5 16.5 16 19"/></svg>
+                <span>Detector</span>
+              </button>
+              <button type="button" id="wtTabRewrite" style="background:none;border:none;border-bottom:2px solid transparent;padding:6px 4px 8px;color:var(--text-muted);font-size:12.5px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+                <span>Rewrite</span>
+              </button>
+            </div>
+          </div>
+
+          <div style="border-radius:16px;background:#14161c;border:1px solid var(--border-3);padding:16px 18px;display:flex;flex-direction:column;gap:12px;">
+            <textarea id="wtInput" rows="8" placeholder="Paste an essay or a few paragraphs to check" style="width:100%;min-height:180px;resize:vertical;background:transparent;border:none;outline:none;color:var(--bright-text);font-size:14px;line-height:1.6;font-family:inherit;"></textarea>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div style="display:flex;flex-direction:column;gap:5px;min-width:140px;">
+                <span id="wtWordCount" style="font-size:12.5px;font-weight:600;color:var(--text-muted);">0 words</span>
+                <div style="height:2px;width:160px;background:rgba(255,255,255,0.08);border-radius:999px;overflow:hidden;">
+                  <div id="wtWordBar" style="height:100%;width:0%;background:#38bdf8;transition:width 0.2s ease;"></div>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <select id="wtStyleSelect" class="astra-select" style="display:none;height:32px;padding:0 10px;font-size:12px;">
+                  <option value="humanize">Humanize (Natural)</option>
+                  <option value="academic">Academic &amp; Formal</option>
+                  <option value="concise">Concise &amp; Punchy</option>
+                  <option value="clarity">Clear &amp; Polished</option>
+                  <option value="grammar">Fix Grammar Only</option>
+                </select>
+                <button type="button" class="btn" id="wtPasteBtn" style="height:32px;padding:0 12px;font-size:12px;gap:6px;color:#38bdf8;border-color:rgba(56,189,248,0.28);">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span>Paste</span>
+                </button>
+                <button type="button" class="btn" id="wtClearBtn" style="height:32px;padding:0 10px;font-size:12px;">Clear</button>
+                <button type="button" class="btn btn-accent" id="wtRunBtn" style="height:32px;padding:0 15px;font-size:12.5px;font-weight:700;">Check AI</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="wtResultBox" style="display:none;border-radius:16px;background:#14161c;border:1px solid var(--border-3);padding:16px 18px;flex-direction:column;gap:10px;"></div>
+        </div>
 
         <div style="max-width:740px;width:100%;margin:0 auto;position:relative;">
           <div id="aiAttachPreview" style="display:none;align-items:center;gap:10px;padding:7px 12px;margin-bottom:8px;border-radius:12px;background:var(--bg-2-base);border:1px solid var(--border-3);">
@@ -523,18 +578,194 @@ export async function mount(container, ctx) {
   }
 
   function updateUsageUi(u) {
-    if (!u) return;
-    if (u.unlimited) {
-      if (usageText) usageText.textContent = 'Unlimited';
-      if (usageBar) usageBar.style.width = '100%';
-      if (upgradeBtn) upgradeBtn.style.display = 'none';
-    } else {
-      const pct = Math.min(100, Math.round(((u.used || 0) / Math.max(1, u.limit || 200)) * 100));
-      if (usageText) usageText.textContent = `${u.used || 0} / ${u.limit || 200}`;
-      if (usageBar) usageBar.style.width = `${pct}%`;
-      if (upgradeBtn) upgradeBtn.style.display = 'inline-flex';
+    if (u) {
+      const remainEl = container.querySelector('#aiUsageRemain');
+      if (u.unlimited) {
+        if (usageText) usageText.textContent = 'Unlimited';
+        if (usageBar) usageBar.style.width = '100%';
+        if (remainEl) remainEl.textContent = 'Unlimited';
+        if (upgradeBtn) upgradeBtn.style.display = 'none';
+      } else {
+        const limit = Math.max(1, u.limit || 200);
+        const used = u.used || 0;
+        const left = Math.max(0, limit - used);
+        const pct = Math.min(100, Math.round((used / limit) * 100));
+        if (usageText) usageText.textContent = `${used} / ${limit}`;
+        if (usageBar) usageBar.style.width = `${pct}%`;
+        if (remainEl) remainEl.textContent = `${left} left`;
+        if (upgradeBtn) upgradeBtn.style.display = 'inline-flex';
+      }
     }
+    const modelEl = container.querySelector('#aiUsageModel');
+    if (modelEl) modelEl.textContent = getModelMeta(selectedModel).label;
+    const chatsEl = container.querySelector('#aiUsageChats');
+    if (chatsEl) chatsEl.textContent = String(threads.length || 0);
   }
+
+  // --- Writing Tools (Detector + Rewrite using flagship Nemotron 3 Ultra 550B) ---
+  const writingBtn = container.querySelector('#aiWritingBtn');
+  const writingPane = container.querySelector('#aiWritingPane');
+  const composerWrap = form?.parentElement;
+  const wtSubtitle = container.querySelector('#wtSubtitle');
+  const wtTabDetector = container.querySelector('#wtTabDetector');
+  const wtTabRewrite = container.querySelector('#wtTabRewrite');
+  const wtInput = container.querySelector('#wtInput');
+  const wtWordCount = container.querySelector('#wtWordCount');
+  const wtWordBar = container.querySelector('#wtWordBar');
+  const wtStyleSelect = container.querySelector('#wtStyleSelect');
+  const wtPasteBtn = container.querySelector('#wtPasteBtn');
+  const wtClearBtn = container.querySelector('#wtClearBtn');
+  const wtRunBtn = container.querySelector('#wtRunBtn');
+  const wtResultBox = container.querySelector('#wtResultBox');
+  let writingOpen = false;
+  let wtMode = 'detector';
+  let wtBusy = false;
+
+  const syncWtMode = () => {
+    const isDet = wtMode === 'detector';
+    if (wtTabDetector) {
+      wtTabDetector.style.color = isDet ? '#38bdf8' : 'var(--text-muted)';
+      wtTabDetector.style.borderBottomColor = isDet ? '#38bdf8' : 'transparent';
+    }
+    if (wtTabRewrite) {
+      wtTabRewrite.style.color = !isDet ? '#38bdf8' : 'var(--text-muted)';
+      wtTabRewrite.style.borderBottomColor = !isDet ? '#38bdf8' : 'transparent';
+    }
+    if (wtSubtitle) {
+      wtSubtitle.textContent = isDet
+        ? 'Check how likely a piece of writing is to be AI generated.'
+        : 'Rewrite and humanize your writing using our best writing model.';
+    }
+    if (wtInput) {
+      wtInput.placeholder = isDet
+        ? 'Paste an essay or a few paragraphs to check'
+        : 'Paste text to rewrite, polish, or humanize';
+    }
+    if (wtStyleSelect) wtStyleSelect.style.display = isDet ? 'none' : 'inline-block';
+    if (wtRunBtn) wtRunBtn.textContent = isDet ? 'Check AI' : 'Rewrite';
+  };
+
+  const updateWtWords = () => {
+    const txt = (wtInput?.value || '').trim();
+    const words = txt ? txt.split(/\s+/).filter(Boolean).length : 0;
+    if (wtWordCount) wtWordCount.textContent = `${words} ${words === 1 ? 'word' : 'words'}`;
+    if (wtWordBar) wtWordBar.style.width = `${Math.min(100, Math.round((words / 250) * 100))}%`;
+  };
+
+  writingBtn?.addEventListener('click', () => {
+    writingOpen = !writingOpen;
+    if (writingPane) writingPane.style.display = writingOpen ? 'flex' : 'none';
+    if (msgsEl) msgsEl.style.display = writingOpen ? 'none' : 'flex';
+    if (composerWrap) composerWrap.style.display = writingOpen ? 'none' : 'block';
+    writingBtn.classList.toggle('btn-accent', writingOpen);
+    if (chatTitleEl) chatTitleEl.textContent = writingOpen ? 'Writing Tools' : (activeThread()?.title || 'New Chat');
+  });
+  wtTabDetector?.addEventListener('click', () => { wtMode = 'detector'; syncWtMode(); });
+  wtTabRewrite?.addEventListener('click', () => { wtMode = 'rewrite'; syncWtMode(); });
+  wtInput?.addEventListener('input', updateWtWords);
+  wtClearBtn?.addEventListener('click', () => {
+    if (wtInput) wtInput.value = '';
+    if (wtResultBox) wtResultBox.style.display = 'none';
+    updateWtWords();
+  });
+  wtPasteBtn?.addEventListener('click', async () => {
+    try {
+      const clip = await navigator.clipboard.readText();
+      if (wtInput && clip) {
+        wtInput.value = clip;
+        updateWtWords();
+        wtInput.focus();
+      }
+    } catch {
+      ctx.showToast('Press Ctrl+V inside the box to paste');
+    }
+  });
+  wtRunBtn?.addEventListener('click', async () => {
+    if (wtBusy) return;
+    const text = (wtInput?.value || '').trim();
+    if (!text) {
+      ctx.showToast('Paste some text first');
+      return;
+    }
+    wtBusy = true;
+    wtRunBtn.disabled = true;
+    const isDet = wtMode === 'detector';
+    const style = wtStyleSelect?.value || 'humanize';
+    if (wtResultBox) {
+      wtResultBox.style.display = 'flex';
+      wtResultBox.innerHTML = `<div style="display:flex;align-items:center;gap:8px;color:var(--text-muted);font-size:13px;"><span class="astra-star-spin">${STAR_SVG}</span><span id="wtStatusTxt">${isDet ? 'Analyzing writing patterns...' : 'Rewriting with flagship writing model...'}</span></div>`;
+    }
+    const BEST_WRITING_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b:free';
+    const prompt = isDet
+      ? `Analyze the following text for AI-generation likelihood. Return ONLY valid JSON with keys: "aiPercent" (integer 0-100), "verdict" (short label like "Likely Human", "Mixed / Edited", or "Likely AI-Generated"), "summary" (2 concise sentences explaining perplexity, burstiness, and phrasing), and "signals" (array of up to 4 short bullet strings citing specific patterns).\n\nTEXT:\n${text.slice(0, 5000)}`
+      : `Rewrite the following text in a "${style}" style. Preserve all core facts and meaning, vary sentence length naturally, avoid cliché AI filler phrases, and return ONLY the rewritten text.\n\nTEXT:\n${text.slice(0, 5000)}`;
+    try {
+      const doFetch = window.__astraFetchViaProxy || ((u, o) => fetch(u, o));
+      const r = await doFetch('/api/ai/openrouter', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt, model: BEST_WRITING_MODEL, mode: 'balanced', persona: 'astra', history: [] })
+      }, () => {
+        const st = container.querySelector('#wtStatusTxt');
+        if (st) st.innerHTML = `<span class="astra-fix-row"><span>Failed to fetch, automatically fixing<span class="astra-fix-dots"><span>.</span><span>.</span><span>.</span></span></span></span>`;
+      });
+      const j = await r.json().catch(() => ({}));
+      if (j?.usage) updateUsageUi(j.usage);
+      const reply = (r.ok && j?.ok && j?.reply) ? j.reply.trim() : (j?.error || `Error (${r.status})`);
+      if (isDet && r.ok && j?.ok) {
+        let parsed = null;
+        try {
+          const m = reply.match(/\{[\s\S]*\}/);
+          if (m) parsed = JSON.parse(m[0]);
+        } catch {}
+        if (parsed && Number.isFinite(Number(parsed.aiPercent))) {
+          const pct = Math.max(0, Math.min(100, Math.round(Number(parsed.aiPercent))));
+          const barColor = pct >= 65 ? '#ef4444' : pct >= 35 ? '#f59e0b' : '#22c55e';
+          const signals = Array.isArray(parsed.signals) ? parsed.signals : [];
+          wtResultBox.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div>
+                <div style="font-size:11.5px;color:var(--text-muted);font-weight:600;">AI Detection Result</div>
+                <div style="font-size:20px;font-weight:800;color:var(--bright-text);">${pct}% AI-Generated <span style="font-size:13px;font-weight:700;color:${barColor};margin-left:6px;">${ctx.escapeHtml(parsed.verdict || '')}</span></div>
+              </div>
+              <button type="button" class="btn" id="wtSendToRewriteBtn" style="height:30px;padding:0 12px;font-size:12px;">Rewrite / Humanize &rarr;</button>
+            </div>
+            <div style="height:7px;border-radius:999px;background:var(--bg-4-base);overflow:hidden;">
+              <div style="height:100%;width:${pct}%;background:${barColor};border-radius:999px;transition:width 0.3s ease;"></div>
+            </div>
+            <div style="font-size:13px;color:var(--text);line-height:1.5;">${ctx.escapeHtml(parsed.summary || '')}</div>
+            ${signals.length ? `<ul style="margin:0;padding-left:18px;font-size:12px;color:var(--text-muted);display:flex;flex-direction:column;gap:4px;">${signals.map((s) => `<li>${ctx.escapeHtml(s)}</li>`).join('')}</ul>` : ''}
+          `;
+          container.querySelector('#wtSendToRewriteBtn')?.addEventListener('click', () => {
+            wtMode = 'rewrite';
+            syncWtMode();
+          });
+        } else {
+          wtResultBox.innerHTML = `<div style="font-size:13.5px;color:var(--bright-text);white-space:pre-wrap;line-height:1.55;">${formatAiText(reply)}</div>`;
+        }
+      } else {
+        wtResultBox.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span style="font-size:12px;font-weight:700;color:#38bdf8;">${isDet ? 'Analysis' : 'Rewritten Draft'}</span>
+            <button type="button" class="btn" id="wtCopyOutBtn" style="height:26px;padding:0 10px;font-size:11.5px;gap:5px;">${COPY_SVG}<span>Copy</span></button>
+          </div>
+          <div id="wtOutText" style="font-size:13.8px;color:var(--bright-text);white-space:pre-wrap;line-height:1.6;">${ctx.escapeHtml(reply)}</div>
+        `;
+        container.querySelector('#wtCopyOutBtn')?.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(reply);
+            ctx.showToast('Copied text');
+          } catch {}
+        });
+      }
+    } catch {
+      if (wtResultBox) wtResultBox.innerHTML = `<div style="font-size:13px;color:#f87171;">Failed to fetch via direct, Scramjet, and Ultraviolet. Check your connection and retry.</div>`;
+    } finally {
+      wtBusy = false;
+      wtRunBtn.disabled = false;
+    }
+  });
 
   upgradeBtn?.addEventListener('click', () => ctx.navigateRoute('/plans'));
   searchInput?.addEventListener('input', () => {

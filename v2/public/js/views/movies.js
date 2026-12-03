@@ -11,6 +11,11 @@ const initialsFor = (name) => {
   return (one.slice(0, 2) || '?').toUpperCase();
 };
 
+const BRAND_ART = {
+  'literaryhub': `<img class="prov-art" src="/assets/movies/literaryhub-ref.jpg" alt="LiteraryHub" draggable="false" />`,
+  'youshows': `<img class="prov-art" src="/assets/movies/youshows-ref.jpg" alt="YouShows" draggable="false" />`
+};
+
 export async function mount(container, ctx) {
   ctx.ensureCssLoaded('/css/views.css');
 
@@ -78,10 +83,11 @@ export async function mount(container, ctx) {
           const isPreferred = savedPick && savedPick.id === p.id;
           const isCustom = String(p.id || '').startsWith('custom-');
           const hue = Number.isFinite(p.hue) ? p.hue : 350;
+          const art = BRAND_ART[String(p.id || '')] || null;
           return `
             <div class="prov-card spot ${isPreferred ? 'preferred' : ''}">
-              <div class="prov-banner" style="--h:${hue};">
-                <span class="prov-banner-glyph">${ctx.escapeHtml(initialsFor(p.name))}</span>
+              <div class="prov-banner ${art ? 'has-art' : ''}" style="--h:${hue};">
+                ${art || `<span class="prov-banner-glyph">${ctx.escapeHtml(initialsFor(p.name))}</span>`}
                 <span class="prov-live" data-check-url="${ctx.escapeHtml(p.url)}">
                   <span class="prov-status-dot checking"></span><span class="prov-status-text">checking</span>
                 </span>
