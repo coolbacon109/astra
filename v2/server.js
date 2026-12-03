@@ -188,6 +188,8 @@ async function resolveSoundCloudStreamByQuery(query, cid) {
   return null;
 }
 
+const musicInFlight = new Map();
+
 async function resolveMusicAudioStreamUrl(videoId, forceRefresh = false, meta = {}) {
   const rawId = String(videoId || '').trim();
   const isSc = /^sc:[0-9]+$/i.test(rawId);
@@ -197,6 +199,10 @@ async function resolveMusicAudioStreamUrl(videoId, forceRefresh = false, meta = 
   if (cached && cached.expiresAt > Date.now() && cached.url) {
     return cached;
   }
+  if (!forceRefresh && musicInFlight.has(cleanId)) {
+    return musicInFlight.get(cleanId);
+  }
+  const job = (async () => {
 
   let entry = null;
   if (isSc) {
@@ -230,30 +236,31 @@ async function resolveMusicAudioStreamUrl(videoId, forceRefresh = false, meta = 
       }
     } catch {}
 
-    // Tier 2: Live healthy Invidious audio fallback (when Railway datacenter IP is YouTube bot-blocked)
+    // Tier 2: Live healthy Invidious audio fallback (parallel race so cloud IPs don't stall 14s)
     if (!entry) {
       const hosts = await getLiveInvidiousHosts();
-      for (const h of hosts.slice(0, 4)) {
-        try {
+      try {
+        entry = await Promise.any(hosts.slice(0, 4).map(async (h) => {
           const ac = new AbortController();
-          const t = setTimeout(() => ac.abort(), 3500);
-          const vr = await fetch(`${h}/api/v1/videos/${encodeURIComponent(cleanId)}`, { signal: ac.signal });
-          clearTimeout(t);
-          if (!vr.ok) continue;
-          const vj = await vr.json();
-          const fmts = (vj.adaptiveFormats || []).filter((f) => f && /audio/i.test(f.type || '') && f.url);
-          const mp4 = fmts.find((f) => /audio\/mp4/i.test(f.type || '')) || fmts[0];
-          if (mp4 && mp4.url) {
-            entry = {
+          const t = setTimeout(() => ac.abort(), 2800);
+          try {
+            const vr = await fetch(`${h}/api/v1/videos/${encodeURIComponent(cleanId)}`, { signal: ac.signal });
+            if (!vr.ok) throw new Error('bad status');
+            const vj = await vr.json();
+            const fmts = (vj.adaptiveFormats || []).filter((f) => f && /audio/i.test(f.type || '') && f.url);
+            const mp4 = fmts.find((f) => /audio\/mp4/i.test(f.type || '')) || fmts[0];
+            if (!mp4 || !mp4.url) throw new Error('no audio');
+            return {
               url: mp4.url,
               mime: String(mp4.type || 'audio/mp4').split(';')[0].trim(),
               contentLength: mp4.clen ? Number(mp4.clen) : 0,
               expiresAt: Date.now() + 20 * 60 * 1000
             };
-            break;
+          } finally {
+            clearTimeout(t);
           }
-        } catch {}
-      }
+        }));
+      } catch {}
     }
 
     // Tier 3: SoundCloud progressive MP3 match using song title + artist
@@ -273,6 +280,13 @@ async function resolveMusicAudioStreamUrl(videoId, forceRefresh = false, meta = 
   }
   musicStreamCache.set(cleanId, entry);
   return entry;
+  })();
+  musicInFlight.set(cleanId, job);
+  try {
+    return await job;
+  } finally {
+    musicInFlight.delete(cleanId);
+  }
 }
 
 // --- Video Wallpaper (Settings -> Wallpaper tab) -------------------------------

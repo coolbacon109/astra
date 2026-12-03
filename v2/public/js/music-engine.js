@@ -282,6 +282,12 @@ export function playTrack(track, pushToQueue = true) {
   audioEl.currentTime = 0;
   audioEl.play().catch(() => {});
   emit();
+  // Pre-warm the next track in queue so Next / auto-advance starts instantly
+  const nextItem = queue.length > 1 ? queue[(queueIndex + 1) % queue.length] : null;
+  if (nextItem && nextItem.id && nextItem.id !== track.id) {
+    const np = new URLSearchParams({ prepare: '1', title: nextItem.title || '', artist: nextItem.artist || '' });
+    fetch(`/api/music/audio/${encodeURIComponent(nextItem.id)}?${np.toString()}`, { credentials: 'same-origin' }).catch(() => {});
+  }
 }
 
 export function togglePlayPause() {
