@@ -23,12 +23,12 @@ const LOGO_LLAMA = `<img src="/assets/ai/meta.png" alt="Meta Llama" style="width
 const LOGO_QWEN = `<img src="/assets/ai/qwen.png" alt="Qwen" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
 
 const MODELS = [
-  { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Nemotron 3.5 VL', desc: 'Vision, math & screenshots', logo: LOGO_NVIDIA },
-  { id: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B', desc: 'Fast vision & reasoning', logo: LOGO_GEMMA },
-  { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', label: 'Nemotron 3 Ultra 550B', desc: 'Deep coding & flagship logic', logo: LOGO_NVIDIA },
-  { id: 'nvidia/nemotron-3.5-lightning:free', label: 'Nemotron 3.5 Lightning', desc: 'Ultra-fast everyday answers', logo: LOGO_NVIDIA },
-  { id: 'google/gemma-4-26b-a4b-it:free', label: 'Gemma 4 26B', desc: 'Lightweight vision & reading', logo: LOGO_GEMMA },
-  { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', label: 'Nemotron 3 Omni', desc: 'Multimodal & step-by-step reasoning', logo: LOGO_NVIDIA }
+  { id: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B', desc: 'Super fast answers & vision (Default)', logo: LOGO_GEMMA },
+  { id: 'google/gemma-4-26b-a4b-it:free', label: 'Gemma 4 26B', desc: 'Ultra-fast lightweight vision', logo: LOGO_GEMMA },
+  { id: 'nvidia/nemotron-3.5-lightning:free', label: 'Nemotron 3.5 Lightning', desc: 'Fast everyday answers', logo: LOGO_NVIDIA },
+  { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Nemotron 3.5 VL', desc: 'Deep vision & math reasoning', logo: LOGO_NVIDIA },
+  { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', label: 'Nemotron 3 Ultra 550B', desc: 'Deep coding & flagship writing', logo: LOGO_NVIDIA },
+  { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', label: 'Nemotron 3 Omni', desc: 'Multimodal step-by-step reasoning', logo: LOGO_NVIDIA }
 ];
 
 const MODES = [

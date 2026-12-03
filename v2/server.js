@@ -7848,13 +7848,13 @@ const server = http.createServer(async (req, res) => {
       if (!apiKey) {
         return sendJson(res, 400, { ok: false, error: 'No OpenRouter API key configured. Set OPENROUTER_API_KEY or click API Key in AI.' });
       }
-      const model = String(body.model || serverConfig.openrouterModel || 'nvidia/nemotron-3.5-super-vl:free').trim();
+      const model = String(body.model || serverConfig.openrouterModel || 'google/gemma-4-31b-it:free').trim();
       const MODEL_LABELS = {
-        'nvidia/nemotron-3.5-super-vl:free': 'Nemotron 3.5 VL',
         'google/gemma-4-31b-it:free': 'Gemma 4 31B',
-        'nvidia/nemotron-3-ultra-550b-a55b:free': 'Nemotron 3 Ultra 550B',
-        'nvidia/nemotron-3.5-lightning:free': 'Nemotron 3.5 Lightning',
         'google/gemma-4-26b-a4b-it:free': 'Gemma 4 26B',
+        'nvidia/nemotron-3.5-lightning:free': 'Nemotron 3.5 Lightning',
+        'nvidia/nemotron-3.5-super-vl:free': 'Nemotron 3.5 VL',
+        'nvidia/nemotron-3-ultra-550b-a55b:free': 'Nemotron 3 Ultra 550B',
         'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free': 'Nemotron 3 Omni'
       };
       const modelLabel = MODEL_LABELS[model] || model.replace(/:free$/i, '').split('/').pop() || 'Astra AI';
@@ -7883,8 +7883,8 @@ const server = http.createServer(async (req, res) => {
       }
 
       const systemRules = persona === 'astra'
-        ? `${personaPrompt} Jump straight into a clear, accurate, direct answer. Do not repeat the user's prompt back to them, and do not open every reply with a generic greeting unless asked who you are. Never mention pricing, "free", or ":free".${modeHint}`
-        : `${personaPrompt} Give a clear, accurate answer in character without breaking character or mentioning model names, pricing, "free", or ":free".${modeHint}`;
+        ? `${personaPrompt} Give the direct answer immediately—no fluff, no preamble, no repeating the question, no unnecessary disclaimers. For simple questions or quick facts, answer in 1–2 crisp sentences or just the answer; only elaborate if asked. Never mention pricing, "free", or ":free".${modeHint}`
+        : `${personaPrompt} Give a direct, accurate answer in character without fluff, breaking character, or mentioning model names, pricing, "free", or ":free".${modeHint}`;
 
       const messages = [
         {
@@ -7916,28 +7916,32 @@ const server = http.createServer(async (req, res) => {
       }
 
       const callOpenRouter = async (targetModel) => {
-        const up = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${apiKey}`,
-            'HTTP-Referer': 'https://astra.local',
-            'X-Title': 'Astra'
-          },
-          body: JSON.stringify({
-            model: targetModel,
-            messages,
-            max_tokens: 1500
-          }),
-          signal: AbortSignal.timeout(35000)
-        });
-        const d = await up.json().catch(() => null);
-        return { upstream: up, data: d };
+        try {
+          const up = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${apiKey}`,
+              'HTTP-Referer': 'https://astra.local',
+              'X-Title': 'Astra'
+            },
+            body: JSON.stringify({
+              model: targetModel,
+              messages,
+              max_tokens: 1024
+            }),
+            signal: AbortSignal.timeout(12000)
+          });
+          const d = await up.json().catch(() => null);
+          return { upstream: up, data: d };
+        } catch (err) {
+          return { upstream: { ok: false, status: 504 }, data: { error: { message: err?.message || 'Upstream timeout' } } };
+        }
       };
 
       let { upstream, data } = await callOpenRouter(model);
-      if (!upstream.ok && [400, 402, 404, 429, 503].includes(upstream.status)) {
-        const fallbacks = ['nvidia/nemotron-3.5-super-vl:free', 'google/gemma-4-31b-it:free', 'nvidia/nemotron-3.5-lightning:free'];
+      if (!upstream.ok && [400, 402, 404, 429, 502, 503, 504].includes(upstream.status)) {
+        const fallbacks = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'nvidia/nemotron-3.5-lightning:free'];
         for (const fb of fallbacks) {
           if (fb === model) continue;
           const retry = await callOpenRouter(fb);
