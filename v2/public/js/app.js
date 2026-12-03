@@ -140,7 +140,8 @@ export function applyWallpaper(mode) {
     bgVideo.removeAttribute('src');
     try { bgVideo.load(); } catch {}
   }
-  bgStage.classList.remove('custom-image', 'aether-silk', 'aurora-borealis', 'crimson-horizon', 'cyber-grid');
+  bgStage.classList.remove('custom-image', 'aether-silk', 'aurora-borealis', 'crimson-horizon', 'cyber-grid', 'christmas');
+  document.documentElement.classList.remove('xmas-theme');
   bgStage.style.backgroundImage = '';
   try { window.__astraStopFluid?.(); } catch {}
 
@@ -168,7 +169,12 @@ export function applyWallpaper(mode) {
     'achromaon-bg': '0.62'
   };
   const saveData = !!(navigator.connection && navigator.connection.saveData);
-  if (appState.wallpaper === 'webgl-fluid' && !saveData) {
+  if (appState.wallpaper === 'christmas') {
+    bgStage.classList.add('christmas');
+    document.documentElement.classList.add('xmas-theme');
+    appState.snowEnabled = true;
+    applySnow();
+  } else if (appState.wallpaper === 'webgl-fluid' && !saveData) {
     import('/js/fluid.js?v=1').then((m) => {
       window.__astraStopFluid = m.stopFluidBg;
       if (appState.wallpaper === 'webgl-fluid') m.startFluidBg();
@@ -574,7 +580,7 @@ export function openExternalUrl(rawInput, opts = {}) {
 const loadedModules = new Map();
 async function loadRouteModule(routeKey) {
   if (!loadedModules.has(routeKey)) {
-    loadedModules.set(routeKey, import(`/js/views/${routeKey}.js?v=9`));
+    loadedModules.set(routeKey, import(`/js/views/${routeKey}.js?v=10`));
   }
   return await loadedModules.get(routeKey);
 }

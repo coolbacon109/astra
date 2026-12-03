@@ -168,18 +168,19 @@ async function getLiveInvidiousHosts() {
 async function resolveSoundCloudStreamByQuery(query, cid) {
   if (!cid || !query) return null;
   const ac = new AbortController();
-  const t = setTimeout(() => ac.abort(), 5000);
+  const t = setTimeout(() => ac.abort(), 4500);
   try {
-    const sr = await fetch(`https://api-v2.soundcloud.com/search/tracks?q=${encodeURIComponent(query)}&limit=8&client_id=${encodeURIComponent(cid)}`, { signal: ac.signal }).then((r) => r.json());
+    const sr = await fetch(`https://api-v2.soundcloud.com/search/tracks?q=${encodeURIComponent(query)}&limit=10&client_id=${encodeURIComponent(cid)}`, { signal: ac.signal }).then((r) => r.json());
     clearTimeout(t);
     const items = Array.isArray(sr && sr.collection) ? sr.collection : [];
     for (const tr of items) {
-      const prog = tr && tr.media && Array.isArray(tr.media.transcodings)
-        ? tr.media.transcodings.find((x) => x && x.format && x.format.protocol === 'progressive' && x.url)
+      if (!tr || tr.policy === 'SNIP' || (tr.duration || 0) <= 35000) continue;
+      const prog = tr.media && Array.isArray(tr.media.transcodings)
+        ? tr.media.transcodings.find((x) => x && x.format && x.format.protocol === 'progressive' && x.url && !x.snipped)
         : null;
       if (prog) {
         const sj = await fetch(`${prog.url}?client_id=${encodeURIComponent(cid)}`).then((r) => r.json()).catch(() => null);
-        if (sj && sj.url) {
+        if (sj && sj.url && !/\/preview\//i.test(sj.url)) {
           return { url: sj.url, mime: 'audio/mpeg', contentLength: 0, expiresAt: Date.now() + 20 * 60 * 1000 };
         }
       }
@@ -6459,7 +6460,7 @@ const server = http.createServer(async (req, res) => {
             if (!cid) return [];
             const sr = await fetch(`https://api-v2.soundcloud.com/search/tracks?q=${encodeURIComponent(q)}&limit=10&client_id=${encodeURIComponent(cid)}`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json()).catch(() => null);
             const items = Array.isArray(sr?.collection) ? sr.collection : [];
-            return items.filter((tr) => tr && tr.id && tr.title).map((tr) => ({
+            return items.filter((tr) => tr && tr.id && tr.title && tr.policy !== 'SNIP' && (tr.duration || 0) > 35000).map((tr) => ({
               id: `sc:${tr.id}`,
               title: String(tr.title || ''),
               artist: String(tr.user?.username || 'SoundCloud'),

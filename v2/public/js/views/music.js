@@ -77,11 +77,11 @@ export async function mount(container, ctx) {
 
         <div class="music-np-center">
           <div class="music-ctrls">
-            <button type="button" class="tb-icon-btn" id="mpShuffleBtn" title="Shuffle (S)">⇄</button>
-            <button type="button" class="tb-icon-btn" id="mpPrevBtn" title="Previous">◀◀</button>
-            <button type="button" class="music-play-btn" id="mpPlayBtn" title="Play / Pause">▶</button>
-            <button type="button" class="tb-icon-btn" id="mpNextBtn" title="Next">▶▶</button>
-            <button type="button" class="tb-icon-btn" id="mpRepeatBtn" title="Repeat">↻</button>
+            <button type="button" class="tb-icon-btn" id="mpShuffleBtn" title="Shuffle (S)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg></button>
+            <button type="button" class="tb-icon-btn" id="mpPrevBtn" title="Previous"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><rect x="5" y="4" width="2" height="16" rx="1"/></svg></button>
+            <button type="button" class="music-play-btn" id="mpPlayBtn" title="Play / Pause"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg></button>
+            <button type="button" class="tb-icon-btn" id="mpNextBtn" title="Next"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><rect x="17" y="4" width="2" height="16" rx="1"/></svg></button>
+            <button type="button" class="tb-icon-btn" id="mpRepeatBtn" title="Repeat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
           </div>
           <div class="music-prog-row">
             <span id="mpCurTime">0:00</span>
@@ -90,14 +90,14 @@ export async function mount(container, ctx) {
           </div>
         </div>
 
-        <div class="music-np-right">
-          <button type="button" class="tb-icon-btn" id="mpDownloadBtn" title="Download current track">⬇</button>
-          <button type="button" class="btn" id="mpSleepBtn" style="height:30px;padding:0 9px;font-size:12px;" title="Sleep Timer">Sleep</button>
-          <button type="button" class="btn" id="mpQueueBtn" style="height:30px;padding:0 11px;font-size:12px;">Queue</button>
-          <button type="button" class="btn" id="mpLyricsBtn" style="height:30px;padding:0 11px;font-size:12px;">Lyrics</button>
-          <button type="button" class="btn music-boost-btn" id="mpBoostBtn" style="height:30px;padding:0 9px;font-size:12px;" title="Volume Booster &amp; Extensions">Boost 100%</button>
-          <input type="range" class="music-range" id="mpVolBar" min="0" max="100" value="85" style="max-width:90px;" title="Volume" />
-          <button type="button" class="music-exit-pill" id="mpExitBtn" title="Stop &amp; unload track">✕ Exit</button>
+        <div class="music-np-right" style="gap:6px;">
+          <button type="button" class="tb-icon-btn" id="mpDownloadBtn" title="Download track"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+          <button type="button" class="tb-icon-btn" id="mpSleepBtn" title="Sleep Timer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+          <button type="button" class="tb-icon-btn" id="mpQueueBtn" title="Queue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></button>
+          <button type="button" class="tb-icon-btn" id="mpLyricsBtn" title="Lyrics"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
+          <button type="button" class="tb-icon-btn music-boost-btn" id="mpBoostBtn" title="Audio Boost &amp; FX"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>
+          <input type="range" class="music-range" id="mpVolBar" min="0" max="100" value="85" style="max-width:78px;" title="Volume" />
+          <button type="button" class="tb-icon-btn" id="mpExitBtn" title="Stop &amp; close track" style="color:#f87171;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
         </div>
       </footer>
     </div>
@@ -653,14 +653,14 @@ export async function mount(container, ctx) {
 
     if (sleepBtn) {
       if (st.sleepAfterTrack) {
-        sleepBtn.textContent = '1 track';
+        sleepBtn.title = 'Sleep Timer: After 1 track';
         sleepBtn.style.color = 'var(--accent)';
       } else if (st.sleepEndAt > Date.now()) {
         const minsLeft = Math.max(1, Math.ceil((st.sleepEndAt - Date.now()) / 60000));
-        sleepBtn.textContent = `${minsLeft}m`;
+        sleepBtn.title = `Sleep Timer: ${minsLeft}m left`;
         sleepBtn.style.color = 'var(--accent)';
       } else {
-        sleepBtn.textContent = 'Sleep';
+        sleepBtn.title = 'Sleep Timer';
         sleepBtn.style.color = '';
       }
     }
@@ -679,7 +679,11 @@ export async function mount(container, ctx) {
       artEl.src = st.track?.thumbnail || '/assets/astra-logo.png';
       artEl.style.opacity = st.track ? '1' : '0.35';
     }
-    if (playBtn) playBtn.textContent = (!st.track || st.paused) ? '▶' : '⏸';
+    if (playBtn) {
+      playBtn.innerHTML = (!st.track || st.paused)
+        ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`
+        : `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`;
+    }
     if (curEl) curEl.textContent = st.track ? formatTime(st.currentTime) : '0:00';
     if (durEl) durEl.textContent = st.track ? formatTime(st.duration) : '0:00';
     if (seekBar) seekBar.value = st.track ? String(Math.round(st.progressPct)) : '0';
@@ -802,8 +806,8 @@ export async function mount(container, ctx) {
     const b1 = container.querySelector('#mpBoostBtn');
     const b2 = container.querySelector('#heroBoostBtn');
     if (b1) {
-      b1.textContent = `Boost ${ext.volumeBoost}%`;
-      b1.classList.toggle('btn-accent', ext.volumeBoost > 100 || ext.bassBoost);
+      b1.title = `Audio Boost: ${ext.volumeBoost}%`;
+      b1.style.color = (ext.volumeBoost > 100 || ext.bassBoost) ? 'var(--accent)' : '';
     }
     if (b2) b2.textContent = `Boost ${ext.volumeBoost}%`;
   };

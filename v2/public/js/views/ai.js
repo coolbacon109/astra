@@ -129,7 +129,8 @@ export async function mount(container, ctx) {
             <button type="button" class="tb-icon-btn" id="aiToggleSideBtn" title="Toggle sidebar">${MENU_SVG}</button>
             <span id="aiChatTitle" style="font-size:13.5px;font-weight:700;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
           </div>
-          <div style="display:flex;align-items:center;gap:6px;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn" id="aiSlidesBtn" style="height:30px;padding:0 11px;font-size:12px;border-radius:999px;gap:5px;" title="Generate PowerPoint (.pptx)">${POPOUT_SVG}<span>Slides / PPT</span></button>
             <button type="button" class="btn" id="aiWritingBtn" style="height:30px;padding:0 11px;font-size:12px;border-radius:999px;gap:5px;" title="AI Detector & Rewrite">${EDIT_SVG}<span>Writing Tools</span></button>
             <button type="button" class="btn" id="aiExportBtn" style="height:30px;padding:0 10px;font-size:12px;border-radius:999px;gap:5px;" title="Export chat as Markdown">${EXPORT_SVG}<span>Export</span></button>
             <button type="button" class="btn" id="aiShareScreenBtn" style="height:30px;padding:0 11px;font-size:12px;border-radius:999px;gap:6px;" title="Share screen">${SCREEN_SVG}<span>Share Screen</span></button>
@@ -216,6 +217,34 @@ export async function mount(container, ctx) {
           </div>
 
           <div id="wtResultBox" style="display:none;border-radius:16px;background:#14161c;border:1px solid var(--border-3);padding:16px 18px;flex-direction:column;gap:10px;"></div>
+        </div>
+
+        <div id="aiSlidesPane" style="display:none;flex:1;min-height:0;overflow-y:auto;flex-direction:column;gap:14px;padding:12px 4px 18px;max-width:780px;width:100%;margin:0 auto;">
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--border-4);padding-bottom:10px;">
+            <div>
+              <h2 style="margin:0;font-size:21px;font-weight:800;color:var(--bright-text);letter-spacing:-0.02em;">PowerPoint Generator</h2>
+              <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">Generate a full slide deck and export as a real .pptx file.</div>
+            </div>
+          </div>
+          <div style="border-radius:16px;background:#14161c;border:1px solid var(--border-3);padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+            <input type="text" id="pptTopicInput" class="field-input" placeholder="Topic (e.g. Solar System, World War II, Photosynthesis, AI Ethics)..." style="height:38px;font-size:13.5px;" />
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <select id="pptCountSelect" class="astra-select" style="height:32px;padding:0 10px;font-size:12px;">
+                <option value="5">5 Slides</option>
+                <option value="8" selected>8 Slides</option>
+                <option value="10">10 Slides</option>
+                <option value="12">12 Slides</option>
+              </select>
+              <select id="pptThemeSelect" class="astra-select" style="height:32px;padding:0 10px;font-size:12px;">
+                <option value="dark">Dark Modern</option>
+                <option value="blue">Midnight Blue</option>
+                <option value="light">Clean Light</option>
+                <option value="christmas">Christmas Festive</option>
+              </select>
+              <button type="button" class="btn btn-accent" id="pptGenBtn" style="height:32px;padding:0 16px;font-size:12.5px;font-weight:700;margin-left:auto;">Generate Deck</button>
+            </div>
+          </div>
+          <div id="pptPreviewWrap" style="display:none;flex-direction:column;gap:10px;"></div>
         </div>
 
         <div style="max-width:740px;width:100%;margin:0 auto;position:relative;">
@@ -671,11 +700,157 @@ export async function mount(container, ctx) {
 
   writingBtn?.addEventListener('click', () => {
     writingOpen = !writingOpen;
+    slidesOpen = false;
+    if (slidesPane) slidesPane.style.display = 'none';
+    slidesBtn?.classList.remove('btn-accent');
     if (writingPane) writingPane.style.display = writingOpen ? 'flex' : 'none';
     if (msgsEl) msgsEl.style.display = writingOpen ? 'none' : 'flex';
     if (composerWrap) composerWrap.style.display = writingOpen ? 'none' : 'block';
     writingBtn.classList.toggle('btn-accent', writingOpen);
     if (chatTitleEl) chatTitleEl.textContent = writingOpen ? 'Writing Tools' : (activeThread()?.title || 'New Chat');
+  });
+
+  // --- PowerPoint (.pptx) Generator ---
+  const slidesBtn = container.querySelector('#aiSlidesBtn');
+  const slidesPane = container.querySelector('#aiSlidesPane');
+  const pptTopicInput = container.querySelector('#pptTopicInput');
+  const pptCountSelect = container.querySelector('#pptCountSelect');
+  const pptThemeSelect = container.querySelector('#pptThemeSelect');
+  const pptGenBtn = container.querySelector('#pptGenBtn');
+  const pptPreviewWrap = container.querySelector('#pptPreviewWrap');
+  let slidesOpen = false;
+  let pptBusy = false;
+  let currentDeck = null;
+  let currentSlideIdx = 0;
+
+  const PPT_THEMES = {
+    dark: { bg: '#0f111a', fg: '#f8fafc', accent: '#38bdf8', sub: '#94a3b8' },
+    blue: { bg: '#0b192c', fg: '#f1f5f9', accent: '#60a5fa', sub: '#cbd5e1' },
+    light: { bg: '#f8fafc', fg: '#0f172a', accent: '#2563eb', sub: '#475569' },
+    christmas: { bg: '#140c0e', fg: '#fef2f2', accent: '#ef4444', sub: '#bbf7d0' }
+  };
+
+  function renderSlideDeck() {
+    if (!currentDeck || !pptPreviewWrap) return;
+    const th = PPT_THEMES[pptThemeSelect?.value || 'dark'] || PPT_THEMES.dark;
+    const allSlides = [
+      { title: currentDeck.title || 'Presentation', subtitle: currentDeck.subtitle || '', isCover: true, notes: '' },
+      ...(Array.isArray(currentDeck.slides) ? currentDeck.slides : [])
+    ];
+    currentSlideIdx = Math.max(0, Math.min(allSlides.length - 1, currentSlideIdx));
+    const s = allSlides[currentSlideIdx];
+    pptPreviewWrap.style.display = 'flex';
+    pptPreviewWrap.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="btn" id="pptPrevBtn" style="height:28px;padding:0 10px;font-size:12px;" ${currentSlideIdx === 0 ? 'disabled' : ''}>&larr; Prev</button>
+          <span style="font-size:12px;font-weight:700;color:var(--text-muted);">Slide ${currentSlideIdx + 1} / ${allSlides.length}</span>
+          <button type="button" class="btn" id="pptNextBtn" style="height:28px;padding:0 10px;font-size:12px;" ${currentSlideIdx >= allSlides.length - 1 ? 'disabled' : ''}>Next &rarr;</button>
+        </div>
+        <button type="button" class="btn btn-accent" id="pptDownloadBtn" style="height:30px;padding:0 14px;font-size:12px;font-weight:700;">Download .pptx</button>
+      </div>
+      <div style="aspect-ratio:16/9;width:100%;border-radius:16px;background:${th.bg};color:${th.fg};border:1px solid var(--border-3);padding:34px 38px;display:flex;flex-direction:column;justify-content:${s.isCover ? 'center' : 'flex-start'};gap:14px;box-shadow:0 18px 42px rgba(0,0,0,0.5);">
+        <div style="width:48px;height:4px;border-radius:999px;background:${th.accent};${s.isCover ? 'margin:0 auto;' : ''}"></div>
+        <h3 style="margin:0;font-size:${s.isCover ? '28px' : '22px'};font-weight:900;line-height:1.2;${s.isCover ? 'text-align:center;' : ''}">${ctx.escapeHtml(s.title || '')}</h3>
+        ${s.isCover && s.subtitle ? `<div style="font-size:15px;color:${th.sub};text-align:center;">${ctx.escapeHtml(s.subtitle)}</div>` : ''}
+        ${!s.isCover && Array.isArray(s.bullets) ? `<ul style="margin:4px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:10px;font-size:14.5px;line-height:1.45;color:${th.sub};">${s.bullets.map((b) => `<li>${ctx.escapeHtml(b)}</li>`).join('')}</ul>` : ''}
+      </div>
+      ${s.notes ? `<div style="padding:10px 14px;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid var(--border-4);font-size:12px;color:var(--text-muted);"><strong>Speaker Notes:</strong> ${ctx.escapeHtml(s.notes)}</div>` : ''}
+    `;
+    pptPreviewWrap.querySelector('#pptPrevBtn')?.addEventListener('click', () => { currentSlideIdx--; renderSlideDeck(); });
+    pptPreviewWrap.querySelector('#pptNextBtn')?.addEventListener('click', () => { currentSlideIdx++; renderSlideDeck(); });
+    pptPreviewWrap.querySelector('#pptDownloadBtn')?.addEventListener('click', async () => {
+      try {
+        if (!window.PptxGenJS) {
+          ctx.showToast('Loading PowerPoint exporter...');
+          await new Promise((res, rej) => {
+            const sc = document.createElement('script');
+            sc.src = 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js';
+            sc.onload = res;
+            sc.onerror = rej;
+            document.head.appendChild(sc);
+          });
+        }
+        const pptx = new window.PptxGenJS();
+        pptx.layout = 'LAYOUT_16x9';
+        const bgHex = th.bg.replace('#', '');
+        const fgHex = th.fg.replace('#', '');
+        const accHex = th.accent.replace('#', '');
+        const subHex = th.sub.replace('#', '');
+        const cover = pptx.addSlide();
+        cover.background = { color: bgHex };
+        cover.addShape(pptx.ShapeType.rect, { x: 4.5, y: 1.9, w: 1.0, h: 0.08, fill: { color: accHex } });
+        cover.addText(currentDeck.title || 'Presentation', { x: 0.8, y: 2.2, w: 8.4, h: 1.2, fontSize: 34, bold: true, color: fgHex, align: 'center' });
+        if (currentDeck.subtitle) {
+          cover.addText(currentDeck.subtitle, { x: 1.2, y: 3.4, w: 7.6, h: 0.8, fontSize: 16, color: subHex, align: 'center' });
+        }
+        for (const sl of (currentDeck.slides || [])) {
+          const slide = pptx.addSlide();
+          slide.background = { color: bgHex };
+          slide.addShape(pptx.ShapeType.rect, { x: 0.7, y: 0.55, w: 0.8, h: 0.07, fill: { color: accHex } });
+          slide.addText(sl.title || '', { x: 0.7, y: 0.75, w: 8.6, h: 0.7, fontSize: 24, bold: true, color: fgHex });
+          const bullets = (Array.isArray(sl.bullets) ? sl.bullets : []).map((b) => ({ text: String(b), options: { bullet: true, color: subHex, fontSize: 16, breakLine: true } }));
+          if (bullets.length) slide.addText(bullets, { x: 0.7, y: 1.65, w: 8.6, h: 3.4, valign: 'top' });
+          if (sl.notes) slide.addNotes(String(sl.notes));
+        }
+        const fname = (currentDeck.title || 'presentation').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'presentation';
+        await pptx.writeFile({ fileName: `${fname}.pptx` });
+        ctx.showToast('Downloaded .pptx!');
+      } catch {
+        ctx.showToast('Failed to export .pptx');
+      }
+    });
+  }
+
+  slidesBtn?.addEventListener('click', () => {
+    slidesOpen = !slidesOpen;
+    writingOpen = false;
+    if (writingPane) writingPane.style.display = 'none';
+    writingBtn?.classList.remove('btn-accent');
+    if (slidesPane) slidesPane.style.display = slidesOpen ? 'flex' : 'none';
+    if (msgsEl) msgsEl.style.display = slidesOpen ? 'none' : 'flex';
+    if (composerWrap) composerWrap.style.display = slidesOpen ? 'none' : 'block';
+    slidesBtn.classList.toggle('btn-accent', slidesOpen);
+    if (chatTitleEl) chatTitleEl.textContent = slidesOpen ? 'PowerPoint Generator' : (activeThread()?.title || 'New Chat');
+  });
+
+  pptGenBtn?.addEventListener('click', async () => {
+    if (pptBusy) return;
+    const topic = (pptTopicInput?.value || '').trim();
+    if (!topic) { ctx.showToast('Enter a presentation topic first'); return; }
+    const count = Number(pptCountSelect?.value || 8);
+    pptBusy = true;
+    pptGenBtn.disabled = true;
+    if (pptPreviewWrap) {
+      pptPreviewWrap.style.display = 'flex';
+      pptPreviewWrap.innerHTML = `<div style="display:flex;align-items:center;gap:8px;color:var(--text-muted);font-size:13px;"><span class="astra-star-spin">${STAR_SVG}</span><span>Building ${count}-slide PowerPoint deck...</span></div>`;
+    }
+    const prompt = `Create a ${count}-slide PowerPoint presentation about "${topic}". Return ONLY valid JSON with keys: "title" (string), "subtitle" (string), and "slides" (array of ${count} objects, each with "title" string, "bullets" array of 3-4 concise bullet strings, and "notes" 1-sentence speaker note).`;
+    try {
+      const doFetch = window.__astraFetchViaProxy || ((u, o) => fetch(u, o));
+      const r = await doFetch('/api/ai/openrouter', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt, model: 'google/gemma-4-31b-it:free', mode: 'balanced', persona: 'astra', history: [] })
+      });
+      const j = await r.json().catch(() => ({}));
+      if (j?.usage) updateUsageUi(j.usage);
+      const raw = (r.ok && j?.ok && j?.reply) ? j.reply : '';
+      const m = raw.match(/\{[\s\S]*\}/);
+      if (m) {
+        currentDeck = JSON.parse(m[0]);
+        currentSlideIdx = 0;
+        renderSlideDeck();
+      } else {
+        pptPreviewWrap.innerHTML = `<div style="color:#f87171;font-size:13px;">Could not parse slides. Try again.</div>`;
+      }
+    } catch {
+      pptPreviewWrap.innerHTML = `<div style="color:#f87171;font-size:13px;">Network error generating slides.</div>`;
+    } finally {
+      pptBusy = false;
+      pptGenBtn.disabled = false;
+    }
   });
   wtTabDetector?.addEventListener('click', () => { wtMode = 'detector'; syncWtMode(); });
   wtTabRewrite?.addEventListener('click', () => { wtMode = 'rewrite'; syncWtMode(); });
