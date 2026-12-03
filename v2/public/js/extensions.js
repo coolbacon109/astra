@@ -6,7 +6,9 @@ const DEFAULT_EXT = {
   bassBoost: false,
   forceDark: false,
   adShield: false,
-  fpsHud: false
+  fpsHud: false,
+  allowCopy: false,
+  customExts: []
 };
 
 let extState = { ...DEFAULT_EXT };
@@ -103,6 +105,39 @@ export function applyExtensionsToFrame(frame) {
     'ins.adsbygoogle,[id*="google_ads"],[id*="ad-banner"],[class*="ad-banner"],[class*="sponsored-card"],iframe[src*="doubleclick"],iframe[src*="googlesyndication"]{display:none!important;visibility:hidden!important;}'
   );
 
+  // 2b. Unlock Copy & Right-Click
+  syncStyleTag(
+    doc,
+    'astra-ext-allowcopy',
+    extState.allowCopy,
+    '*,*::before,*::after{user-select:text!important;-webkit-user-select:text!important;}'
+  );
+  if (extState.allowCopy && !doc.__astraCopyUnlocked) {
+    doc.__astraCopyUnlocked = true;
+    ['copy', 'cut', 'paste', 'contextmenu', 'selectstart'].forEach((evName) => {
+      doc.addEventListener(evName, (ev) => ev.stopPropagation(), true);
+    });
+  }
+
+  // 2c. Custom User Extensions (JS / CSS)
+  const customList = Array.isArray(extState.customExts) ? extState.customExts : [];
+  customList.forEach((ext) => {
+    if (!ext || !ext.id) return;
+    if (ext.kind === 'css') {
+      syncStyleTag(doc, `astra-cext-${ext.id}`, !!ext.enabled, String(ext.code || ''));
+    } else if (ext.kind === 'js' && ext.enabled) {
+      const runKey = `__astraCextRan_${ext.id}`;
+      if (!doc[runKey]) {
+        doc[runKey] = true;
+        try {
+          const sEl = doc.createElement('script');
+          sEl.textContent = `(function(){try{\n${String(ext.code || '')}\n}catch(e){console.warn('[astra-ext]',e);}})();`;
+          (doc.head || doc.documentElement).appendChild(sEl);
+        } catch {}
+      }
+    }
+  });
+
   // 3. Volume Booster + Bass Boost on all <audio> and <video>
   const mediaEls = doc.querySelectorAll('audio, video');
   mediaEls.forEach((m) => applyBoostToMedia(m, win));
@@ -171,7 +206,9 @@ export function hydrateExtensions(next) {
     bassBoost: !!next.bassBoost,
     forceDark: !!next.forceDark,
     adShield: !!next.adShield,
-    fpsHud: !!next.fpsHud
+    fpsHud: !!next.fpsHud,
+    allowCopy: !!next.allowCopy,
+    customExts: Array.isArray(next.customExts) ? next.customExts.slice(0, 20) : []
   };
   applyAllExtensions(document.getElementById('browserFrame'));
 }
@@ -242,6 +279,39 @@ export function openExtensionsModal({ openModal, closeModal, showToast }) {
         </div>
         <input type="checkbox" class="ext-switch" id="extHudChk" ${s.fpsHud ? 'checked' : ''} />
       </label>
+
+      <label class="ext-card ext-toggle-card">
+        <div>
+          <div class="ext-card-title">Unlock Copy &amp; Right-Click</div>
+          <div class="ext-card-sub">Re-enable text selection, copy &amp; context menu on sites</div>
+        </div>
+        <input type="checkbox" class="ext-switch" id="extCopyChk" ${s.allowCopy ? 'checked' : ''} />
+      </label>
+
+      <div class="ext-card" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div>
+            <div class="ext-card-title">Custom Extensions (Userscripts &amp; CSS)</div>
+            <div class="ext-card-sub">Install your own JS or CSS extensions for proxied sites</div>
+          </div>
+          <button type="button" class="btn btn-accent" id="extAddOpenBtn" style="height:28px;padding:0 10px;font-size:11.5px;">+ Add</button>
+        </div>
+        <div id="extCustomList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <form id="extAddForm" style="display:none;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid var(--border-4);">
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="extNewName" class="field-input" placeholder="Extension name (e.g. Auto Skip)" style="flex:1;height:30px;font-size:12px;" required />
+            <select id="extNewKind" class="field-input" style="width:86px;height:30px;font-size:12px;">
+              <option value="js">JS</option>
+              <option value="css">CSS</option>
+            </select>
+          </div>
+          <textarea id="extNewCode" class="field-input" rows="3" placeholder="Paste JavaScript or CSS..." style="width:100%;padding:8px;font-family:var(--font-mono);font-size:11.5px;resize:vertical;" required></textarea>
+          <div style="display:flex;justify-content:flex-end;gap:6px;">
+            <button type="button" class="btn" id="extAddCancelBtn" style="height:28px;font-size:11.5px;">Cancel</button>
+            <button type="submit" class="btn btn-accent" style="height:28px;font-size:11.5px;">Install</button>
+          </div>
+        </form>
+      </div>
     </div>
 
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
@@ -288,6 +358,67 @@ export function openExtensionsModal({ openModal, closeModal, showToast }) {
     card.querySelector('#extHudChk')?.addEventListener('change', (e) => {
       updateExtensions({ fpsHud: !!e.target.checked });
     });
+    card.querySelector('#extCopyChk')?.addEventListener('change', (e) => {
+      updateExtensions({ allowCopy: !!e.target.checked });
+    });
+
+    const customListEl = card.querySelector('#extCustomList');
+    const addFormEl = card.querySelector('#extAddForm');
+    const esc = (str) => String(str || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const renderCustomExts = () => {
+      const list = Array.isArray(extState.customExts) ? extState.customExts : [];
+      if (!customListEl) return;
+      if (!list.length) {
+        customListEl.innerHTML = `<div style="font-size:11.5px;color:var(--text-muted);">No custom extensions installed yet.</div>`;
+        return;
+      }
+      customListEl.innerHTML = list.map((ext) => `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:9px;background:var(--bg-2-base);border:1px solid var(--border-4);">
+          <div style="min-width:0;flex:1;">
+            <div style="font-size:12px;font-weight:700;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(ext.name)}</div>
+            <div style="font-size:10.5px;color:var(--text-muted);">${ext.kind === 'css' ? 'CSS Style' : 'JavaScript'}</div>
+          </div>
+          <input type="checkbox" class="ext-switch" data-cext-toggle="${esc(ext.id)}" ${ext.enabled ? 'checked' : ''} />
+          <button type="button" class="btn" data-cext-del="${esc(ext.id)}" style="height:24px;padding:0 8px;font-size:11px;">Remove</button>
+        </div>
+      `).join('');
+      customListEl.querySelectorAll('[data-cext-toggle]').forEach((chk) => {
+        chk.onchange = () => {
+          const id = chk.dataset.cextToggle;
+          const next = (extState.customExts || []).map((x) => x.id === id ? { ...x, enabled: !!chk.checked } : x);
+          updateExtensions({ customExts: next });
+        };
+      });
+      customListEl.querySelectorAll('[data-cext-del]').forEach((btn) => {
+        btn.onclick = () => {
+          const id = btn.dataset.cextDel;
+          const next = (extState.customExts || []).filter((x) => x.id !== id);
+          updateExtensions({ customExts: next });
+          renderCustomExts();
+        };
+      });
+    };
+    renderCustomExts();
+
+    card.querySelector('#extAddOpenBtn')?.addEventListener('click', () => {
+      if (addFormEl) addFormEl.style.display = addFormEl.style.display === 'none' ? 'flex' : 'none';
+    });
+    card.querySelector('#extAddCancelBtn')?.addEventListener('click', () => {
+      if (addFormEl) addFormEl.style.display = 'none';
+    });
+    addFormEl?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = card.querySelector('#extNewName')?.value.trim();
+      const kind = card.querySelector('#extNewKind')?.value === 'css' ? 'css' : 'js';
+      const code = card.querySelector('#extNewCode')?.value || '';
+      if (!name || !code.trim()) return;
+      const next = [...(extState.customExts || []), { id: 'ce_' + Date.now().toString(36), name: name.slice(0, 40), kind, code: code.slice(0, 12000), enabled: true }];
+      updateExtensions({ customExts: next });
+      addFormEl.reset();
+      addFormEl.style.display = 'none';
+      renderCustomExts();
+      if (showToast) showToast(`Installed ${name}`);
+    });
 
     card.querySelector('#extResetBtn')?.addEventListener('click', () => {
       updateExtensions({ ...DEFAULT_EXT });
@@ -296,6 +427,8 @@ export function openExtensionsModal({ openModal, closeModal, showToast }) {
       const dark = card.querySelector('#extDarkChk'); if (dark) dark.checked = false;
       const ad = card.querySelector('#extAdChk'); if (ad) ad.checked = false;
       const hud = card.querySelector('#extHudChk'); if (hud) hud.checked = false;
+      const copy = card.querySelector('#extCopyChk'); if (copy) copy.checked = false;
+      renderCustomExts();
       if (showToast) showToast('Extensions reset');
     });
   });

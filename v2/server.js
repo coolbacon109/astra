@@ -7724,7 +7724,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  const FREE_AI_DAILY_LIMIT = 15;
+  const FREE_AI_DAILY_LIMIT = 200;
   const aiUsageFile = path.join(DATA_DIR, 'ai-usage.json');
   const todayKey = () => new Date().toISOString().slice(0, 10);
   const getAiUsageForUser = (user) => {
@@ -7768,7 +7768,7 @@ const server = http.createServer(async (req, res) => {
           ok: false,
           limitReached: true,
           usage: usageBefore,
-          error: `Daily free AI limit reached (${FREE_AI_DAILY_LIMIT}/${FREE_AI_DAILY_LIMIT}). Upgrade to Ad-Free VIP for unlimited Astra AI.`
+          error: `Daily AI limit reached (${FREE_AI_DAILY_LIMIT}/${FREE_AI_DAILY_LIMIT}). Upgrade to Astra-Plus for unlimited Astra AI.`
         });
       }
       const apiKey = String(body.apiKey || process.env.OPENROUTER_API_KEY || serverConfig.openrouterApiKey || '').trim();
@@ -8343,101 +8343,71 @@ while ($ws.State -eq [System.Net.WebSockets.WebSocketState]::Open) {
 <link rel="icon" href="/clever-cloak/Clever_files/favicon-32.png" />
 <style>
   *{box-sizing:border-box;margin:0;padding:0;font-family:Inter,system-ui,-apple-system,sans-serif}
-  @keyframes gateMorph{0%{opacity:0;transform:translateY(14px) scale(0.97)}100%{opacity:1;transform:translateY(0) scale(1)}}
+  @keyframes gateMorph{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}
   @keyframes spinStar{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
   body{
     min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;
-    background:#050508;
-    background-image:
-      radial-gradient(ellipse 65% 55% at 22% 18%, rgba(124,140,255,0.14), transparent 65%),
-      radial-gradient(ellipse 60% 50% at 80% 82%, rgba(255,107,139,0.11), transparent 65%),
-      radial-gradient(rgba(255,255,255,0.06) 1.1px, transparent 1.1px);
-    background-size:100% 100%, 100% 100%, 24px 24px;
-    color:#e7e7ee;
+    background:#070709;
+    background-image:radial-gradient(rgba(255,255,255,0.065) 1px,transparent 1px);
+    background-size:24px 24px;
+    color:#ededf2;
   }
   .card{
-    width:100%;max-width:410px;padding:30px 28px 26px;border-radius:22px;
-    background:#0c0c12;border:1px solid rgba(255,255,255,0.12);
-    box-shadow:0 24px 64px rgba(0,0,0,0.78);
-    display:flex;flex-direction:column;gap:16px;
-    animation:gateMorph 0.36s cubic-bezier(0.16,1,0.3,1) both;
+    width:100%;max-width:368px;padding:28px 26px;border-radius:16px;
+    background:#0c0c10;border:1px solid rgba(255,255,255,0.1);
+    box-shadow:0 18px 44px rgba(0,0,0,0.65);
+    display:flex;flex-direction:column;gap:14px;
+    animation:gateMorph 0.25s cubic-bezier(0.16,1,0.3,1) both;
   }
-  .brand{display:flex;align-items:center;gap:12px}
-  .logo-badge{
-    width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;
-    background:rgba(124,140,255,0.14);border:1px solid rgba(124,140,255,0.32);color:#9aa6ff;flex-shrink:0;
-  }
-  .title{font-size:22px;font-weight:800;letter-spacing:-0.025em;color:#fff;line-height:1.15}
-  .sub{font-size:12.5px;color:#9292a4;margin-top:3px}
-  .field{display:flex;flex-direction:column;gap:6px}
-  .lbl{font-size:11.5px;font-weight:600;color:#a5a5b6}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+  .logo-img{width:28px;height:28px;border-radius:8px;object-fit:cover}
+  .title{font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#fff}
+  .sub{font-size:12.5px;color:#888894;margin-top:2px}
   .inp-wrap{position:relative;display:flex;align-items:center}
   .inp{
-    width:100%;height:42px;padding:0 13px;border-radius:11px;
-    background:#13131b;border:1px solid rgba(255,255,255,0.12);
-    color:#fff;font-size:13.5px;outline:none;transition:border-color 0.18s ease, background 0.18s ease;
+    width:100%;height:40px;padding:0 12px;border-radius:10px;
+    background:#121218;border:1px solid rgba(255,255,255,0.11);
+    color:#fff;font-size:13.5px;outline:none;transition:border-color 0.15s ease;
   }
-  .inp:focus{border-color:#818cf8;background:#161620}
+  .inp:focus{border-color:rgba(255,255,255,0.38)}
   .eye-btn{
-    position:absolute;right:8px;width:28px;height:28px;border-radius:8px;border:none;
-    background:transparent;color:#8a8a9e;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    position:absolute;right:7px;width:28px;height:28px;border-radius:7px;border:none;
+    background:transparent;color:#80808d;cursor:pointer;display:flex;align-items:center;justify-content:center;
   }
-  .eye-btn:hover{color:#fff;background:rgba(255,255,255,0.07)}
+  .eye-btn:hover{color:#fff;background:rgba(255,255,255,0.06)}
   .btn{
-    width:100%;height:42px;border-radius:11px;border:none;
-    background:linear-gradient(135deg,#ffffff,#e4e6ff);color:#09090e;
-    font-weight:800;font-size:13.5px;cursor:pointer;
-    display:inline-flex;align-items:center;justify-content:center;gap:8px;
-    transition:transform 0.16s ease, opacity 0.16s ease;
+    width:100%;height:40px;border-radius:10px;border:none;
+    background:#f4f4f6;color:#09090c;
+    font-weight:700;font-size:13.5px;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;
   }
-  .btn:hover{opacity:0.94;transform:translateY(-1px)}
-  .btn:disabled{opacity:0.65;cursor:not-allowed;transform:none}
+  .btn:hover{background:#ffffff}
+  .btn:disabled{opacity:0.65;cursor:not-allowed}
   .err{font-size:12px;color:#fda4af;min-height:16px}
-  .pills{display:flex;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08)}
-  .pill{
-    display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;
-    background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);
-    font-size:11px;color:#9da0b3;font-weight:600;
-  }
-  .spin{animation:spinStar 1.1s linear infinite}
+  .spin{animation:spinStar 1s linear infinite}
 </style>
 </head>
 <body>
   <form class="card" id="gateForm">
     <div class="brand">
-      <div class="logo-badge">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>
-      </div>
+      <img class="logo-img" src="/assets/astra-logo.png" alt="Astra" onerror="this.style.display='none'" />
       <div>
         <div class="title">Welcome to Astra</div>
-        <div class="sub">Sign in to continue to your workspace</div>
+        <div class="sub">Sign in with your account</div>
       </div>
     </div>
 
-    <div class="field">
-      <label class="lbl" for="gUser">Username</label>
-      <input class="inp" id="gUser" type="text" placeholder="Enter your username" autocomplete="username" autofocus required />
-    </div>
+    <input class="inp" id="gUser" type="text" placeholder="Username" autocomplete="username" autofocus required />
 
-    <div class="field">
-      <label class="lbl" for="gPass">Password</label>
-      <div class="inp-wrap">
-        <input class="inp" id="gPass" type="password" placeholder="Enter your password" autocomplete="current-password" style="padding-right:38px" required />
-        <button type="button" class="eye-btn" id="gEye" title="Show password" aria-label="Show password">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-        </button>
-      </div>
+    <div class="inp-wrap">
+      <input class="inp" id="gPass" type="password" placeholder="Password" autocomplete="current-password" style="padding-right:38px" required />
+      <button type="button" class="eye-btn" id="gEye" title="Show password" aria-label="Show password">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
     </div>
 
     <div class="err" id="gErr"></div>
-    <button type="submit" class="btn" id="gBtn">Sign in to Astra</button>
-
-    <div class="pills">
-      <span class="pill"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>Fast Proxy</span>
-      <span class="pill"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>Astra AI</span>
-      <span class="pill"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Music</span>
-      <span class="pill"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Chat</span>
-    </div>
+    <button type="submit" class="btn" id="gBtn">Sign in</button>
   </form>
   <script>
     (function(){
@@ -8472,14 +8442,14 @@ while ($ws.State -eq [System.Net.WebSockets.WebSocketState]::Open) {
         if (!r.ok || !j.ok) {
           err.textContent = j.error || 'Invalid username or password';
           btn.disabled = false;
-          btn.textContent = 'Sign in to Astra';
+          btn.textContent = 'Sign in';
           return;
         }
         location.reload();
       } catch {
         err.textContent = 'Network error';
         btn.disabled = false;
-        btn.textContent = 'Sign in to Astra';
+        btn.textContent = 'Sign in';
       }
     });
   </script>

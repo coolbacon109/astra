@@ -7,7 +7,7 @@ export async function mount(container, ctx) {
   const compareRows = [
     ['Price', '$0 / mo', 'Paid / VIP'],
     ['Ads', 'Ad-supported', '100% Ad-Free'],
-    ['Astra AI & Screen Share', '15 messages / day', 'Unlimited'],
+    ['Astra AI & Screen Share', '200 messages / day', 'Unlimited'],
     ['Scramjet & Ultraviolet Proxy', 'Included', 'Included'],
     ['Music, Games, Anime & Movies', 'Included', 'Included'],
     ['Extensions & Volume Booster (400%)', 'Included', 'Included'],

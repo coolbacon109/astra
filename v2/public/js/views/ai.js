@@ -394,8 +394,8 @@ export async function mount(container, ctx) {
       if (usageBar) usageBar.style.width = '100%';
       if (upgradeBtn) upgradeBtn.style.display = 'none';
     } else {
-      const pct = Math.min(100, Math.round(((u.used || 0) / Math.max(1, u.limit || 15)) * 100));
-      if (usageText) usageText.textContent = `${u.used || 0} / ${u.limit || 15}`;
+      const pct = Math.min(100, Math.round(((u.used || 0) / Math.max(1, u.limit || 200)) * 100));
+      if (usageText) usageText.textContent = `${u.used || 0} / ${u.limit || 200}`;
       if (usageBar) usageBar.style.width = `${pct}%`;
       if (upgradeBtn) upgradeBtn.style.display = 'inline-flex';
     }
