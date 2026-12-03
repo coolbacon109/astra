@@ -2,8 +2,9 @@
 const BUILTIN_PROVIDERS = [
   { id: 'animekai-1', name: 'AnimeKai 1', url: 'https://animekai.be', description: 'Current AnimeKai destination.', order: 1, enabled: true, hue: 335 },
   { id: 'animekai-2', name: 'AnimeKai 2', url: 'https://animekai.com.ro', description: 'Alternative AnimeKai destination.', order: 2, enabled: true, hue: 285 },
-  { id: 'crunchyroll', name: 'Crunchyroll', url: 'https://www.crunchyroll.com', description: 'Official anime streaming platform.', order: 3, enabled: true, hue: 15 },
-  { id: 'netflix', name: 'Netflix', url: 'https://www.netflix.com', description: 'Anime and other entertainment.', order: 4, enabled: true, hue: 355 }
+  { id: 'animetsu', name: 'Animetsu', url: 'https://animetsu.site/', description: 'Clean, fast anime streaming.', order: 3, enabled: true, hue: 255 },
+  { id: 'crunchyroll', name: 'Crunchyroll', url: 'https://www.crunchyroll.com', description: 'Official anime streaming platform.', order: 4, enabled: true, hue: 15 },
+  { id: 'netflix', name: 'Netflix', url: 'https://www.netflix.com', description: 'Anime and other entertainment.', order: 5, enabled: true, hue: 355 }
 ];
 
 const initialsFor = (name) => {
