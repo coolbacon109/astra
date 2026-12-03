@@ -23,7 +23,8 @@ const LOGO_LLAMA = `<img src="/assets/ai/meta.png" alt="Meta Llama" style="width
 const LOGO_QWEN = `<img src="/assets/ai/qwen.png" alt="Qwen" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
 
 const MODELS = [
-  { id: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B', desc: 'Super fast answers & vision (Default)', logo: LOGO_GEMMA },
+  { id: 'auto', label: 'Auto (Best AI)', desc: 'Picks the fastest, best AI per task', logo: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent);flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>` },
+  { id: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B', desc: 'Super fast answers & vision', logo: LOGO_GEMMA },
   { id: 'google/gemma-4-26b-a4b-it:free', label: 'Gemma 4 26B', desc: 'Ultra-fast lightweight vision', logo: LOGO_GEMMA },
   { id: 'nvidia/nemotron-3.5-lightning:free', label: 'Nemotron 3.5 Lightning', desc: 'Fast everyday answers', logo: LOGO_NVIDIA },
   { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Nemotron 3.5 VL', desc: 'Deep vision & math reasoning', logo: LOGO_NVIDIA },
@@ -1138,7 +1139,7 @@ export async function mount(container, ctx) {
       const reply = (r.ok && j && j.ok && j.reply)
         ? j.reply
         : (r.status === 401 ? 'Your session expired after a server update. Reload the page and sign back in to continue.' : (j.error || `Error (${r.status})`));
-      cur.messages.push({ role: 'model', text: reply, model: selectedModel, persona: selectedPersona, elapsedMs, reasoning_details: j.reasoning_details || undefined });
+      cur.messages.push({ role: 'model', text: reply, model: (j.routedModel || selectedModel), persona: selectedPersona, elapsedMs, reasoning_details: j.reasoning_details || undefined });
       cur.updatedAt = Date.now();
       saveThreadsToServer();
     } catch (err) {

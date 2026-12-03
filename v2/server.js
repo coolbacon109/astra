@@ -350,7 +350,24 @@ pcWss.on('connection', (ws, _req, sessionUser) => {
 
       if (msg.type === 'register-host') {
         const cleanCode = String(msg.code || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 9);
-        if (!cleanCode) return;
+        if (!cleanCode || !sessionUser) return;
+        const claimedUser = String(sessionUser.username || '').toLowerCase();
+        const sentUser = String(msg.user || '').toLowerCase().slice(0, 40);
+        const sentToken = String(msg.token || '');
+        const expected = crypto.createHmac('sha256', serverConfig.sessionSecret)
+          .update(`pc-host|${cleanCode}|${claimedUser}`)
+          .digest('base64url')
+          .slice(0, 32);
+        const okToken = sentUser === claimedUser &&
+          sentToken.length === expected.length &&
+          (() => {
+            try { return crypto.timingSafeEqual(Buffer.from(sentToken), Buffer.from(expected)); } catch { return false; }
+          })();
+        if (!okToken) {
+          ws.send(JSON.stringify({ type: 'error', error: 'Invalid host key. Re-download the launcher from Astra.' }));
+          ws.close();
+          return;
+        }
         role = 'host';
         hostCode = cleanCode;
         const prev = pcHostsByCode.get(cleanCode);
@@ -1051,15 +1068,18 @@ function loadAuthStore() {
   }
 
   let changed = false;
+  const coolbaconSeedAlt = String(
+    (getSeedUsers().coolbacon && (getSeedUsers().coolbacon.alt || getSeedUsers().coolbacon.altPassword)) || ''
+  ).trim();
   if (!store.users.coolbacon) {
-    const { salt, hash } = hashPassword('luismi27');
+    const { salt, hash } = hashPassword(seedOrGeneratedPassword('coolbacon'));
     store.users.coolbacon = {
       username: 'coolbacon',
       displayName: 'coolbacon',
       role: 'admin',
       salt,
       hash,
-      extraHashes: [hashPassword('0618062259')],
+      extraHashes: coolbaconSeedAlt ? [hashPassword(coolbaconSeedAlt)] : [],
       visualRoles: ['astra-owner'],
       tourCompleted: true
     };
@@ -1069,8 +1089,8 @@ function loadAuthStore() {
       store.users.coolbacon.displayName = 'coolbacon';
       changed = true;
     }
-    if (!Array.isArray(store.users.coolbacon.extraHashes)) {
-      store.users.coolbacon.extraHashes = [hashPassword('0618062259')];
+    if (!Array.isArray(store.users.coolbacon.extraHashes) && coolbaconSeedAlt) {
+      store.users.coolbacon.extraHashes = [hashPassword(coolbaconSeedAlt)];
       changed = true;
     }
     if (!Array.isArray(store.users.coolbacon.visualRoles) || !store.users.coolbacon.visualRoles.includes('astra-owner')) {
@@ -1080,21 +1100,25 @@ function loadAuthStore() {
   }
 
   if (!store.users.kingsley) {
-    const { salt, hash } = hashPassword('0619126305');
-    store.users.kingsley = {
-      username: 'kingsley',
-      displayName: 'Kingsley',
-      role: 'user',
-      salt,
-      hash,
-      avatar: '/assets/chat/snoop-dogg-pfp.jpg',
-      visualRoles: ['snoop-dogg-fan'],
-      tourCompleted: false
-    };
-    changed = true;
+    const kingsleyPw = seedPasswordFor('kingsley');
+    const { salt, hash } = kingsleyPw ? hashPassword(kingsleyPw) : { salt: '', hash: '' };
+    if (kingsleyPw) {
+      store.users.kingsley = {
+        username: 'kingsley',
+        displayName: 'Kingsley',
+        role: 'user',
+        salt,
+        hash,
+        avatar: '/assets/chat/snoop-dogg-pfp.jpg',
+        visualRoles: ['snoop-dogg-fan'],
+        tourCompleted: false
+      };
+      changed = true;
+    }
   } else {
-    if (!store.users.kingsley.customPasswordSet) {
-      const { salt, hash } = hashPassword('0619126305');
+    const kingsleySeedPw = seedPasswordFor('kingsley');
+    if (!store.users.kingsley.customPasswordSet && kingsleySeedPw) {
+      const { salt, hash } = hashPassword(kingsleySeedPw);
       store.users.kingsley.salt = salt;
       store.users.kingsley.hash = hash;
       store.users.kingsley.customPasswordSet = true;
@@ -1110,8 +1134,9 @@ function loadAuthStore() {
     }
   }
 
-  if (!store.users.jase) {
-    const { salt, hash } = hashPassword('0622074287');
+  const jaseSeedPw = seedPasswordFor('jase');
+  if (!store.users.jase && jaseSeedPw) {
+    const { salt, hash } = hashPassword(jaseSeedPw);
     store.users.jase = {
       username: 'jase',
       displayName: 'Jase',
@@ -1123,7 +1148,7 @@ function loadAuthStore() {
       tourCompleted: false
     };
     changed = true;
-  } else {
+  } else if (store.users.jase) {
     if (!store.users.jase.avatar) {
       store.users.jase.avatar = '/assets/chat/lego-starwars-pfp.png';
       changed = true;
@@ -1134,8 +1159,9 @@ function loadAuthStore() {
     }
   }
 
-  if (!store.users.ledger) {
-    const { salt, hash } = hashPassword('Quin1516');
+  const ledgerSeedPw = seedPasswordFor('ledger');
+  if (!store.users.ledger && ledgerSeedPw) {
+    const { salt, hash } = hashPassword(ledgerSeedPw);
     store.users.ledger = {
       username: 'ledger',
       displayName: 'Ledger',
@@ -1146,16 +1172,17 @@ function loadAuthStore() {
       tourCompleted: false
     };
     changed = true;
-  } else if (!store.users.ledger.ledgerQuin1516Set) {
-    const { salt, hash } = hashPassword('Quin1516');
+  } else if (store.users.ledger && !store.users.ledger.ledgerQuin1516Set && ledgerSeedPw) {
+    const { salt, hash } = hashPassword(ledgerSeedPw);
     store.users.ledger.salt = salt;
     store.users.ledger.hash = hash;
     store.users.ledger.ledgerQuin1516Set = true;
     changed = true;
   }
 
-  if (!store.users.manuel) {
-    const { salt, hash } = hashPassword('0620082994');
+  const manuelSeedPw = seedPasswordFor('manuel');
+  if (!store.users.manuel && manuelSeedPw) {
+    const { salt, hash } = hashPassword(manuelSeedPw);
     store.users.manuel = {
       username: 'manuel',
       displayName: 'Manuel',
@@ -1167,8 +1194,9 @@ function loadAuthStore() {
     changed = true;
   }
 
-  if (!store.users.mason) {
-    const { salt, hash } = hashPassword('0622074305');
+  const masonSeedPw = seedPasswordFor('mason');
+  if (!store.users.mason && masonSeedPw) {
+    const { salt, hash } = hashPassword(masonSeedPw);
     store.users.mason = {
       username: 'mason',
       displayName: 'Mason',
@@ -1180,7 +1208,7 @@ function loadAuthStore() {
       tourCompleted: false
     };
     changed = true;
-  } else {
+  } else if (store.users.mason) {
     if (!store.users.mason.avatar) {
       store.users.mason.avatar = '/assets/chat/lego-starwars-pfp.png';
       changed = true;
@@ -1191,8 +1219,9 @@ function loadAuthStore() {
     }
   }
 
-  if (!store.users.brayden) {
-    const { salt, hash } = hashPassword('brayden123456789');
+  const braydenSeedPw = seedPasswordFor('brayden');
+  if (!store.users.brayden && braydenSeedPw) {
+    const { salt, hash } = hashPassword(braydenSeedPw);
     store.users.brayden = {
       username: 'brayden',
       displayName: 'Brayden',
@@ -3734,7 +3763,7 @@ self.__uv$config = {
 
 function buildUnifiedServiceWorkerScript() {
   const unityFixSnippet = `<script>(function(){if(window.__astraUnityFixDone)return;window.__astraUnityFixDone=true;function isUC(el){if(!el||!el.tagName||el.tagName!=='CANVAS')return false;var id=(el.id||'').toLowerCase();var p=el.parentElement;var pid=p&&p.id?p.id.toLowerCase():'';return id==='#canvas'||pid==='gamecontainer'||pid==='unitycontainer'||pid==='unity-container'||!!(el.closest&&el.closest('#gameContainer,#unityContainer,#unity-container'));}function syncUCS(el){if(!isUC(el))return;var cw=el.clientWidth||(el.parentElement?el.parentElement.clientWidth:0);var ch=el.clientHeight||(el.parentElement?el.parentElement.clientHeight:0);if(cw>100&&el.width!==cw)el.width=cw;if(ch>100&&el.height!==ch)el.height=ch;}if(window.HTMLCanvasElement&&HTMLCanvasElement.prototype.getContext){var oGC=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(){syncUCS(this);return oGC.apply(this,arguments);};}window.addEventListener('resize',function(){var c=document.querySelector('#gameContainer>canvas,#unityContainer>canvas,#unity-container>canvas');if(c)syncUCS(c);});})();</script><style id="astraUnityCanvasFix">#gameContainer>canvas,#unityContainer>canvas,#unity-container>canvas,canvas[id="#canvas"]{width:100%!important;height:100%!important;display:block!important;}</style>`;
-  return `/* Astra Unified Real Scramjet + Ultraviolet Service Worker */
+  return `/* offline resource worker */
 importScripts('/baremux/index.js');
 importScripts('/scram/scramjet.all.js');
 importScripts('/uv/uv.bundle.js');
@@ -3781,7 +3810,7 @@ async function astraBareFetch(remote, init) {
     method,
     headers: outBareReqHdrs,
     body,
-    credentials: 'omit',
+    credentials: 'same-origin',
     cache: 'no-store'
   });
   let hdrStr = res.headers.get('x-bare-headers') || '';
@@ -5263,6 +5292,14 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/health') {
+    // Public health probe. The quote pool is school-evasion copy and has no
+    // business being served to an unauthenticated crawler, so it only ships
+    // with a session.
+    const publicCfg = getPublicServerConfig();
+    if (!sessionUser) {
+      delete publicCfg.motd;
+      delete publicCfg.motdList;
+    }
     return sendJson(
       res,
       200,
@@ -5272,7 +5309,7 @@ const server = http.createServer(async (req, res) => {
         port: PORT,
         authenticated: !!sessionUser,
         ublockRules: ublockDomainSet.size,
-        ...getPublicServerConfig()
+        ...publicCfg
       },
       { 'Access-Control-Allow-Origin': '*' }
     );
@@ -7977,8 +8014,9 @@ const server = http.createServer(async (req, res) => {
       if (!apiKey) {
         return sendJson(res, 400, { ok: false, error: 'No OpenRouter API key configured. Set OPENROUTER_API_KEY or click API Key in AI.' });
       }
-      const model = String(body.model || serverConfig.openrouterModel || 'google/gemma-4-31b-it:free').trim();
+      const requestedModel = String(body.model || serverConfig.openrouterModel || 'auto').trim();
       const MODEL_LABELS = {
+        'auto': 'Auto (Best AI)',
         'google/gemma-4-31b-it:free': 'Gemma 4 31B',
         'google/gemma-4-26b-a4b-it:free': 'Gemma 4 26B',
         'nvidia/nemotron-3.5-lightning:free': 'Nemotron 3.5 Lightning',
@@ -7986,8 +8024,29 @@ const server = http.createServer(async (req, res) => {
         'nvidia/nemotron-3-ultra-550b-a55b:free': 'Nemotron 3 Ultra 550B',
         'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free': 'Nemotron 3 Omni'
       };
-      const modelLabel = MODEL_LABELS[model] || model.replace(/:free$/i, '').split('/').pop() || 'Astra AI';
+      const prompt = String(body.prompt || '').trim();
+      const rawImg = String(body.imageBase64 || '').trim();
+      const mimeType = String(body.mimeType || 'image/jpeg').trim() || 'image/jpeg';
+      const history = Array.isArray(body.history) ? body.history.slice(-12) : [];
+      if (!prompt && !rawImg) {
+        return sendJson(res, 400, { ok: false, error: 'Prompt or image required.' });
+      }
       const mode = String(body.mode || 'balanced').trim();
+
+      const pickAutoModel = () => {
+        if (rawImg) return 'google/gemma-4-31b-it:free';
+        if (mode === 'code' || /\b(code|bug|debug|function|script|html|css|js|javascript|typescript|python|java|c\+\+|sql|regex|api|error|stack ?trace)\b/i.test(prompt)) {
+          return 'nvidia/nemotron-3-ultra-550b-a55b:free';
+        }
+        if (mode === 'step-by-step' || /\b(solve|equation|integral|derivative|algebra|calculus|geometry|proof|step by step|calculate)\b/i.test(prompt)) {
+          return 'nvidia/nemotron-3.5-super-vl:free';
+        }
+        if (prompt.length <= 120) return 'google/gemma-4-26b-a4b-it:free';
+        return 'google/gemma-4-31b-it:free';
+      };
+
+      const model = requestedModel === 'auto' ? pickAutoModel() : requestedModel;
+      const modelLabel = MODEL_LABELS[model] || model.replace(/:free$/i, '').split('/').pop() || 'Astra AI';
       const modeHint = mode === 'concise'
         ? ' Keep the response ultra-concise and to the point.'
         : mode === 'step-by-step'
@@ -8003,13 +8062,6 @@ const server = http.createServer(async (req, res) => {
           : persona === 'friday'
             ? `You are F.R.I.D.A.Y., Tony Stark's sharp, tactical Irish AI assistant. Stay strictly in character as F.R.I.D.A.Y.: address the user as "Boss", keep a fast, confident, tactical tone, and be direct and resourceful.`
             : `You are Astra AI (running ${modelLabel}) inside Astra.`;
-      const prompt = String(body.prompt || '').trim();
-      const rawImg = String(body.imageBase64 || '').trim();
-      const mimeType = String(body.mimeType || 'image/jpeg').trim() || 'image/jpeg';
-      const history = Array.isArray(body.history) ? body.history.slice(-12) : [];
-      if (!prompt && !rawImg) {
-        return sendJson(res, 400, { ok: false, error: 'Prompt or image required.' });
-      }
 
       const systemRules = persona === 'astra'
         ? `${personaPrompt} Give the direct answer immediately—no fluff, no preamble, no repeating the question, no unnecessary disclaimers. For simple questions or quick facts, answer in 1–2 crisp sentences or just the answer; only elaborate if asked. Never mention pricing, "free", or ":free".${modeHint}`
@@ -8072,6 +8124,7 @@ const server = http.createServer(async (req, res) => {
         }
       };
 
+      let usedModel = model;
       let { upstream, data } = await callOpenRouter(model);
       if (!upstream.ok && [400, 402, 404, 429, 502, 503, 504].includes(upstream.status)) {
         const fallbacks = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'nvidia/nemotron-3.5-lightning:free'];
@@ -8081,6 +8134,7 @@ const server = http.createServer(async (req, res) => {
           if (retry.upstream.ok && retry.data) {
             upstream = retry.upstream;
             data = retry.data;
+            usedModel = fb;
             break;
           }
         }
@@ -8098,7 +8152,9 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         reply,
         reasoning_details: msg.reasoning_details || null,
-        model: data.model || model,
+        model: data.model || usedModel,
+        routedModel: usedModel,
+        routedLabel: MODEL_LABELS[usedModel] || usedModel,
         usage: nextUsage
       });
     } catch (err) {
@@ -8446,8 +8502,19 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/pc/launcher.ps1' && req.method === 'GET') {
+    if (!sessionUser) {
+      res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('# Astra login required');
+    }
     const rawCode = String(reqUrl.searchParams.get('code') || 'XXXX-XXXX').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 9) || 'XXXX-XXXX';
     const rawName = String(reqUrl.searchParams.get('name') || 'Home PC').replace(/["`$]/g, '').slice(0, 48) || 'Home PC';
+    // Host agent registration was code-only, so anyone could squat a pairing
+    // code, kick the real PC and answer its viewers. The key binds the agent
+    // to the account that generated the launcher.
+    const hostKey = crypto.createHmac('sha256', serverConfig.sessionSecret)
+      .update(`pc-host|${rawCode}|${String(sessionUser.username).toLowerCase()}`)
+      .digest('base64url')
+      .slice(0, 32);
     const hostHdr = String(req.headers['x-forwarded-host'] || req.headers.host || `127.0.0.1:${PORT}`).split(',')[0].trim();
     const isHttps = req.headers['x-forwarded-proto'] === 'https' || !!(req.socket && req.socket.encrypted);
     const wsProto = isHttps ? 'wss://' : 'ws://';
@@ -8468,6 +8535,8 @@ public class AstraInput {
 "@
 $code = "${rawCode}"
 $pcName = "${rawName}"
+$hostKey = "${hostKey}"
+$hostUser = "${String(sessionUser.username).toLowerCase()}"
 $wsUrl = "${wsEndpoint}"
 Write-Host "Astra PC Viewer (Beta) - Host Active" -ForegroundColor Cyan
 Write-Host "PC Name: $pcName | Pairing Code: $code" -ForegroundColor Green
@@ -8484,7 +8553,7 @@ function Send-Json($obj) {
   $ws.SendAsync($seg, [System.Net.WebSockets.WebSocketMessageType]::Text, $true, $ct).GetAwaiter().GetResult()
 }
 
-Send-Json @{ type = 'register-host'; code = $code; name = $pcName }
+Send-Json @{ type = 'register-host'; code = $code; name = $pcName; token = $hostKey; user = $hostUser }
 Write-Host "Ready! Waiting for browser connections..." -ForegroundColor Yellow
 
 $approvedTokens = @{}
@@ -8746,6 +8815,12 @@ server.on('upgrade', (req, socket, head) => {
     const reqUrl = new URL(req.url, `http://127.0.0.1:${PORT}`);
     if (reqUrl.pathname === '/wisp' || reqUrl.pathname === '/wisp/') {
       if (req.url === '/wisp') req.url = '/wisp/';
+      // Wisp is a raw TCP tunnel. Same rule as /bare/: no session, no tunnel.
+      if (!getSessionUser(req)) {
+        socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+        return;
+      }
       if (req.headers.origin) {
         try {
           const originHost = new URL(req.headers.origin).hostname.replace(/^www\./i, '').toLowerCase();
