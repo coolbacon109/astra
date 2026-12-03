@@ -7,7 +7,7 @@ let frameWatchdogTimer = null;
 
 export const proxyPrefs = {
   engine: 'scramjet', // scramjet is always primary default
-  transport: 'epoxy', // epoxy (fast multiplexed TLS) | libcurl
+  transport: 'libcurl', // libcurl (stable with astra3 patch) | epoxy
   adblock: true,
   identityMode: 'mirror', // mirror | disguise
   devicePreset: 'default',

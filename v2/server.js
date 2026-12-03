@@ -8579,11 +8579,12 @@ server.on('upgrade', (req, socket, head) => {
       if (req.url === '/wisp') req.url = '/wisp/';
       if (req.headers.origin) {
         try {
-          const originHost = new URL(req.headers.origin).host;
-          const reqHost = req.headers['x-forwarded-host']
+          const originHost = new URL(req.headers.origin).hostname.replace(/^www\./i, '').toLowerCase();
+          const reqHostRaw = req.headers['x-forwarded-host']
             ? String(req.headers['x-forwarded-host']).split(',')[0].trim()
-            : req.headers.host;
-          if (reqHost && originHost !== reqHost) {
+            : String(req.headers.host || '').trim();
+          const reqHost = reqHostRaw.split(':')[0].replace(/^www\./i, '').toLowerCase();
+          if (reqHost && originHost && originHost !== reqHost) {
             socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
             socket.destroy();
             return;
