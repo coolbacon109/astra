@@ -42,7 +42,7 @@ const blockedPage = require('./front/blocked');
 /* outside the repo, and can be overridden with ASTRA_ENTRY_CODE.      */
 /* ------------------------------------------------------------------ */
 
-const ENTRY_COOKIE = 'astra_entry';
+const ENTRY_COOKIE = 'astra_gate';
 
 function entryFilePath() {
   const base = process.env.ASTRA_DATA_DIR || process.env.DATA_DIR || path.join(ROOT, 'data');
@@ -197,11 +197,26 @@ function cookieValue(req, name) {
   return m ? m[1] : '';
 }
 
-/* A live session counts too: v2 verifies it for real, and this gate is only
- * about not showing the app to strangers. */
-function hasEntry(req) {
-  if (cookieValue(req, ENTRY_COOKIE) === ENTRY_TOKEN) return true;
+/* The password buys a browser-session cookie, not a year-long one. Typing /h
+ * in a fresh browser is a document request and a document request always needs
+ * that cookie, so the code is asked for every time somebody arrives that way.
+ * Subresources — the service worker, scripts, wisp — pass on a live session so
+ * the app keeps working once you are inside it. */
+function hasGate(req) {
+  return cookieValue(req, ENTRY_COOKIE) === ENTRY_TOKEN;
+}
+
+function hasSession(req) {
   return Boolean(cookieValue(req, 'astra_session'));
+}
+
+/* A top-level page load, as opposed to a fetch, a script or a websocket. */
+function isDocumentRequest(req) {
+  const dest = String(req.headers['sec-fetch-dest'] || '').toLowerCase();
+  if (dest) return dest === 'document' || dest === 'iframe';
+  const accept = String(req.headers.accept || '');
+  const method = String(req.method || 'GET').toUpperCase();
+  return (method === 'GET' || method === 'HEAD') && accept.includes('text/html');
 }
 
 function entryCookie(req) {
@@ -211,7 +226,6 @@ function entryCookie(req) {
     'Path=/',
     'HttpOnly',
     'SameSite=Lax',
-    'Max-Age=31536000',
     secure ? 'Secure' : ''
   ].filter(Boolean).join('; ');
 }
@@ -475,10 +489,12 @@ const server = http.createServer((req, res) => {
   }
 
   /* Everything past the block page needs the code or a live session. A typed
-   * /h, /v2 or /login guesses nothing: all of them answer with the same
-   * blocked notice, from the same bytes. */
-  if (!isOpenPath(p) && !hasEntry(req)) {
-    return serveBlocked(req, res, p);
+   * /h, /v2 or /login is a document request, and a document request needs the
+   * gate cookie itself — a leftover session is not enough, so the code is
+   * asked for again every time somebody arrives that way. */
+  if (!isOpenPath(p)) {
+    const allowed = isDocumentRequest(req) ? hasGate(req) : (hasGate(req) || hasSession(req));
+    if (!allowed) return serveBlocked(req, res, p);
   }
 
   /* the front door */
