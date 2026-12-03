@@ -5,6 +5,7 @@ import {
 } from '/js/proxy-engine.js';
 import { getCloak, setCloak } from '/js/cloak.js';
 import { guardOn, setGuard } from '/js/guard.js';
+import { getStealth, setStealth } from '/js/stealth.js';
 
 const THEMES = [
   { id: 'rose', name: 'Cherri', color: '#ff6b8b' },
@@ -50,6 +51,7 @@ export async function mount(container, ctx) {
     const cfg = ctx.appState.serverConfig || {};
     const cloak = getCloak();
     const guard = guardOn();
+    const stealth = getStealth();
     container.innerHTML = `
       <div class="page-wrap">
         <div class="page-header">
@@ -237,6 +239,20 @@ export async function mount(container, ctx) {
                 </div>
               </div>
               <div class="surface-card">
+                <div style="font-size:15px;font-weight:700;color:var(--bright-text);">Anti-Censorship &amp; DOM Stealth</div>
+                <div class="page-sub">Masquerades page metadata as an educational Clever portal and breaks up flagged keywords with zero-width characters so content scanners cannot read them.</div>
+                <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;">
+                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;">
+                    <input type="checkbox" id="stealthDomChk" ${stealth.domMasquerade ? 'checked' : ''} style="accent-color:var(--accent);" />
+                    <span>DOM Masquerading</span>
+                  </label>
+                  <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;">
+                    <input type="checkbox" id="stealthTextChk" ${stealth.textObfuscate ? 'checked' : ''} style="accent-color:var(--accent);" />
+                    <span>Keyword / Font Obfuscation</span>
+                  </label>
+                </div>
+              </div>
+              <div class="surface-card">
                 <div style="font-size:15px;font-weight:700;color:var(--bright-text);">Open a link cloaked</div>
                 <div class="page-sub">Paste any link. It opens in Astra with the tab above, not the site's own name.</div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
@@ -337,6 +353,14 @@ export async function mount(container, ctx) {
         ctx.showToast('Tab cloak saved');
       };
     }
+    container.querySelector('#stealthDomChk')?.addEventListener('change', (e) => {
+      setStealth({ domMasquerade: !!e.target.checked });
+      ctx.showToast(e.target.checked ? 'DOM Masquerading enabled' : 'DOM Masquerading disabled');
+    });
+    container.querySelector('#stealthTextChk')?.addEventListener('change', (e) => {
+      setStealth({ textObfuscate: !!e.target.checked });
+      ctx.showToast(e.target.checked ? 'Keyword obfuscation enabled' : 'Keyword obfuscation disabled');
+    });
     const cloakOpen = container.querySelector('#cloakOpenBtn');
     if (cloakOpen) {
       const openLink = () => {

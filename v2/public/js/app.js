@@ -11,6 +11,7 @@ import {
 } from '/js/proxy-engine.js';
 import { initTabCloak, applyCloak, getCloak, hydrateCloak } from '/js/cloak.js';
 import { initGuard, guardOn, setGuard } from '/js/guard.js';
+import { initStealth } from '/js/stealth.js';
 import {
   getExtensions, hydrateExtensions, openExtensionsModal, applyAllExtensions, applyExtensionsToFrame
 } from '/js/extensions.js';
@@ -18,6 +19,8 @@ import {
 // The tab reads as the saved cloak (Clever by default) from the first paint.
 initTabCloak();
 initGuard();
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initStealth);
+else initStealth();
 
 export const appState = {
   user: null,
