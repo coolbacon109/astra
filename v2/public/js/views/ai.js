@@ -63,6 +63,7 @@ export async function mount(container, ctx) {
   let screenStream = window.__astraScreenStream || null;
   let pipWindow = window.__astraPipWindow || null;
   let busy = false;
+  let activeAbortCtrl = null;
   let thinkStartMs = 0;
   let thinkTimerId = null;
   let thinkStageText = 'Reading prompt...';
@@ -710,7 +711,7 @@ export async function mount(container, ctx) {
       wtResultBox.style.display = 'flex';
       wtResultBox.innerHTML = `<div style="display:flex;align-items:center;gap:8px;color:var(--text-muted);font-size:13px;"><span class="astra-star-spin">${STAR_SVG}</span><span id="wtStatusTxt">${isDet ? 'Analyzing writing patterns...' : 'Rewriting with flagship writing model...'}</span></div>`;
     }
-    const BEST_WRITING_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b:free';
+    const BEST_WRITING_MODEL = 'google/gemma-4-31b-it:free';
     const prompt = isDet
       ? `Analyze the following text for AI-generation likelihood. Return ONLY valid JSON with keys: "aiPercent" (integer 0-100), "verdict" (short label like "Likely Human", "Mixed / Edited", or "Likely AI-Generated"), "summary" (2 concise sentences explaining perplexity, burstiness, and phrasing), and "signals" (array of up to 4 short bullet strings citing specific patterns).\n\nTEXT:\n${text.slice(0, 5000)}`
       : `Rewrite the following text in a "${style}" style. Preserve all core facts and meaning, vary sentence length naturally, avoid cliché AI filler phrases, and return ONLY the rewritten text.\n\nTEXT:\n${text.slice(0, 5000)}`;
@@ -1079,12 +1080,15 @@ export async function mount(container, ctx) {
     }
   });
 
+  const STOP_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`;
+
   async function sendToAi(cur, prompt, priorHistory, imgPayload) {
     busy = true;
+    activeAbortCtrl = new AbortController();
     thinkStartMs = performance.now();
     const stages = imgPayload
-      ? ['Scanning image / screen...', 'Reading visual details...', 'Reasoning through answer...', 'Formatting response...']
-      : ['Reading prompt...', 'Analyzing context...', 'Reasoning through answer...', 'Drafting response...'];
+      ? ['Scanning screen...', 'Reading visual details...', 'Answering...']
+      : ['Thinking...', 'Drafting answer...'];
     thinkStageText = stages[0];
     clearInterval(thinkTimerId);
     thinkTimerId = setInterval(() => {
@@ -1097,7 +1101,11 @@ export async function mount(container, ctx) {
       if (stageEl) stageEl.textContent = thinkStageText;
     }, 100);
 
-    sendBtn.disabled = true;
+    if (sendBtn) {
+      sendBtn.disabled = false;
+      sendBtn.title = 'Stop generating';
+      sendBtn.innerHTML = STOP_SVG;
+    }
     renderThreadList();
     renderMessages();
     try {
@@ -1106,6 +1114,7 @@ export async function mount(container, ctx) {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
+        signal: activeAbortCtrl.signal,
         body: JSON.stringify({
           prompt,
           model: selectedModel,
@@ -1131,14 +1140,20 @@ export async function mount(container, ctx) {
       cur.messages.push({ role: 'model', text: reply, model: selectedModel, persona: selectedPersona, elapsedMs, reasoning_details: j.reasoning_details || undefined });
       cur.updatedAt = Date.now();
       saveThreadsToServer();
-    } catch {
+    } catch (err) {
       const elapsedMs = Math.max(100, Math.round(performance.now() - thinkStartMs));
-      cur.messages.push({ role: 'model', text: 'Failed to fetch via direct, Scramjet, and Ultraviolet. Check your connection and retry.', model: selectedModel, persona: selectedPersona, elapsedMs });
+      const stopped = err?.name === 'AbortError';
+      cur.messages.push({ role: 'model', text: stopped ? 'Generation stopped.' : 'Failed to fetch via direct, Scramjet, and Ultraviolet. Check your connection and retry.', model: selectedModel, persona: selectedPersona, elapsedMs });
     } finally {
       clearInterval(thinkTimerId);
       thinkTimerId = null;
+      activeAbortCtrl = null;
       busy = false;
-      sendBtn.disabled = false;
+      if (sendBtn) {
+        sendBtn.disabled = false;
+        sendBtn.title = 'Send';
+        sendBtn.innerHTML = SEND_SVG;
+      }
       renderThreadList();
       renderMessages();
     }
@@ -1157,8 +1172,12 @@ export async function mount(container, ctx) {
 
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (busy) return;
+    if (busy) {
+      try { activeAbortCtrl?.abort(); } catch {}
+      return;
+    }
     const prompt = input.value.trim();
+    if (input) input.style.height = 'auto';
     const screenFrame = !pendingImg ? captureScreenFrame() : null;
     const imgPayload = pendingImg || screenFrame;
     if (!prompt && !imgPayload) return;

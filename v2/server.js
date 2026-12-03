@@ -1009,6 +1009,40 @@ function verifyPassword(password, record) {
   return false;
 }
 
+// Seed credentials live in the data directory, never in this file. A public
+// clone of the repo used to hand out every account including the admin one.
+// Format: { "coolbacon": "password", "kingsley": { "password": "..." } }
+const SEED_USERS_FILE = path.join(DATA_DIR, 'seed-users.json');
+let seedUsersCache = null;
+const generatedSeedPasswords = [];
+
+function getSeedUsers() {
+  if (seedUsersCache) return seedUsersCache;
+  const raw = readJsonStoreSafe(SEED_USERS_FILE, null);
+  seedUsersCache = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+  return seedUsersCache;
+}
+
+function seedPasswordFor(username) {
+  const entry = getSeedUsers()[String(username).toLowerCase()];
+  if (typeof entry === 'string' && entry) return entry;
+  if (entry && typeof entry.password === 'string' && entry.password) return entry.password;
+  return '';
+}
+
+// Only called when a username is missing from the store entirely, so an
+// existing account is never silently repointed at a new hash.
+function seedOrGeneratedPassword(username) {
+  const seeded = seedPasswordFor(username);
+  if (seeded) return seeded;
+  const generated = crypto.randomBytes(12).toString('base64url');
+  generatedSeedPasswords.push(`${username}: ${generated}`);
+  try {
+    fs.appendFileSync(path.join(DATA_DIR, 'seed-generated.txt'), `${new Date().toISOString()} ${username}: ${generated}\n`);
+  } catch {}
+  return generated;
+}
+
 function loadAuthStore() {
   let store = { users: {} };
   const parsed = readJsonStoreSafe(AUTH_FILE, null);
@@ -1283,6 +1317,54 @@ function sendJson(res, status, data, extraHeaders = {}) {
     ...extraHeaders
   });
   res.end(JSON.stringify(data));
+}
+
+// A proxied target must be a public http(s) host. Without this a signed-in
+// user can point /proxy at 127.0.0.1 and reach Caddy's admin API or any
+// loopback-only service on the box.
+function isPrivateTargetHost(hostname) {
+  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  if (!h) return true;
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) return true;
+  if (h === '::1' || h === '::' || h === '0.0.0.0') return true;
+  if (/^f[cd][0-9a-f]{2}:/.test(h) || /^fe80:/.test(h)) return true;
+  if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return true;
+  if (/^\d+$/.test(h)) return true;
+  return false;
+}
+
+// @tomphttp/bare-server-node always serialises error.stack into its JSON
+// bodies, which hands out /opt/astra/v2 paths, dependency filenames and line
+// numbers on every malformed request. Strip the field on the way out without
+// touching the library. Buffers that do not contain the literal "stack" key
+// pass through untouched, so proxied binary traffic is unaffected.
+function scrubBareErrorBody(res) {
+  const origWrite = res.write.bind(res);
+  const origEnd = res.end.bind(res);
+  let stripped = false;
+  const clean = (chunk) => {
+    if (stripped || chunk == null) return chunk;
+    const isBuf = Buffer.isBuffer(chunk);
+    const text = isBuf ? chunk.toString('utf8') : (typeof chunk === 'string' ? chunk : null);
+    if (text == null || !text.includes('"stack"')) return chunk;
+    try {
+      const obj = JSON.parse(text);
+      if (!obj || typeof obj !== 'object' || !('stack' in obj)) return chunk;
+      delete obj.stack;
+      stripped = true;
+      return Buffer.from(JSON.stringify(obj), 'utf8');
+    } catch {
+      return chunk;
+    }
+  };
+  res.write = (chunk, ...rest) => origWrite(clean(chunk), ...rest);
+  res.end = (chunk, ...rest) => {
+    const out = clean(chunk);
+    if (Buffer.isBuffer(out) && res.getHeader && res.getHeader('content-length')) {
+      try { res.setHeader('Content-Length', String(out.length)); } catch {}
+    }
+    return origEnd(out, ...rest);
+  };
 }
 
 function getMergedAdHosts() {
@@ -3224,6 +3306,10 @@ async function serveWebbloxAsset(subPathRaw, reqUrl, req, res) {
 
 function fetchAndProxy(targetUrl, adblock, req, res, redirectsLeft = 5, engine = 'scramjet') {
   const eng = normalizeEngine(engine);
+  // Rewritten third-party documents cannot survive the global nosniff/frame
+  // rules, so they come off for proxied traffic only.
+  try { res.removeHeader('X-Content-Type-Options'); } catch {}
+  try { res.removeHeader('X-Frame-Options'); } catch {}
   if (adblock && isBlockedAdHost(targetUrl)) {
     res.writeHead(204, { 'Access-Control-Allow-Origin': '*' });
     return res.end();
@@ -3244,6 +3330,11 @@ function fetchAndProxy(targetUrl, adblock, req, res, redirectsLeft = 5, engine =
   } catch {
     res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Invalid URL');
+  }
+
+  if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || isPrivateTargetHost(parsed.hostname)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Blocked target');
   }
 
   if (req.method === 'OPTIONS') {
@@ -4747,7 +4838,45 @@ const server = http.createServer(async (req, res) => {
   const pathname = reqUrl.pathname;
   const sessionUser = getSessionUser(req);
 
+  // Baseline response hardening. Applies to our own documents and APIs only;
+  // fetchAndProxy strips nosniff/frame rules again because a rewritten third
+  // party page cannot be held to them without breaking it.
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
+
+  // CSRF guard: browsers always attach Origin to cross-site state-changing
+  // requests, so a mismatched Origin is enough to refuse without touching
+  // same-origin calls or non-browser clients that send no Origin at all.
+  if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
+    const originHdr = req.headers.origin;
+    if (originHdr) {
+      const reqHostRaw = req.headers['x-forwarded-host'] ? String(req.headers['x-forwarded-host']).split(',')[0] : String(req.headers.host || '');
+      let originHost = '';
+      try { originHost = new URL(originHdr).host.toLowerCase(); } catch { originHost = 'null'; }
+      if (!originHost || originHost === 'null' || originHost !== reqHostRaw.trim().toLowerCase()) {
+        return sendJson(res, 403, { ok: false, error: 'cross-origin request refused' });
+      }
+    }
+  }
+
+  // Only the methods the app actually answers. TRACE/CONNECT/anything exotic
+  // used to fall through to the static handler and return 200.
+  if (!['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'].includes(String(req.method || 'GET').toUpperCase())) {
+    res.writeHead(405, { Allow: 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS', 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Method not allowed');
+  }
+
   if (bareServer.shouldRoute(req)) {
+    // This is a full forward proxy on the public origin. Anonymous access made
+    // the box an open relay and leaked the bare-server version banner to any
+    // crawler that asked, so it now requires the same session as /scramjet/.
+    if (!sessionUser) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end('{"code":"UNKNOWN","id":"error.Unauthorized","message":"Login required."}');
+    }
+    scrubBareErrorBody(res);
     try {
       await bareServer.routeRequest(req, res);
     } catch {
@@ -7917,6 +8046,14 @@ const server = http.createServer(async (req, res) => {
 
       const callOpenRouter = async (targetModel) => {
         try {
+          const bodyPayload = {
+            model: targetModel,
+            messages,
+            max_tokens: 1024
+          };
+          if (mode !== 'step-by-step') {
+            bodyPayload.reasoning = { effort: 'low', exclude: true };
+          }
           const up = await fetch('https://openrouter.ai/api/v1/chat/completions', {
             method: 'POST',
             headers: {
@@ -7925,12 +8062,8 @@ const server = http.createServer(async (req, res) => {
               'HTTP-Referer': 'https://astra.local',
               'X-Title': 'Astra'
             },
-            body: JSON.stringify({
-              model: targetModel,
-              messages,
-              max_tokens: 1024
-            }),
-            signal: AbortSignal.timeout(12000)
+            body: JSON.stringify(bodyPayload),
+            signal: AbortSignal.timeout(10000)
           });
           const d = await up.json().catch(() => null);
           return { upstream: up, data: d };
@@ -8601,6 +8734,11 @@ server.on('connection', (sock) => {
 server.on('upgrade', (req, socket, head) => {
   try {
     if (bareServer.shouldRoute(req)) {
+      if (!getSessionUser(req)) {
+        socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+        socket.destroy();
+        return;
+      }
       try { socket.setNoDelay(true); socket.setKeepAlive(true, 15000); } catch {}
       bareServer.routeUpgrade(req, socket, head);
       return;
