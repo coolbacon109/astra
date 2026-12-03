@@ -63,7 +63,7 @@ function readJsonStoreSafe(filePath, fallback = null) {
       if (!fs.existsSync(p)) continue;
       const raw = fs.readFileSync(p, 'utf8');
       if (!raw || !raw.trim()) continue;
-      const parsed = JSON.parse(raw);
+      const parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
       if (parsed && typeof parsed === 'object') return parsed;
     } catch {}
   }
@@ -1033,16 +1033,21 @@ function verifyPassword(password, record) {
   return false;
 }
 
-// Seed credentials live in the data directory, never in this file. A public
-// clone of the repo used to hand out every account including the admin one.
+// Seed credentials live in a file, never inline. DATA_DIR wins; the repo root
+// copy is the one you fill in on a fresh box and it is gitignored, so account
+// passwords never end up on a public GitHub page again.
 // Format: { "coolbacon": "password", "kingsley": { "password": "..." } }
 const SEED_USERS_FILE = path.join(DATA_DIR, 'seed-users.json');
+const SEED_USERS_FALLBACK = path.join(ROOT_DIR, 'seed-users.json');
 let seedUsersCache = null;
 const generatedSeedPasswords = [];
 
 function getSeedUsers() {
   if (seedUsersCache) return seedUsersCache;
-  const raw = readJsonStoreSafe(SEED_USERS_FILE, null);
+  let raw = readJsonStoreSafe(SEED_USERS_FILE, null);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    raw = readJsonStoreSafe(SEED_USERS_FALLBACK, null);
+  }
   seedUsersCache = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
   return seedUsersCache;
 }
@@ -4881,6 +4886,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
 
   // CSRF guard: browsers always attach Origin to cross-site state-changing
   // requests, so a mismatched Origin is enough to refuse without touching
@@ -4906,11 +4912,11 @@ const server = http.createServer(async (req, res) => {
 
   if (bareServer.shouldRoute(req)) {
     // This is a full forward proxy on the public origin. Anonymous access made
-    // the box an open relay and leaked the bare-server version banner to any
-    // crawler that asked, so it now requires the same session as /scramjet/.
+    // the box an open relay. To a prober it now answers exactly like any other
+    // missing path, so the route does not advertise itself.
     if (!sessionUser) {
-      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-      return res.end('{"code":"UNKNOWN","id":"error.Unauthorized","message":"Login required."}');
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('Not found');
     }
     scrubBareErrorBody(res);
     try {
@@ -5182,8 +5188,14 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  if (pathname === '/api/adblock/rules') {
-    if (!ublockRulesTextCache) rebuildUblockTextCache();
+  // Keep the whole origin out of search indexes. Nothing here should turn up
+  // for someone who searches the school's name and a few keywords.
+  if (pathname === '/robots.txt') {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=86400' });
+    return res.end('User-agent: *\nDisallow: /\n');
+  }
+
+  if (pathname === '/api/adblock/rules') {    if (!ublockRulesTextCache) rebuildUblockTextCache();
     if (ublockRulesGzipCache && /\bgzip\b/i.test(String(req.headers['accept-encoding'] || ''))) {
       res.writeHead(200, {
         'Content-Type': 'text/plain; charset=utf-8',
@@ -8411,8 +8423,10 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === '/proxy' || pathname.startsWith('/scramjet/') || pathname.startsWith('/uv/service/')) {
     if (!sessionUser) {
-      res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8' });
-      return res.end('<body style="background:#050508;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;">sign in to astra first</body>');
+      // Same shape as an unknown path. A crawler probing proxy routes gets no
+      // signal that this one exists but is gated.
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('Not found');
     }
     if (serverConfig.maintenanceMode && sessionUser.role !== 'admin') {
       res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -8832,9 +8846,10 @@ server.on('upgrade', (req, socket, head) => {
     }
     if (reqUrl.pathname === '/wisp' || reqUrl.pathname === '/wisp/') {
       if (req.url === '/wisp') req.url = '/wisp/';
-      // Wisp is a raw TCP tunnel. Same rule as /bare/: no session, no tunnel.
+      // Wisp is a raw TCP tunnel. Same rule as /bare/: no session, no tunnel,
+      // and the refusal is indistinguishable from a dead route.
       if (!getSessionUser(req)) {
-        socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+        socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
         socket.destroy();
         return;
       }

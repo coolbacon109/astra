@@ -11,3 +11,4 @@ chat-*.json
 music-*.json
 tour-*.json
 user-*.json
+seed-users.json

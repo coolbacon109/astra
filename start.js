@@ -176,6 +176,7 @@ const server = http.createServer((req, res) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
 
   // The pages this router serves are read-only; anything exotic (TRACE, CONNECT)
   // used to fall through and answer 200.
