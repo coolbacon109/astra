@@ -179,6 +179,13 @@ const server = http.createServer((req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
 
+  // The pages this router serves are read-only; anything exotic (TRACE, CONNECT)
+  // used to fall through and answer 200.
+  if (!['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'].includes(String(req.method || 'GET').toUpperCase())) {
+    res.writeHead(405, { Allow: 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS', 'content-type': 'text/plain; charset=utf-8' });
+    return res.end('Method not allowed');
+  }
+
   if (p === '/front-health') {
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
     return res.end('astra front ok');
