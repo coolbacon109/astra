@@ -442,7 +442,7 @@ export function renderTabs() {
       <div class="tab-pill ${active}" data-tab-id="${t.id}">
         <span class="tab-pill-icon">${iconHtml}</span>
         <span class="tab-pill-title">${escapeHtml(t.title || 'Tab')}</span>
-        <span class="tab-pill-close" data-close-tab="${t.id}" title="Close">×</span>
+        <span class="tab-pill-close" data-close-tab="${t.id}" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></span>
       </div>
     `;
   }).join('');
@@ -580,7 +580,7 @@ export function openExternalUrl(rawInput, opts = {}) {
 const loadedModules = new Map();
 async function loadRouteModule(routeKey) {
   if (!loadedModules.has(routeKey)) {
-    loadedModules.set(routeKey, import(`/js/views/${routeKey}.js?v=12`));
+    loadedModules.set(routeKey, import(`/js/views/${routeKey}.js?v=13`));
   }
   return await loadedModules.get(routeKey);
 }
