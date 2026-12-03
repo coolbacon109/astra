@@ -1,7 +1,15 @@
 // Lazy-loaded Movies Provider Selection Hub (/m) - opens providers THROUGH the proxy
 const BUILTIN_PROVIDERS = [
-  { id: 'literaryhub', name: 'LiteraryHub', url: 'https://s3.amazonaws.com/angelfern/index.html?route=%2Fsearch%3Fquery%3DaHR0cHM6Ly9tLmZlcm4uYmVzdA%253D%253D%26v%3D%25221%2522', description: 'Opens the fern search with movies ready to browse.', order: 1, enabled: true, hue: 205 },
-  { id: 'youshows', name: 'YouShows', url: 'https://youshows.org', description: 'Movies and shows, found inside the ACH site.', order: 2, enabled: true, hue: 24 }
+  { id: 'cineby', name: 'Cineby', url: 'https://cineby.gd', description: 'Clean, fast HD movies & series streaming.', order: 1, enabled: true, hue: 255 },
+  { id: 'rivestream', name: 'Rive Stream', url: 'https://rive.stream', description: 'Modern multi-source movie & TV player.', order: 2, enabled: true, hue: 195 },
+  { id: 'braflix', name: 'Braflix', url: 'https://braflix.to', description: 'Popular movie & show catalog with subtitles.', order: 3, enabled: true, hue: 345 },
+  { id: 'vidbinge', name: 'VidBinge', url: 'https://vidbinge.com', description: 'Sleek 4K/HD movie & series streaming.', order: 4, enabled: true, hue: 220 },
+  { id: 'flicky', name: 'Flicky', url: 'https://flicky.host', description: 'Fast movies & shows with minimal clutter.', order: 5, enabled: true, hue: 35 },
+  { id: 'filmbaze', name: 'FilmBaze', url: 'https://filmbaze.com', description: 'Curated movies & trending TV releases.', order: 6, enabled: true, hue: 285 },
+  { id: 'autoembed', name: 'AutoEmbed', url: 'https://watch.autoembed.cc', description: 'Direct multi-server movie & show player.', order: 7, enabled: true, hue: 165 },
+  { id: 'hydrahd', name: 'HydraHD', url: 'https://hydrahd.me', description: 'HD movies & series with fast playback.', order: 8, enabled: true, hue: 12 },
+  { id: 'literaryhub', name: 'LiteraryHub', url: 'https://s3.amazonaws.com/angelfern/index.html?route=%2Fsearch%3Fquery%3DaHR0cHM6Ly9tLmZlcm4uYmVzdA%253D%253D%26v%3D%25221%2522', description: 'Opens the fern search with movies ready to browse.', order: 9, enabled: true, hue: 205 },
+  { id: 'youshows', name: 'YouShows', url: 'https://youshows.org', description: 'Movies and shows, found inside the ACH site.', order: 10, enabled: true, hue: 24 }
 ];
 
 const initialsFor = (name) => {
