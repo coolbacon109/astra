@@ -16,7 +16,6 @@
  * One origin, zero third-party requests.
  */
 
-const USER_LABEL = 'studentMCK2024';
 const POLICY_NAME = 'Malware &amp; VPNS';
 const RULE_TYPE = 'Standard Filtering';
 const CATEGORY = 'Proxy';
@@ -48,12 +47,11 @@ body,html{font-family:Roboto,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,s
 .logo{height:26px;padding-left:16px;display:block}
 .logout{align-items:center;display:flex;padding-right:16px}
 .usericon{width:26px;height:26px;display:block}
-.username{font-size:14px;font-weight:400;padding-left:12px;color:#42526e}
 .container{align-items:center;background:#fff;border-radius:8px;box-shadow:0 18px 30px rgba(9,30,67,.03);
  display:flex;flex-direction:column;justify-content:center;margin:auto;padding:32px;position:relative;
  text-align:center;top:50%;transform:translateY(-50%);width:452px;max-width:calc(100vw - 24px)}
-.crest{margin:0 0 18px}
-.schoolLogo{display:block;width:224px;max-width:100%;height:auto}
+.crest{margin:0 0 18px;display:flex;justify-content:center;width:100%}
+.schoolLogo{display:block;width:224px;max-width:100%;height:auto;margin:0 auto}
 .title{color:#051839;font-family:Poppins,-apple-system,"Segoe UI",sans-serif;font-size:22px;
  font-weight:500;line-height:28px;margin:16px 0 8px}
 .subtitle{color:#42526e;font-size:16px;line-height:22px;max-width:386px;overflow-wrap:break-word;margin:0}
@@ -113,7 +111,7 @@ function page(opts) {
 <div class="background">
   <div class="header">
     <img src="/static/media/logo.svg" class="logo" alt="Linewize Logo">
-    <div class="logout"><img src="/static/media/user.svg" class="usericon" alt=""><span class="username">${USER_LABEL}</span></div>
+    <div class="logout"></div>
   </div>
 
   <div class="container">
@@ -144,7 +142,7 @@ function page(opts) {
         <div class="bypassTitle">Enter bypass code</div>
         <div class="bypassContents">
           <div class="bypassRow">
-            <input class="bypassInput" id="code" type="text" autocomplete="off" spellcheck="false"
+            <input class="bypassInput" id="code" type="password" autocomplete="off" spellcheck="false"
                    inputmode="latin" maxlength="32" placeholder="Bypass code">
             <button class="button" id="go">Unblock</button>
           </div>
