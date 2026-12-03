@@ -433,9 +433,19 @@ export async function mount(container, ctx) {
         </div>
       ` : '';
       stage.innerHTML = `
-        <div class="music-stage-head">
-          <h1 class="music-stage-title">${(hasResults || searchEmpty) ? 'Search Results' : 'Discover'}</h1>
-          ${(hasResults || searchEmpty) ? `<button type="button" class="btn" id="msClearBtn" style="height:30px;padding:0 12px;font-size:12px;">Back to Discover</button>` : ''}
+        <div class="music-topbar-nav">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <h1 class="music-stage-title" style="font-size:21px;margin:0;">${(hasResults || searchEmpty) ? 'Search' : 'Music'}</h1>
+            <div class="music-pill-tabs">
+              <button type="button" class="music-pill-tab ${musicTab === 'search' ? 'active' : ''}" data-top-mtab="search">Discover</button>
+              <button type="button" class="music-pill-tab ${musicTab === 'library' ? 'active' : ''}" data-top-mtab="library">Library</button>
+              <button type="button" class="music-pill-tab ${musicTab === 'recent' ? 'active' : ''}" data-top-mtab="recent">Recent</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            ${(hasResults || searchEmpty) ? `<button type="button" class="btn" id="msClearBtn" style="height:30px;padding:0 12px;font-size:12px;border-radius:999px;">Back</button>` : ''}
+            <button type="button" class="btn" id="msTopNewPlBtn" style="height:30px;padding:0 12px;font-size:12px;border-radius:999px;">+ Playlist</button>
+          </div>
         </div>
         ${heroHtml}
         <form class="music-search-row" id="msForm">
@@ -476,6 +486,14 @@ export async function mount(container, ctx) {
         b.onclick = () => {
           discoverSubTab = b.dataset.dtab;
           renderMainStage(getState(), lastSearchQuery);
+        };
+      });
+      stage.querySelector('#msTopNewPlBtn')?.addEventListener('click', () => container.querySelector('#musicNewPlBtn')?.click());
+      stage.querySelectorAll('[data-top-mtab]').forEach((b) => {
+        b.onclick = () => {
+          musicTab = b.dataset.topMtab;
+          renderNavHighlight();
+          renderMainStage(getState());
         };
       });
       stage.querySelector('#msClearBtn')?.addEventListener('click', () => {
@@ -521,15 +539,22 @@ export async function mount(container, ctx) {
     if (musicTab === 'library') {
       const list = st.likedSongs || [];
       stage.innerHTML = `
-        <div class="music-stage-head">
-          <div>
-            <h1 class="music-stage-title">Your Library</h1>
-            <div style="font-size:13px;color:var(--text-muted);">${list.length} liked songs</div>
+        <div class="music-topbar-nav">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <h1 class="music-stage-title" style="font-size:21px;margin:0;">Your Library</h1>
+            <div class="music-pill-tabs">
+              <button type="button" class="music-pill-tab" data-top-mtab="search">Discover</button>
+              <button type="button" class="music-pill-tab active" data-top-mtab="library">Library</button>
+              <button type="button" class="music-pill-tab" data-top-mtab="recent">Recent</button>
+            </div>
           </div>
-          ${list.length ? `<button type="button" class="btn btn-accent" id="playLibAllBtn">Play All</button>` : ''}
+          ${list.length ? `<button type="button" class="btn btn-accent" id="playLibAllBtn" style="height:30px;padding:0 14px;font-size:12px;border-radius:999px;">Play All</button>` : ''}
         </div>
         ${renderRows(list, 'Heart any track to save it to Your Library.')}
       `;
+      stage.querySelectorAll('[data-top-mtab]').forEach((b) => {
+        b.onclick = () => { musicTab = b.dataset.topMtab; renderMainStage(getState()); };
+      });
       stage.querySelector('#playLibAllBtn')?.addEventListener('click', () => setQueueAndPlay(list, 0));
       stage.querySelectorAll('[data-row-idx]').forEach((row) => {
         row.onclick = (e) => {
@@ -547,10 +572,14 @@ export async function mount(container, ctx) {
     if (musicTab === 'recent') {
       const list = st.recentTracks || [];
       stage.innerHTML = `
-        <div class="music-stage-head">
-          <div>
-            <h1 class="music-stage-title">Recent</h1>
-            <div style="font-size:13px;color:var(--text-muted);">${list.length} recently played tracks</div>
+        <div class="music-topbar-nav">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <h1 class="music-stage-title" style="font-size:21px;margin:0;">Recent</h1>
+            <div class="music-pill-tabs">
+              <button type="button" class="music-pill-tab" data-top-mtab="search">Discover</button>
+              <button type="button" class="music-pill-tab" data-top-mtab="library">Library</button>
+              <button type="button" class="music-pill-tab active" data-top-mtab="recent">Recent</button>
+            </div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
             ${list.length ? `<button type="button" class="btn btn-accent" id="playRecentAllBtn">Play All</button>` : ''}
@@ -559,6 +588,9 @@ export async function mount(container, ctx) {
         </div>
         ${renderRows(list, 'Songs you play will show up here.')}
       `;
+      stage.querySelectorAll('[data-top-mtab]').forEach((b) => {
+        b.onclick = () => { musicTab = b.dataset.topMtab; renderMainStage(getState()); };
+      });
       stage.querySelector('#playRecentAllBtn')?.addEventListener('click', () => setQueueAndPlay(list, 0));
       stage.querySelector('#clearRecentBtn')?.addEventListener('click', () => { clearRecentTracks(); renderMainStage(getState()); });
       stage.querySelectorAll('[data-row-idx]').forEach((row) => {
@@ -686,7 +718,15 @@ export async function mount(container, ctx) {
     }
     if (curEl) curEl.textContent = st.track ? formatTime(st.currentTime) : '0:00';
     if (durEl) durEl.textContent = st.track ? formatTime(st.duration) : '0:00';
-    if (seekBar) seekBar.value = st.track ? String(Math.round(st.progressPct)) : '0';
+    if (seekBar) {
+      const pct = st.track ? Math.round(st.progressPct) : 0;
+      seekBar.value = String(pct);
+      seekBar.style.setProperty('--pct', `${pct}%`);
+    }
+    const volBar = container.querySelector('#mpVolBar');
+    if (volBar) {
+      volBar.style.setProperty('--pct', `${Math.round(Number(volBar.value || 85))}%`);
+    }
     if (likeBtn) {
       const liked = st.track && isSongLiked(st.track.id);
       likeBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="${liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`;

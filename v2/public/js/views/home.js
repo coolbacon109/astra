@@ -74,13 +74,8 @@ export async function mount(container, ctx) {
           <div class="hero-motd" id="heroMotd">${ctx.escapeHtml(initialMotd)}</div>
         </div>
 
+        <div class="xmas-top-lights" aria-hidden="true"></div>
         <form class="home-search-form spot" id="homeSearchForm">
-          <div class="xmas-lights" aria-hidden="true">${Array.from({ length: 28 }, (_, i) => {
-            const cls = ['r', 'g', 'b', 'y'][i % 4];
-            const isTop = i < 14;
-            const pct = ((i % 14) / 13) * 92 + 4;
-            return `<span class="xmas-bulb ${cls}" style="${isTop ? 'top:-2px' : 'bottom:-2px'};left:${pct.toFixed(1)}%;"></span>`;
-          }).join('')}</div>
           <span class="home-search-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           </span>
