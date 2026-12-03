@@ -662,7 +662,16 @@ const DEFAULT_MOTD_POOL = [
   'would you rather be gay or a gamer',
   '"Its called being unblocked son."',
   'Its called being the rizzity sonion',
-  'Nebulo is AI vibecoded bullshit never use that BS'
+  'Nebulo is AI vibecoded bullshit never use that BS',
+  'running on pure caffeine and vibes right now',
+  'teacher walking by? click away and watch Clever appear',
+  '200mbps proxy speed check? locked in',
+  'built different, hosted on our own VPS now',
+  'Jarvis, pull up the homework answers',
+  'Friday, hide this tab before the teacher looks',
+  'Verity was here (and Astra mogs)',
+  'zero lag even on a school Chromebook',
+  'stop staring at the quote and open a tab already'
 ];
 
 let wispDnsProbeSeq = 0;
@@ -4728,7 +4737,13 @@ try {
 } catch {}
 
 const server = http.createServer(async (req, res) => {
-  const reqUrl = new URL(req.url, `http://127.0.0.1:${PORT}`);
+  let reqUrl;
+  try {
+    reqUrl = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Bad request');
+  }
   const pathname = reqUrl.pathname;
   const sessionUser = getSessionUser(req);
 
@@ -7851,6 +7866,14 @@ const server = http.createServer(async (req, res) => {
           : mode === 'code'
             ? ' Focus on clean, runnable code with minimal prose.'
             : '';
+      const persona = String(body.persona || 'astra').trim().toLowerCase();
+      const personaPrompt = persona === 'verity'
+        ? `You are Verity (running ${modelLabel}) inside Astra. Be sharp, witty, confident, and helpful.`
+        : persona === 'jarvis'
+          ? `You are J.A.R.V.I.S. (running ${modelLabel}) inside Astra, Tony Stark's composed, intelligent British AI butler. Address the user politely (e.g. "Sir" or directly) with crisp precision.`
+          : persona === 'friday'
+            ? `You are F.R.I.D.A.Y. (running ${modelLabel}) inside Astra, Tony Stark's sharp, tactical AI assistant. Be fast, direct, and resourceful.`
+            : `You are Astra AI (running ${modelLabel}) inside Astra.`;
       const prompt = String(body.prompt || '').trim();
       const rawImg = String(body.imageBase64 || '').trim();
       const mimeType = String(body.mimeType || 'image/jpeg').trim() || 'image/jpeg';
@@ -7862,7 +7885,7 @@ const server = http.createServer(async (req, res) => {
       const messages = [
         {
           role: 'system',
-          content: `You are Astra AI (running ${modelLabel}) inside Astra. Jump straight into a clear, accurate, direct answer. Do not repeat the user's prompt back to them, and do not open every reply with "Hi! I'm Astra AI" or a generic greeting unless asked who you are. Never mention pricing, "free", or ":free".${modeHint}`
+          content: `${personaPrompt} Jump straight into a clear, accurate, direct answer. Do not repeat the user's prompt back to them, and do not open every reply with a generic greeting unless asked who you are. Never mention pricing, "free", or ":free".${modeHint}`
         }
       ];
       for (const turn of history) {

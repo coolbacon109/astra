@@ -1,6 +1,17 @@
 // Lazy-loaded Astra AI View (/ai) - Reference-Grade Layout (Model Logos, Mode Selector, Copy/Regenerate/Export, Screen Share)
 const AI_MODEL_STORAGE = 'astra.ai.model';
 const AI_MODE_STORAGE = 'astra.ai.mode';
+const AI_PERSONA_STORAGE = 'astra.ai.persona';
+
+const VERITY_ICON_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#111827" stroke="#38bdf8" stroke-width="1.8"/><path d="M12 5 Q12 12 19 12 Q12 12 12 19 Q12 12 5 12 Q12 12 12 5 Z" fill="#38bdf8"/></svg>`;
+const IRONMAN_MASK_SVG = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M6 4h12l2 5-1.5 9.5L12 22l-6.5-3.5L4 9l2-5Z" fill="#b91c1c" stroke="#facc15" stroke-width="1.3" stroke-linejoin="round"/><path d="M8.5 5.5h7l1 4.5-1.5 7.5-3 1.5-3-1.5L7.5 10l1-4.5Z" fill="#eab308"/><path d="M7.5 10.5h3.5l-.6 1.5H7.8l-.3-1.5Zm9 0H13l.6 1.5h2.6l.3-1.5Z" fill="#67e8f9"/><path d="M10 15.5h4" stroke="#991b1b" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+
+const PERSONAS = [
+  { id: 'astra', label: 'Astra AI', hero: 'Welcome to Astra AI.', cursorHtml: '' },
+  { id: 'verity', label: 'Verity', hero: 'How can Verity help?', cursorHtml: VERITY_ICON_SVG },
+  { id: 'jarvis', label: 'Jarvis', hero: 'J.A.R.V.I.S. at your service.', cursorHtml: IRONMAN_MASK_SVG },
+  { id: 'friday', label: 'Friday', hero: 'F.R.I.D.A.Y. online.', cursorHtml: IRONMAN_MASK_SVG }
+];
 
 const LOGO_NVIDIA = `<img src="/assets/ai/nvidia.png" alt="NVIDIA" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
 const LOGO_GEMMA = `<img src="/assets/ai/gemma.png" alt="Gemma" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
@@ -57,6 +68,8 @@ export async function mount(container, ctx) {
   if (!MODELS.some((m) => m.id === selectedModel)) selectedModel = MODELS[0].id;
   let selectedMode = localStorage.getItem(AI_MODE_STORAGE) || 'balanced';
   if (!MODES.some((m) => m.id === selectedMode)) selectedMode = 'balanced';
+  let selectedPersona = localStorage.getItem(AI_PERSONA_STORAGE) || 'astra';
+  if (!PERSONAS.some((p) => p.id === selectedPersona)) selectedPersona = 'astra';
 
   const userName = ctx.appState.user?.displayName || ctx.appState.user?.username || '';
   const greeting = getTimeGreeting(userName);
@@ -158,6 +171,9 @@ export async function mount(container, ctx) {
               <div style="display:flex;align-items:center;gap:6px;">
                 <button type="button" class="tb-icon-btn" id="aiAttachBtn" title="Attach image" style="width:30px;height:30px;border-radius:8px;">${PLUS_SVG}</button>
                 <button type="button" class="tb-icon-btn" id="aiQuickScreenBtn" title="Share screen" style="width:30px;height:30px;border-radius:8px;">${SCREEN_SVG}</button>
+                <select id="aiPersonaSelect" title="AI Persona" style="height:28px;padding:0 8px;border-radius:999px;border:1px solid var(--border-4);background:#202028;color:var(--bright-text);font-size:11.5px;font-weight:700;outline:none;cursor:pointer;">
+                  ${PERSONAS.map((p) => `<option value="${p.id}" ${p.id === selectedPersona ? 'selected' : ''}>${p.label}</option>`).join('')}
+                </select>
                 <select id="aiModeSelect" title="Response style" style="height:28px;padding:0 8px;border-radius:999px;border:1px solid var(--border-4);background:#202028;color:var(--text);font-size:11.5px;font-weight:600;outline:none;cursor:pointer;">
                   ${MODES.map((m) => `<option value="${m.id}" ${m.id === selectedMode ? 'selected' : ''}>${m.label}</option>`).join('')}
                 </select>
@@ -194,6 +210,40 @@ export async function mount(container, ctx) {
   const modelBtnLabel = container.querySelector('#aiModelBtnLabel');
   const modelMenu = container.querySelector('#aiModelMenu');
   const modeSelect = container.querySelector('#aiModeSelect');
+  const personaSelect = container.querySelector('#aiPersonaSelect');
+
+  let cursorBadge = document.getElementById('aiCursorBadge');
+  if (!cursorBadge) {
+    cursorBadge = document.createElement('div');
+    cursorBadge.id = 'aiCursorBadge';
+    cursorBadge.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:9999;display:none;filter:drop-shadow(0 3px 8px rgba(0,0,0,0.65));';
+    document.body.appendChild(cursorBadge);
+  }
+  const syncPersonaUi = () => {
+    const p = PERSONAS.find((x) => x.id === selectedPersona) || PERSONAS[0];
+    if (p.cursorHtml) {
+      cursorBadge.innerHTML = p.cursorHtml;
+      cursorBadge.style.display = 'block';
+    } else {
+      cursorBadge.style.display = 'none';
+    }
+    const brandLbl = container.querySelector('#aiSidebar span');
+    if (brandLbl) brandLbl.textContent = p.label;
+    if (input) input.placeholder = `Message ${p.label} (Shift+Enter for new line)`;
+  };
+  const onPointerMove = (e) => {
+    if (cursorBadge.style.display === 'none') return;
+    cursorBadge.style.transform = `translate3d(${e.clientX + 14}px, ${e.clientY + 14}px, 0)`;
+  };
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
+  syncPersonaUi();
+
+  personaSelect?.addEventListener('change', () => {
+    selectedPersona = personaSelect.value || 'astra';
+    try { localStorage.setItem(AI_PERSONA_STORAGE, selectedPersona); } catch {}
+    syncPersonaUi();
+    renderMessages();
+  });
   const usageText = container.querySelector('#aiUsageText');
   const usageBar = container.querySelector('#aiUsageBar');
   const upgradeBtn = container.querySelector('#aiUpgradeBtn');
@@ -330,7 +380,8 @@ export async function mount(container, ctx) {
     if (chatTitleEl) chatTitleEl.textContent = cur ? (cur.title || 'New Chat') : '';
 
     if (!msgs.length) {
-      msgsEl.innerHTML = `<div style="margin:auto;text-align:center;max-width:560px;padding:18px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;"><div>${STAR_SVG}</div><div style="font-size:13.5px;font-weight:700;color:var(--text-muted);">${ctx.escapeHtml(greeting)}</div><h2 style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em;color:var(--bright-text);">Welcome to Astra AI.</h2><div style="font-size:14px;color:var(--text-muted);">How can I help you today?</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;margin-top:10px;text-align:left;">${SUGGESTIONS.map((s) => `<button type="button" data-suggest="${ctx.escapeHtml(s.prompt)}" style="padding:12px 14px;border-radius:12px;border:1px solid var(--border-4);background:color-mix(in srgb,var(--bg-2-base) 76%,transparent);cursor:pointer;display:flex;flex-direction:column;gap:3px;"><span style="font-size:13px;font-weight:700;color:var(--bright-text);">${ctx.escapeHtml(s.title)}</span><span style="font-size:11.5px;color:var(--text-muted);line-height:1.35;">${ctx.escapeHtml(s.sub)}</span></button>`).join('')}</div></div>`;
+      const pMeta = PERSONAS.find((x) => x.id === selectedPersona) || PERSONAS[0];
+      msgsEl.innerHTML = `<div style="margin:auto;text-align:center;max-width:560px;padding:18px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;"><div>${pMeta.cursorHtml || STAR_SVG}</div><div style="font-size:13.5px;font-weight:700;color:var(--text-muted);">${ctx.escapeHtml(greeting)}</div><h2 style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em;color:var(--bright-text);">${ctx.escapeHtml(pMeta.hero)}</h2><div style="font-size:14px;color:var(--text-muted);">How can I help you today?</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;margin-top:10px;text-align:left;">${SUGGESTIONS.map((s) => `<button type="button" data-suggest="${ctx.escapeHtml(s.prompt)}" style="padding:12px 14px;border-radius:12px;border:1px solid var(--border-4);background:color-mix(in srgb,var(--bg-2-base) 76%,transparent);cursor:pointer;display:flex;flex-direction:column;gap:3px;"><span style="font-size:13px;font-weight:700;color:var(--bright-text);">${ctx.escapeHtml(s.title)}</span><span style="font-size:11.5px;color:var(--text-muted);line-height:1.35;">${ctx.escapeHtml(s.sub)}</span></button>`).join('')}</div></div>`;
       msgsEl.querySelectorAll('[data-suggest]').forEach((b) => {
         b.onclick = () => { if (input) { input.value = b.dataset.suggest; input.focus(); } };
       });
@@ -479,8 +530,11 @@ export async function mount(container, ctx) {
         shareBtn.classList.add('btn-accent');
         shareBtn.innerHTML = `${SCREEN_SVG}<span>Sharing</span>`;
       }
-    } catch {
-      ctx.showToast('Screen share cancelled');
+    } catch (err) {
+      const msg = err && err.name === 'NotAllowedError'
+        ? 'Screen share permission denied'
+        : ((err && err.message) ? `Screen share failed: ${err.message}` : 'Screen share cancelled');
+      ctx.showToast(msg);
     }
   }
   if (screenStream) {
@@ -694,6 +748,7 @@ export async function mount(container, ctx) {
           prompt,
           model: selectedModel,
           mode: selectedMode,
+          persona: selectedPersona,
           history: priorHistory,
           imageBase64: imgPayload ? imgPayload.base64 : '',
           mimeType: imgPayload ? imgPayload.mimeType : ''
@@ -772,5 +827,7 @@ export async function mount(container, ctx) {
   return () => {
     clearInterval(thinkTimerId);
     document.removeEventListener('click', closeMenuOnDoc);
+    window.removeEventListener('pointermove', onPointerMove);
+    if (cursorBadge) cursorBadge.style.display = 'none';
   };
 }

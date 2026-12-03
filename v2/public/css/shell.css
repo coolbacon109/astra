@@ -526,6 +526,29 @@
 .mini-music-ctrl.exit-btn { color: #fda4af; display: none; }
 .mini-music-pill.playing .mini-music-ctrl.exit-btn,
 .mini-music-pill.loaded .mini-music-ctrl.exit-btn { display: inline-flex; }
+
+.top-clock-pill {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-4);
+  background: var(--bg-2-base);
+  color: var(--bright-text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.top-clock-pill:hover {
+  border-color: var(--border-2);
+  background: var(--bg-3-base);
+}
 .mini-music-pill.loaded .mini-music-jump { color: var(--bright-text); font-weight: 500; }
 
 /* View Stage & Split Screen */

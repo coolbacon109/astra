@@ -22,6 +22,24 @@ initGuard();
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initStealth);
 else initStealth();
 
+(function initTopClock() {
+  let showSec = false;
+  const update = () => {
+    const el = document.getElementById('topClockPill');
+    if (!el) return;
+    const now = new Date();
+    el.textContent = now.toLocaleTimeString([], showSec
+      ? { hour: 'numeric', minute: '2-digit', second: '2-digit' }
+      : { hour: 'numeric', minute: '2-digit' });
+  };
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#topClockPill')) { showSec = !showSec; update(); }
+  });
+  setInterval(update, 1000);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', update);
+  else update();
+})();
+
 export const appState = {
   user: null,
   serverConfig: { motd: '', motdList: [], defaultEngine: 'scramjet', adblockDefault: true, dnsMode: 'cloudflare', dnsAdFilter: true, version: 'v2.0.0' },

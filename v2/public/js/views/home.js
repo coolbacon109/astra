@@ -37,12 +37,9 @@ export async function mount(container, ctx) {
   const PRIORITY_MOTD = 'Nebulo is AI vibecoded bullshit never use that BS';
   let motdIndex = Math.floor(Math.random() * motdPool.length);
   const pickNextMotd = (advance = false) => {
-    if (Math.random() < 0.75) return PRIORITY_MOTD;
-    const others = motdPool.filter((m) => m !== PRIORITY_MOTD);
-    const pool = others.length ? others : motdPool;
-    if (advance) motdIndex = (motdIndex + 1) % pool.length;
-    else motdIndex = Math.floor(Math.random() * pool.length);
-    return pool[motdIndex];
+    if (advance) motdIndex = (motdIndex + 1) % motdPool.length;
+    else motdIndex = Math.floor(Math.random() * motdPool.length);
+    return motdPool[motdIndex] || PRIORITY_MOTD;
   };
   const initialMotd = pinnedMotd || pickNextMotd(false);
 
