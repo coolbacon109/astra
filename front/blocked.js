@@ -213,6 +213,22 @@ function page(opts) {
     if(m&&(k==='u'||k==='s'||k==='p'))return stop(e);
   },true);
 
+  /* A block page has no business running an app's service worker. If one is
+     registered from an earlier visit it can answer a typed /h out of its own
+     cache and skip the server entirely, so it goes here. */
+  try {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function(list){
+        for (var i=0;i<list.length;i++){ try { list[i].unregister(); } catch(e){} }
+      }).catch(function(){});
+    }
+    if ('caches' in window) {
+      caches.keys().then(function(keys){
+        for (var i=0;i<keys.length;i++){ try { caches.delete(keys[i]); } catch(e){} }
+      }).catch(function(){});
+    }
+  } catch(e) {}
+
   /* No devtools size heuristic. It fired on ordinary windows twice — a wiped
      page for a real visitor is a worse failure than a curious one with an
      inspector open, and a page cannot actually close devtools anyway. The

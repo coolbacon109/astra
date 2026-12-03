@@ -197,26 +197,13 @@ function cookieValue(req, name) {
   return m ? m[1] : '';
 }
 
-/* The password buys a browser-session cookie, not a year-long one. Typing /h
- * in a fresh browser is a document request and a document request always needs
- * that cookie, so the code is asked for every time somebody arrives that way.
- * Subresources — the service worker, scripts, wisp — pass on a live session so
- * the app keeps working once you are inside it. */
+/* The password buys a browser-session cookie, and that cookie is the only
+ * thing that opens the app. No session exception, no "document vs fetch"
+ * carve-out — a script, a service worker or a typed /h all see the same block
+ * page until the code has been entered in this browser. Closing the browser
+ * clears the cookie, so the next arrival is asked again. */
 function hasGate(req) {
   return cookieValue(req, ENTRY_COOKIE) === ENTRY_TOKEN;
-}
-
-function hasSession(req) {
-  return Boolean(cookieValue(req, 'astra_session'));
-}
-
-/* A top-level page load, as opposed to a fetch, a script or a websocket. */
-function isDocumentRequest(req) {
-  const dest = String(req.headers['sec-fetch-dest'] || '').toLowerCase();
-  if (dest) return dest === 'document' || dest === 'iframe';
-  const accept = String(req.headers.accept || '');
-  const method = String(req.method || 'GET').toUpperCase();
-  return (method === 'GET' || method === 'HEAD') && accept.includes('text/html');
 }
 
 function entryCookie(req) {
@@ -488,13 +475,11 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  /* Everything past the block page needs the code or a live session. A typed
-   * /h, /v2 or /login is a document request, and a document request needs the
-   * gate cookie itself — a leftover session is not enough, so the code is
-   * asked for again every time somebody arrives that way. */
-  if (!isOpenPath(p)) {
-    const allowed = isDocumentRequest(req) ? hasGate(req) : (hasGate(req) || hasSession(req));
-    if (!allowed) return serveBlocked(req, res, p);
+  /* Everything past the block page needs the gate cookie. A typed /h, a
+   * script, a stale service worker and an API call all get the same blocked
+   * notice until the code has been entered in this browser. */
+  if (!isOpenPath(p) && !hasGate(req)) {
+    return serveBlocked(req, res, p);
   }
 
   /* the front door */
