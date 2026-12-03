@@ -3349,9 +3349,12 @@ async function serveWebbloxAsset(subPathRaw, reqUrl, req, res) {
 function fetchAndProxy(targetUrl, adblock, req, res, redirectsLeft = 5, engine = 'scramjet') {
   const eng = normalizeEngine(engine);
   // Rewritten third-party documents cannot survive the global nosniff/frame
-  // rules, so they come off for proxied traffic only.
+  // rules, and they must keep sending Referer: the server resolves relative
+  // subresource paths from it (resolveRelativeViaReferer). Stripping that
+  // policy here is what keeps proxied pages loading their own assets.
   try { res.removeHeader('X-Content-Type-Options'); } catch {}
   try { res.removeHeader('X-Frame-Options'); } catch {}
+  try { res.removeHeader('Referrer-Policy'); } catch {}
   if (adblock && isBlockedAdHost(targetUrl)) {
     res.writeHead(204, { 'Access-Control-Allow-Origin': '*' });
     return res.end();
