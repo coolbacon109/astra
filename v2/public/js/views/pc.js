@@ -245,6 +245,17 @@ export async function mount(container, ctx) {
             </form>
           </div>
 
+          <div class="surface-card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:15px;font-weight:700;color:var(--bright-text);">Parsec Web &amp; Remote Desktop</div>
+              <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">Low-latency 60fps PC streaming through Parsec Web or Chrome Remote Desktop via Astra Proxy.</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-accent" id="pcOpenParsecBtn">Open Parsec Web</button>
+              <button type="button" class="btn" id="pcOpenCrdBtn">Chrome Remote Desktop</button>
+            </div>
+          </div>
+
           <div class="surface-card" style="display:flex;flex-direction:column;gap:10px;">
             <div style="font-size:15px;font-weight:700;color:var(--bright-text);">Your PCs</div>
             ${saved.length ? saved.map((p) => `
@@ -275,7 +286,10 @@ export async function mount(container, ctx) {
                     <div style="font-size:11.5px;color:var(--text-muted);">Pairing code for ${ctx.escapeHtml(createdLink.name)}</div>
                     <div style="font-size:22px;font-weight:800;letter-spacing:0.12em;font-family:var(--font-mono);color:var(--bright-text);">${ctx.escapeHtml(createdLink.code)}</div>
                   </div>
-                  <a class="btn btn-accent" id="pcDownloadHostBtn" href="/api/pc/launcher.ps1?code=${encodeURIComponent(createdLink.code)}&name=${encodeURIComponent(createdLink.name)}" download="astra-pc-host.ps1">Download Windows Host (.ps1)</a>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <a class="btn btn-accent" id="pcDownloadHostBtn" href="/api/pc/launcher.ps1?code=${encodeURIComponent(createdLink.code)}&name=${encodeURIComponent(createdLink.name)}" download="astra-pc-host.ps1">Download Windows Host (.ps1)</a>
+                    <button type="button" class="btn" id="pcCopyIrmBtn">Copy PowerShell Command</button>
+                  </div>
                 </div>
                 <div style="font-size:12px;color:var(--text-muted);line-height:1.5;">
                   Right-click <code>astra-pc-host.ps1</code> &rarr; <strong>Run with PowerShell</strong> (keep the window open while you want remote access). First connection asks <strong>Yes or No</strong> on your PC.
@@ -310,6 +324,24 @@ export async function mount(container, ctx) {
     });
     container.querySelectorAll('[data-pc-del]').forEach((b) => {
       b.onclick = () => { removeSavedPc(b.dataset.pcDel); render(); };
+    });
+
+    container.querySelector('#pcOpenParsecBtn')?.addEventListener('click', () => {
+      ctx.openExternalUrl('https://web.parsec.app/');
+    });
+    container.querySelector('#pcOpenCrdBtn')?.addEventListener('click', () => {
+      ctx.openExternalUrl('https://remotedesktop.google.com/access');
+    });
+    container.querySelector('#pcCopyIrmBtn')?.addEventListener('click', async () => {
+      if (!createdLink) return;
+      const url = `${location.origin}/api/pc/launcher.ps1?code=${encodeURIComponent(createdLink.code)}&name=${encodeURIComponent(createdLink.name)}`;
+      const cmd = `irm "${url}" | iex`;
+      try {
+        await navigator.clipboard.writeText(cmd);
+        ctx.showToast('Copied PowerShell command');
+      } catch {
+        ctx.showToast('Copy failed');
+      }
     });
 
     container.querySelector('#pcCreateForm')?.addEventListener('submit', (e) => {

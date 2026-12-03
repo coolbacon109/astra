@@ -8261,10 +8261,6 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/pc/launcher.ps1' && req.method === 'GET') {
-    if (!sessionUser) {
-      res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' });
-      return res.end('Login required');
-    }
     const rawCode = String(reqUrl.searchParams.get('code') || 'XXXX-XXXX').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 9) || 'XXXX-XXXX';
     const rawName = String(reqUrl.searchParams.get('name') || 'Home PC').replace(/["`$]/g, '').slice(0, 48) || 'Home PC';
     const hostHdr = String(req.headers['x-forwarded-host'] || req.headers.host || `127.0.0.1:${PORT}`).split(',')[0].trim();
