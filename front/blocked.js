@@ -213,24 +213,10 @@ function page(opts) {
     if(m&&(k==='u'||k==='s'||k==='p'))return stop(e);
   },true);
 
-  /* Docked devtools steal width or height from the viewport. Three ticks in a
-     row, wide margins, so a small window or a zoomed UI is never mistaken for
-     an inspector. */
-  var strikes=0,dead=false;
-  function wipe(){
-    if(dead)return;dead=true;
-    document.documentElement.innerHTML='<body style="margin:0;height:100vh;display:flex;'+
-      'align-items:center;justify-content:center;font-family:system-ui,Segoe UI,sans-serif;'+
-      'background:#eef1f5;color:#051839"><div style="text-align:center">'+
-      '<div style="font-size:20px;font-weight:500">Content Blocked</div>'+
-      '<div style="font-size:14px;color:#42526e;margin-top:8px">This page is not available.</div>'+
-      '</div></body>';
-  }
-  setInterval(function(){
-    var dw=Math.abs(window.outerWidth-window.innerWidth);
-    var dh=Math.abs(window.outerHeight-window.innerHeight);
-    if(dw>260||dh>300){ strikes++; if(strikes>=3) wipe(); } else { strikes=0; }
-  },1000);
+  /* No devtools size heuristic. It fired on ordinary windows twice — a wiped
+     page for a real visitor is a worse failure than a curious one with an
+     inspector open, and a page cannot actually close devtools anyway. The
+     shortcut and context-menu blocks above are the honest ceiling. */
 })();
 </script>
 </body>
