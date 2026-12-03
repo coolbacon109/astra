@@ -12,7 +12,7 @@ let searchResults = [];
 let searchEmpty = false; // a real search ran and returned nothing
 let musicTab = 'search'; // search | library | recent | playlist:<id>
 let discoverSubTab = 'for-you'; // for-you | hot-new | editors-picks
-let musicSource = 'ytmusic'; // ytmusic | youtube | soundcloud
+let musicSource = 'all'; // all | ytmusic | soundcloud | youtube
 
 export async function mount(container, ctx) {
   ctx.ensureCssLoaded('/css/music.css');
@@ -444,9 +444,10 @@ export async function mount(container, ctx) {
             <input id="msInput" type="text" placeholder="Search for tracks, artists, albums..." value="${ctx.escapeHtml(lastSearchQuery)}" autocomplete="off" />
           </div>
           <select class="music-source-select" id="msSource">
+            <option value="all" ${musicSource === 'all' ? 'selected' : ''}>All Sources</option>
             <option value="ytmusic" ${musicSource === 'ytmusic' ? 'selected' : ''}>YouTube Music</option>
-            <option value="youtube" ${musicSource === 'youtube' ? 'selected' : ''}>YouTube</option>
             <option value="soundcloud" ${musicSource === 'soundcloud' ? 'selected' : ''}>SoundCloud</option>
+            <option value="youtube" ${musicSource === 'youtube' ? 'selected' : ''}>YouTube</option>
           </select>
           <button type="submit" class="btn btn-accent">Search</button>
         </form>

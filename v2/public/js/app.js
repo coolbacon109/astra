@@ -142,6 +142,7 @@ export function applyWallpaper(mode) {
   }
   bgStage.classList.remove('custom-image', 'aether-silk', 'aurora-borealis', 'crimson-horizon', 'cyber-grid');
   bgStage.style.backgroundImage = '';
+  try { window.__astraStopFluid?.(); } catch {}
 
   const imgMap = {
     'nebula-drift': '/assets/themes/nebula-drift.jpg',
@@ -167,7 +168,12 @@ export function applyWallpaper(mode) {
     'achromaon-bg': '0.62'
   };
   const saveData = !!(navigator.connection && navigator.connection.saveData);
-  if (appState.wallpaper === 'yt-video') {
+  if (appState.wallpaper === 'webgl-fluid' && !saveData) {
+    import('/js/fluid.js?v=1').then((m) => {
+      window.__astraStopFluid = m.stopFluidBg;
+      if (appState.wallpaper === 'webgl-fluid') m.startFluidBg();
+    }).catch(() => {});
+  } else if (appState.wallpaper === 'yt-video') {
     const vid = appState.wallpaperVideo;
     if (vid && vid.id && bgVideo && !saveData) {
       // Streamed straight from Astra's server (raw progressive mp4) - no YouTube
@@ -568,7 +574,7 @@ export function openExternalUrl(rawInput, opts = {}) {
 const loadedModules = new Map();
 async function loadRouteModule(routeKey) {
   if (!loadedModules.has(routeKey)) {
-    loadedModules.set(routeKey, import(`/js/views/${routeKey}.js?v=7`));
+    loadedModules.set(routeKey, import(`/js/views/${routeKey}.js?v=9`));
   }
   return await loadedModules.get(routeKey);
 }

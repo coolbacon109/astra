@@ -1,4 +1,4 @@
-// Lazy-loaded Anime Provider Selection Hub (/a) - opens providers THROUGH the proxy
+// Lazy-loaded Crunchyroll-Style Anime Hub (/a) - Built-in Catalog + Multi-Source Player + External Sites
 const BUILTIN_PROVIDERS = [
   { id: 'animetsu', name: 'Animetsu', url: 'https://animetsu.site/', description: 'Clean, fast anime streaming with HD sub & dub.', order: 1, recommended: true, enabled: true, hue: 255 },
   { id: 'reanime', name: 'Re:Anime', url: 'https://reanime.cz/home', description: 'Modern anime hub with fast streams & clean UI.', order: 2, enabled: true, hue: 95 },
@@ -34,15 +34,6 @@ const BUILTIN_PROVIDERS = [
   { id: 'netflix', name: 'Netflix', url: 'https://www.netflix.com', description: 'Anime and other entertainment.', order: 32, enabled: true, hue: 355 }
 ];
 
-const initialsFor = (name) => {
-  const words = String(name || '?').trim().split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  const one = String(name || '?').replace(/[^A-Za-z0-9]/g, '');
-  return (one.slice(0, 2) || '?').toUpperCase();
-};
-
-// Brand banner art - the user's real reference assets (downloaded brand imagery),
-// served from /assets/anime and cover-fitted into each banner.
 const BRAND_ART = {
   'animetsu': `<img class="prov-art" src="/assets/anime/animetsu-ref.jpg" alt="Animetsu" draggable="false" />`,
   'animekai-1': `<img class="prov-art" src="/assets/anime/animekai-ref.jpg" alt="AnimeKai" draggable="false" />`,
@@ -51,173 +42,220 @@ const BRAND_ART = {
   'netflix': `<img class="prov-art" src="/assets/anime/netflix-ref.jpg" alt="Netflix" draggable="false" />`
 };
 
+const initialsFor = (name) => {
+  const words = String(name || '?').trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  const one = String(name || '?').replace(/[^A-Za-z0-9]/g, '');
+  return (one.slice(0, 2) || '?').toUpperCase();
+};
+
 export async function mount(container, ctx) {
   ctx.ensureCssLoaded('/css/views.css');
-
-  let rememberPref = false;
-  let preferredId = '';
-  let customProviders = [];
-
-  try {
-    const r = await fetch('/api/user/preferences', { credentials: 'same-origin' });
-    if (r.ok) {
-      const j = await r.json();
-      const p = j?.preferences || {};
-      rememberPref = !!p.rememberAnimeProvider;
-      preferredId = String(p.preferredAnimeProvider || '');
-      customProviders = Array.isArray(p.customAnimeProviders) ? p.customAnimeProviders : [];
-    }
-  } catch {}
-
-  const allProviders = [...BUILTIN_PROVIDERS, ...customProviders].filter((p) => p.enabled !== false).sort((a, b) => (a.order || 99) - (b.order || 99));
-
-  function openProvider(p) {
-    if (!p || !/^https?:\/\//i.test(p.url)) return;
-    if (rememberPref) {
-      fetch('/api/user/preferences', {
-        method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rememberAnimeProvider: true, preferredAnimeProvider: p.id })
-      }).catch(() => {});
-    }
-    // Load INSIDE Astra's proxy browser (scramjet) - never a raw new tab
-    ctx.openExternalUrl(p.url, { title: p.name, engineOverride: 'scramjet' });
-  }
-
-  const savedPick = rememberPref && preferredId ? allProviders.find((x) => x.id === preferredId) : null;
+  let catalog = { trending: [], popular: [], topRated: [] };
+  let searchResults = null;
 
   container.innerHTML = `
-    <div class="page-wrap">
-      <div class="page-header">
-        <div>
-          <h1 class="page-title">Anime</h1>
-          <div class="page-sub">Watch anime right inside Astra, on any network</div>
+    <div class="page-wrap" style="gap:20px;">
+      <div class="page-header" style="margin-bottom:0;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <span style="width:10px;height:28px;border-radius:999px;background:#f47521;display:inline-block;"></span>
+          <div>
+            <h1 class="page-title" style="display:flex;align-items:center;gap:8px;">Anime <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(244,117,33,0.16);color:#fb923c;border:1px solid rgba(244,117,33,0.35);">Crunchyroll Mode</span></h1>
+            <div class="page-sub">Stream episodes in-app across multiple sources or launch external sites</div>
+          </div>
         </div>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <label style="display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text);cursor:pointer;">
-            <input type="checkbox" id="rememberAnimeChk" ${rememberPref ? 'checked' : ''} style="accent-color:var(--accent);" />
-            <span>Remember my default</span>
-          </label>
-          <button type="button" class="btn" id="addCustomProviderBtn">+ Add Provider</button>
-        </div>
+        <form id="animeSearchForm" style="display:flex;gap:8px;align-items:center;">
+          <input class="field-input" id="animeSearchInput" style="width:230px;height:36px;border-radius:999px;" placeholder="Search anime..." />
+          <button type="submit" class="btn btn-accent" style="height:36px;background:#f47521;border-color:#f47521;color:#fff;">Search</button>
+          <button type="button" class="btn" id="animeClearSearchBtn" style="display:none;height:36px;">Clear</button>
+        </form>
       </div>
 
-      ${savedPick ? `
-        <div class="prov-feature spot">
-          <div class="prov-feature-glyph" style="background:linear-gradient(135deg, hsl(${savedPick.hue || 265} 70% 58%), hsl(${(savedPick.hue || 265) + 28} 70% 44%));">${ctx.escapeHtml(initialsFor(savedPick.name))}</div>
-          <div style="min-width:0;flex:1;">
-            <div style="font-size:13.5px;font-weight:800;color:var(--bright-text);">Default: ${ctx.escapeHtml(savedPick.name)}</div>
-            <div style="font-size:11.5px;color:var(--text-muted);">${ctx.escapeHtml(savedPick.url)} &bull; opens in Astra</div>
-          </div>
-          <button type="button" class="btn btn-accent" id="openSavedAnimeBtn">Open ${ctx.escapeHtml(savedPick.name)} &rarr;</button>
-        </div>
-      ` : ''}
+      <div id="animeHeroMount"></div>
+      <div id="animeRowsMount"><div style="color:var(--text-muted);font-size:13px;">Loading anime catalog...</div></div>
 
-      <div class="cards-grid prov-grid" id="animeProvidersGrid">
-        ${allProviders.map((p) => {
-          const isPreferred = savedPick && savedPick.id === p.id;
-          const isCustom = String(p.id || '').startsWith('custom-');
-          const hue = Number.isFinite(p.hue) ? p.hue : 265;
-          const art = BRAND_ART[String(p.id || '')] || null;
-          return `
-            <div class="prov-card spot ${isPreferred ? 'preferred' : ''}">
-              <div class="prov-banner ${art ? 'has-art' : ''}" style="--h:${hue};">
-                ${art || `<span class="prov-banner-glyph">${ctx.escapeHtml(initialsFor(p.name))}</span>`}
-                ${p.recommended ? `<span style="position:absolute;top:10px;left:10px;z-index:2;padding:3px 9px;border-radius:999px;background:var(--accent);color:#fff;font-size:10.5px;font-weight:800;letter-spacing:0.03em;box-shadow:0 4px 12px rgba(0,0,0,0.45);">Recommended</span>` : (p.badge ? `<span style="position:absolute;top:10px;left:10px;z-index:2;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.22);color:#fbbf24;font-size:10px;font-weight:800;letter-spacing:0.04em;">${ctx.escapeHtml(p.badge)}</span>` : '')}
-                <span class="prov-live" data-check-url="${ctx.escapeHtml(p.url)}">
-                  <span class="prov-status-dot checking"></span><span class="prov-status-text">checking</span>
-                </span>
-              </div>
-              <div class="prov-body">
-                <div class="prov-name">${ctx.escapeHtml(p.name)}${isPreferred ? ' <span class="prov-tag">Default</span>' : ''}</div>
-                <div class="prov-desc">${ctx.escapeHtml(p.description || '')}</div>
-                <div class="prov-url">${ctx.escapeHtml(p.url)}</div>
-                <div class="prov-foot">
-                  <button type="button" class="btn btn-accent" data-open-prov="${ctx.escapeHtml(p.id)}" style="flex:1;">Open</button>
-                  ${isCustom ? `<button type="button" class="prov-remove-btn" data-remove-prov="${ctx.escapeHtml(p.id)}" title="Remove provider">&times;</button>` : ''}
+      <div style="margin-top:8px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <h2 style="margin:0;font-size:16px;font-weight:800;color:var(--bright-text);">External Anime Sites</h2>
+          <span style="font-size:12px;color:var(--text-muted);">Opens inside Astra proxy</span>
+        </div>
+        <div class="cards-grid prov-grid" id="animeProvidersGrid">
+          ${BUILTIN_PROVIDERS.map((p) => {
+            const hue = Number.isFinite(p.hue) ? p.hue : 265;
+            const art = BRAND_ART[String(p.id || '')] || null;
+            return `
+              <div class="prov-card spot">
+                <div class="prov-banner ${art ? 'has-art' : ''}" style="--h:${hue};">
+                  ${art || `<span class="prov-banner-glyph">${ctx.escapeHtml(initialsFor(p.name))}</span>`}
+                  ${p.recommended ? `<span style="position:absolute;top:10px;left:10px;z-index:2;padding:3px 9px;border-radius:999px;background:#f47521;color:#fff;font-size:10.5px;font-weight:800;">Recommended</span>` : (p.badge ? `<span style="position:absolute;top:10px;left:10px;z-index:2;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,0.16);color:#fbbf24;font-size:10px;font-weight:800;">${ctx.escapeHtml(p.badge)}</span>` : '')}
+                </div>
+                <div class="prov-body">
+                  <div class="prov-name">${ctx.escapeHtml(p.name)}</div>
+                  <div class="prov-desc">${ctx.escapeHtml(p.description || '')}</div>
+                  <div class="prov-actions">
+                    <button type="button" class="btn btn-accent prov-open" data-open-url="${ctx.escapeHtml(p.url)}" data-open-name="${ctx.escapeHtml(p.name)}" style="flex:1;">Open &rarr;</button>
+                  </div>
                 </div>
               </div>
-            </div>
-          `;
-        }).join('')}
+            `;
+          }).join('')}
+        </div>
       </div>
     </div>
   `;
 
-  container.querySelector('#openSavedAnimeBtn')?.addEventListener('click', () => openProvider(savedPick));
-  container.querySelectorAll('[data-open-prov]').forEach((b) => {
-    b.onclick = () => {
-      const hit = allProviders.find((x) => x.id === b.dataset.openProv);
-      openProvider(hit);
-    };
-  });
-  container.querySelectorAll('[data-remove-prov]').forEach((b) => {
-    b.onclick = async () => {
-      customProviders = customProviders.filter((x) => x.id !== b.dataset.removeProv);
-      await fetch('/api/user/preferences', {
-        method: 'POST', credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ customAnimeProviders: customProviders })
-      });
-      ctx.showToast('Provider removed');
-      mount(container, ctx);
-    };
-  });
-  container.querySelector('#rememberAnimeChk')?.addEventListener('change', async (e) => {
-    rememberPref = !!e.target.checked;
-    await fetch('/api/user/preferences', {
-      method: 'POST', credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ rememberAnimeProvider: rememberPref, preferredAnimeProvider: rememberPref ? preferredId : '' })
-    });
-    if (rememberPref && !preferredId) ctx.showToast('Open a provider once to set it as your default');
-    mount(container, ctx);
+  container.querySelectorAll('[data-open-url]').forEach((b) => {
+    b.onclick = () => ctx.openExternalUrl(b.dataset.openUrl, { title: b.dataset.openName, engineOverride: 'scramjet' });
   });
 
-  container.querySelector('#addCustomProviderBtn')?.addEventListener('click', () => {
+  function openAnimePlayer(item) {
+    const eps = Math.max(1, Math.min(24, Number(item.episodes) || 12));
+    let curEp = 1;
+    let curServerIdx = 0;
+    const serversFor = (ep) => [
+      { name: 'VidSrc.icu (Sub)', url: `https://vidsrc.icu/embed/anime/${item.id}/${ep}/0` },
+      { name: 'VidSrc.icu (Dub)', url: `https://vidsrc.icu/embed/anime/${item.id}/${ep}/1` },
+      { name: '2Anime Embed', url: `https://2anime.xyz/embed/${encodeURIComponent(item.title)}-episode-${ep}` },
+      { name: 'AutoEmbed', url: `https://player.autoembed.cc/embed/anime/${item.id}/${ep}` }
+    ];
+
     ctx.openModal(`
-      <div class="modal-head"><span>Add Custom Anime Provider</span><button type="button" class="tb-icon-btn" id="mClose">&times;</button></div>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        <input class="field-input" id="apName" placeholder="Provider name" />
-        <input class="field-input" id="apUrl" placeholder="https://..." />
-        <input class="field-input" id="apDesc" placeholder="Short description" />
+      <div class="modal-head">
+        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(item.title)}</span>
+        <button type="button" class="tb-icon-btn" id="apClose">✕</button>
       </div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;">
-        <button type="button" class="btn" id="mCancel">Cancel</button>
-        <button type="button" class="btn btn-accent" id="mAdd">Save</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <select id="apServerSel" class="astra-select" style="height:30px;font-size:12px;padding:0 10px;">
+          ${serversFor(1).map((s, i) => `<option value="${i}">${ctx.escapeHtml(s.name)}</option>`).join('')}
+        </select>
+        <select id="apEpSel" class="astra-select" style="height:30px;font-size:12px;padding:0 10px;">
+          ${Array.from({ length: eps }, (_, i) => `<option value="${i + 1}">Episode ${i + 1}</option>`).join('')}
+        </select>
+        <button type="button" class="btn" id="apOpenExt" style="height:30px;font-size:12px;margin-left:auto;">Open on Animetsu &rarr;</button>
       </div>
+      <div style="position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;border:1px solid var(--border-3);">
+        <iframe id="apFrame" src="" allowfullscreen referrerpolicy="no-referrer" style="width:100%;height:100%;border:none;"></iframe>
+      </div>
+      ${item.desc ? `<div style="font-size:12px;color:var(--text-muted);line-height:1.45;">${ctx.escapeHtml(item.desc)}</div>` : ''}
     `, (card) => {
-      card.querySelector('#mClose').onclick = ctx.closeModal;
-      card.querySelector('#mCancel').onclick = ctx.closeModal;
-      card.querySelector('#mAdd').onclick = async () => {
-        const name = card.querySelector('#apName').value.trim();
-        const url = card.querySelector('#apUrl').value.trim();
-        const description = card.querySelector('#apDesc').value.trim();
-        if (!name || !/^https?:\/\//i.test(url)) return ctx.showToast('Valid http/https URL required');
-        customProviders.push({ id: 'custom-' + Date.now(), name, url, description, enabled: true, order: 100, hue: Math.floor(Math.random() * 360) });
-        await fetch('/api/user/preferences', {
-          method: 'POST', credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ customAnimeProviders: customProviders })
-        });
+      card.style.maxWidth = '780px';
+      const frame = card.querySelector('#apFrame');
+      const srvSel = card.querySelector('#apServerSel');
+      const epSel = card.querySelector('#apEpSel');
+      const load = () => {
+        const list = serversFor(curEp);
+        frame.src = (list[curServerIdx] || list[0]).url;
+      };
+      load();
+      srvSel.onchange = () => { curServerIdx = Number(srvSel.value) || 0; load(); };
+      epSel.onchange = () => { curEp = Number(epSel.value) || 1; load(); };
+      card.querySelector('#apClose').onclick = ctx.closeModal;
+      card.querySelector('#apOpenExt').onclick = () => {
         ctx.closeModal();
-        mount(container, ctx);
+        ctx.openExternalUrl(`https://animetsu.site/search?q=${encodeURIComponent(item.title)}`, { title: item.title, engineOverride: 'scramjet' });
       };
     });
+  }
+
+  function renderCatalog() {
+    const heroMount = container.querySelector('#animeHeroMount');
+    const rowsMount = container.querySelector('#animeRowsMount');
+    const allItems = [];
+
+    if (searchResults) {
+      if (heroMount) heroMount.innerHTML = '';
+      rowsMount.innerHTML = `
+        <h2 style="margin:0 0 10px;font-size:16px;font-weight:800;color:var(--bright-text);">Search Results (${searchResults.length})</h2>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:14px;">
+          ${searchResults.map((it, idx) => `
+            <div class="surface-card spot" data-ani-pick="s:${idx}" style="padding:8px;cursor:pointer;">
+              <img src="${ctx.escapeHtml(it.poster)}" alt="" loading="lazy" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;background:#111;" />
+              <div style="font-size:13px;font-weight:700;color:var(--bright-text);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(it.title)}</div>
+              <div style="font-size:11px;color:#fb923c;">${it.score ? `★ ${it.score}` : ''} ${it.episodes ? `• ${it.episodes} eps` : ''}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      rowsMount.querySelectorAll('[data-ani-pick]').forEach((el) => {
+        el.onclick = () => {
+          const [, i] = el.dataset.aniPick.split(':');
+          openAnimePlayer(searchResults[Number(i)]);
+        };
+      });
+      return;
+    }
+
+    const hero = catalog.trending[0];
+    if (hero && heroMount) {
+      heroMount.innerHTML = `
+        <div style="position:relative;border-radius:18px;overflow:hidden;min-height:230px;display:flex;align-items:flex-end;padding:22px;background:#0e0e14;border:1px solid rgba(244,117,33,0.28);">
+          <img src="${ctx.escapeHtml(hero.banner || hero.poster)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.42;" />
+          <div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,8,12,0.95) 20%,rgba(8,8,12,0.55) 65%,rgba(8,8,12,0.25) 100%);"></div>
+          <div style="position:relative;z-index:1;max-width:560px;display:flex;flex-direction:column;gap:8px;">
+            <span style="font-size:11px;font-weight:800;color:#fb923c;letter-spacing:0.06em;text-transform:uppercase;">#1 Trending Anime</span>
+            <h2 style="margin:0;font-size:26px;font-weight:900;color:#fff;letter-spacing:-0.02em;">${ctx.escapeHtml(hero.title)}</h2>
+            <div style="font-size:12.5px;color:#cbd5e1;line-height:1.45;">${ctx.escapeHtml(hero.desc || '')}</div>
+            <div style="display:flex;gap:8px;margin-top:4px;">
+              <button type="button" class="btn btn-accent" id="animeHeroWatch" style="background:#f47521;border-color:#f47521;color:#fff;font-weight:700;">▶ Watch Now</button>
+            </div>
+          </div>
+        </div>
+      `;
+      heroMount.querySelector('#animeHeroWatch').onclick = () => openAnimePlayer(hero);
+    }
+
+    const rows = [
+      { key: 'trending', title: 'Trending Now', items: catalog.trending },
+      { key: 'popular', title: 'Popular This Season', items: catalog.popular },
+      { key: 'topRated', title: 'Top Rated', items: catalog.topRated }
+    ];
+    rowsMount.innerHTML = rows.filter((r) => r.items?.length).map((row) => `
+      <div style="margin-bottom:18px;">
+        <h3 style="margin:0 0 10px;font-size:15.5px;font-weight:800;color:var(--bright-text);">${row.title}</h3>
+        <div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;">
+          ${row.items.map((it, idx) => `
+            <div class="surface-card spot" data-row="${row.key}" data-idx="${idx}" style="width:152px;flex-shrink:0;padding:8px;cursor:pointer;">
+              <img src="${ctx.escapeHtml(it.poster)}" alt="" loading="lazy" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;background:#111;" />
+              <div style="font-size:12.5px;font-weight:700;color:var(--bright-text);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(it.title)}</div>
+              <div style="font-size:11px;color:#fb923c;">${it.score ? `★ ${it.score}` : ''} ${it.episodes ? `• ${it.episodes} eps` : ''}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `).join('');
+
+    rowsMount.querySelectorAll('[data-row]').forEach((el) => {
+      el.onclick = () => {
+        const list = catalog[el.dataset.row] || [];
+        const item = list[Number(el.dataset.idx)];
+        if (item) openAnimePlayer(item);
+      };
+    });
+  }
+
+  container.querySelector('#animeSearchForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = container.querySelector('#animeSearchInput')?.value.trim();
+    if (!q) return;
+    container.querySelector('#animeClearSearchBtn').style.display = 'inline-flex';
+    const r = await fetch(`/api/catalog/anime?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' }).then((x) => x.json()).catch(() => null);
+    searchResults = Array.isArray(r?.results) ? r.results : [];
+    renderCatalog();
+  });
+  container.querySelector('#animeClearSearchBtn')?.addEventListener('click', () => {
+    searchResults = null;
+    container.querySelector('#animeSearchInput').value = '';
+    container.querySelector('#animeClearSearchBtn').style.display = 'none';
+    renderCatalog();
   });
 
-  // Reachability checks -> live status pill on each banner
-  container.querySelectorAll('[data-check-url]').forEach(async (el) => {
-    const dot = el.querySelector('.prov-status-dot');
-    const txt = el.querySelector('.prov-status-text');
-    try {
-      const r = await fetch(`/api/anime/check?url=${encodeURIComponent(el.dataset.checkUrl)}`, { credentials: 'same-origin' });
-      const j = await r.json();
-      if (dot) dot.className = `prov-status-dot ${j.reachable ? 'ok' : 'warn'}`;
-      if (txt) txt.textContent = j.reachable ? 'live' : 'unverified';
-    } catch {
-      if (dot) dot.className = 'prov-status-dot warn';
-      if (txt) txt.textContent = 'unverified';
+  try {
+    const r = await fetch('/api/catalog/anime', { credentials: 'same-origin' }).then((x) => x.json());
+    if (r && r.ok) {
+      catalog = { trending: r.trending || [], popular: r.popular || [], topRated: r.topRated || [] };
+      renderCatalog();
     }
-  });
+  } catch {
+    container.querySelector('#animeRowsMount').innerHTML = '';
+  }
 }

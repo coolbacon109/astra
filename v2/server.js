@@ -6449,12 +6449,156 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 401, { ok: false, error: 'login required' });
     }
     const q = (reqUrl.searchParams.get('q') || '').trim() || 'top hits 2025';
-    const src = String(reqUrl.searchParams.get('source') || 'ytmusic').trim().toLowerCase();
+    const src = String(reqUrl.searchParams.get('source') || 'all').trim().toLowerCase();
     try {
+      if (src === 'all') {
+        const [ytRes, scRes] = await Promise.all([
+          fetchYouTubeSearch(q, 16, false, 'ytmusic').catch(() => []),
+          (async () => {
+            const cid = await getSoundCloudClientId();
+            if (!cid) return [];
+            const sr = await fetch(`https://api-v2.soundcloud.com/search/tracks?q=${encodeURIComponent(q)}&limit=10&client_id=${encodeURIComponent(cid)}`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json()).catch(() => null);
+            const items = Array.isArray(sr?.collection) ? sr.collection : [];
+            return items.filter((tr) => tr && tr.id && tr.title).map((tr) => ({
+              id: `sc:${tr.id}`,
+              title: String(tr.title || ''),
+              artist: String(tr.user?.username || 'SoundCloud'),
+              durationSec: Math.round((tr.duration || 0) / 1000),
+              thumbnail: String(tr.artwork_url || tr.user?.avatar_url || '').replace('-large.', '-t500x500.'),
+              source: 'soundcloud'
+            }));
+          })()
+        ]);
+        const merged = [];
+        const maxLen = Math.max(ytRes.length, scRes.length);
+        for (let i = 0; i < maxLen; i++) {
+          if (ytRes[i]) merged.push({ ...ytRes[i], source: ytRes[i].source || 'ytmusic' });
+          if (scRes[i]) merged.push(scRes[i]);
+        }
+        return sendJson(res, 200, { ok: true, query: q, source: src, results: merged.slice(0, 26) });
+      }
       const results = await fetchYouTubeSearch(q, 24, false, src);
       return sendJson(res, 200, { ok: true, query: q, source: src, results });
     } catch (e) {
       return sendJson(res, 502, { ok: false, error: e.message || 'music search failed', results: [] });
+    }
+  }
+
+  if (pathname === '/api/catalog/anime') {
+    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
+    const q = (reqUrl.searchParams.get('q') || '').trim();
+    const cacheKey = q ? `q:${q.toLowerCase()}` : 'home';
+    global.__astraAnimeCatalogCache = global.__astraAnimeCatalogCache || new Map();
+    const hit = global.__astraAnimeCatalogCache.get(cacheKey);
+    if (hit && Date.now() - hit.ts < 15 * 60 * 1000) {
+      return sendJson(res, 200, hit.data);
+    }
+    try {
+      const gql = q
+        ? `query ($search: String) {
+            Page(page: 1, perPage: 24) {
+              media(search: $search, type: ANIME, sort: POPULARITY_DESC, isAdult: false) {
+                id idMal title { romaji english } description(asHtml: false)
+                coverImage { large extraLarge } bannerImage averageScore episodes seasonYear genres
+              }
+            }
+          }`
+        : `query {
+            trending: Page(page: 1, perPage: 16) {
+              media(type: ANIME, sort: TRENDING_DESC, isAdult: false) {
+                id idMal title { romaji english } description(asHtml: false)
+                coverImage { large extraLarge } bannerImage averageScore episodes seasonYear genres
+              }
+            }
+            popular: Page(page: 1, perPage: 16) {
+              media(type: ANIME, sort: POPULARITY_DESC, isAdult: false) {
+                id idMal title { romaji english } description(asHtml: false)
+                coverImage { large extraLarge } bannerImage averageScore episodes seasonYear genres
+              }
+            }
+            topRated: Page(page: 1, perPage: 16) {
+              media(type: ANIME, sort: SCORE_DESC, isAdult: false) {
+                id idMal title { romaji english } description(asHtml: false)
+                coverImage { large extraLarge } bannerImage averageScore episodes seasonYear genres
+              }
+            }
+          }`;
+      const ar = await fetch('https://graphql.anilist.co', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ query: gql, variables: q ? { search: q } : {} }),
+        signal: AbortSignal.timeout(7000)
+      });
+      const aj = await ar.json();
+      const mapItem = (m) => ({
+        id: m.id,
+        malId: m.idMal || null,
+        title: m.title?.english || m.title?.romaji || 'Anime',
+        romaji: m.title?.romaji || '',
+        desc: String(m.description || '').replace(/<[^>]+>/g, '').slice(0, 260),
+        poster: m.coverImage?.extraLarge || m.coverImage?.large || '',
+        banner: m.bannerImage || m.coverImage?.extraLarge || '',
+        score: m.averageScore ? (m.averageScore / 10).toFixed(1) : null,
+        episodes: m.episodes || 12,
+        year: m.seasonYear || '',
+        genres: Array.isArray(m.genres) ? m.genres.slice(0, 3) : []
+      });
+      const payload = q
+        ? { ok: true, query: q, results: (aj?.data?.Page?.media || []).map(mapItem) }
+        : {
+            ok: true,
+            trending: (aj?.data?.trending?.media || []).map(mapItem),
+            popular: (aj?.data?.popular?.media || []).map(mapItem),
+            topRated: (aj?.data?.topRated?.media || []).map(mapItem)
+          };
+      global.__astraAnimeCatalogCache.set(cacheKey, { ts: Date.now(), data: payload });
+      return sendJson(res, 200, payload);
+    } catch (e) {
+      return sendJson(res, 502, { ok: false, error: e.message || 'Anime catalog failed' });
+    }
+  }
+
+  if (pathname === '/api/catalog/movies') {
+    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
+    const q = (reqUrl.searchParams.get('q') || '').trim();
+    const cacheKey = q ? `q:${q.toLowerCase()}` : 'home';
+    global.__astraMoviesCatalogCache = global.__astraMoviesCatalogCache || new Map();
+    const hit = global.__astraMoviesCatalogCache.get(cacheKey);
+    if (hit && Date.now() - hit.ts < 15 * 60 * 1000) {
+      return sendJson(res, 200, hit.data);
+    }
+    try {
+      const fetchImdbSearch = async (term) => {
+        const r = await fetch(`https://imdb.iamidiotareyoutoo.com/search?q=${encodeURIComponent(term)}`, { signal: AbortSignal.timeout(6000) });
+        const j = await r.json().catch(() => null);
+        const list = Array.isArray(j?.description) ? j.description : [];
+        return list.filter((x) => x && x['#IMDB_ID'] && x['#IMG_POSTER']).map((x) => ({
+          id: x['#IMDB_ID'],
+          imdbId: x['#IMDB_ID'],
+          title: x['#TITLE'] || 'Movie',
+          year: x['#YEAR'] || '',
+          actors: x['#ACTORS'] || '',
+          poster: x['#IMG_POSTER'] || '',
+          banner: x['#IMG_POSTER'] || '',
+          rank: x['#RANK'] || null
+        }));
+      };
+      if (q) {
+        const results = await fetchImdbSearch(q);
+        const payload = { ok: true, query: q, results };
+        global.__astraMoviesCatalogCache.set(cacheKey, { ts: Date.now(), data: payload });
+        return sendJson(res, 200, payload);
+      }
+      const [trending, action, scifi] = await Promise.all([
+        fetchImdbSearch('2025'),
+        fetchImdbSearch('spider man'),
+        fetchImdbSearch('interstellar')
+      ]);
+      const payload = { ok: true, trending, action, scifi };
+      global.__astraMoviesCatalogCache.set(cacheKey, { ts: Date.now(), data: payload });
+      return sendJson(res, 200, payload);
+    } catch (e) {
+      return sendJson(res, 502, { ok: false, error: e.message || 'Movies catalog failed' });
     }
   }
 

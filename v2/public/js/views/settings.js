@@ -18,6 +18,7 @@ const THEMES = [
 ];
 
 const WALLPAPERS = [
+  { id: 'webgl-fluid', label: 'WebGL Fluid (Interactive)' },
   { id: 'aether-silk', label: 'Aether Silk (60fps)' },
   { id: 'aurora-borealis', label: 'Aurora Borealis (60fps)' },
   { id: 'crimson-horizon', label: 'Crimson Horizon (60fps)' },
