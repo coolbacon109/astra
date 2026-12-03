@@ -220,6 +220,20 @@ audioEl.addEventListener('ended', () => {
 
 audioEl.addEventListener('error', () => {
   if (!currentTrack || playbackStatus === 'stopped') return;
+  if (!currentTrack._retriedSc && (currentTrack.title || currentTrack.artist)) {
+    currentTrack._retriedSc = true;
+    playbackStatus = 'loading';
+    const params = new URLSearchParams({
+      title: currentTrack.title || '',
+      artist: currentTrack.artist || '',
+      force: '1',
+      prefer: 'sc'
+    });
+    audioEl.src = `/api/music/audio/${encodeURIComponent(currentTrack.id)}?${params.toString()}`;
+    audioEl.play().catch(() => {});
+    emit();
+    return;
+  }
   playbackStatus = 'error';
   emit();
 });

@@ -219,8 +219,14 @@ async function resolveMusicAudioStreamUrl(videoId, forceRefresh = false, meta = 
       }
     }
   } else {
+    if (meta.prefer === 'sc' && (meta.title || meta.artist)) {
+      const cid = await getSoundCloudClientId();
+      const q = `${meta.title || ''} ${meta.artist || ''}`.trim();
+      entry = await resolveSoundCloudStreamByQuery(q, cid);
+    }
+
     // Tier 1: @distube/ytdl-core HTTP 206 stream (primary Achroma method)
-    try {
+    if (!entry) try {
       const ytdl = await getYtdlInstance();
       const info = await ytdl.getInfo(`https://www.youtube.com/watch?v=${cleanId}`);
       const audioFmts = (info.formats || []).filter((f) => f && f.hasAudio && !f.hasVideo && f.url);
@@ -6025,11 +6031,12 @@ const server = http.createServer(async (req, res) => {
     const isPrepare = reqUrl.searchParams.get('prepare') === '1';
     const meta = {
       title: reqUrl.searchParams.get('title') || '',
-      artist: reqUrl.searchParams.get('artist') || ''
+      artist: reqUrl.searchParams.get('artist') || '',
+      prefer: reqUrl.searchParams.get('prefer') || ''
     };
 
     try {
-      const resolved = await resolveMusicAudioStreamUrl(trackId, false, meta);
+      const resolved = await resolveMusicAudioStreamUrl(trackId, reqUrl.searchParams.get('force') === '1', meta);
       if (isPrepare) {
         res.writeHead(204, { 'Cache-Control': 'no-store' });
         return res.end();

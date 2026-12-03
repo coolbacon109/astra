@@ -13,8 +13,20 @@ const STEP_NAMES = ['Welcome', 'Sign in', 'Play'];
 
 const CLOUD_PLAYERS = {
   easyfun: { label: 'Roblox (EasyFun)', url: 'https://www.easyfun.gg/games/roblox.html' },
-  nowgg: { label: 'Roblox (Now.gg)', url: 'https://now.gg/apps/roblox-corporation/5349/roblox.html' }
+  nowgg: { label: 'Roblox (Now.gg)', url: 'https://now.gg/apps/roblox-corporation/5349/roblox.html' },
+  cloudmoon: { label: 'Roblox (CloudMoon)', url: 'https://web.cloudmoonapp.com/game/com.roblox.client/' }
 };
+
+function isWebRtcAvailable() {
+  try {
+    if (typeof window.RTCPeerConnection !== 'function') return false;
+    const pc = new window.RTCPeerConnection();
+    pc.close();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const QUICK_LINKS = [
   { label: 'Games', url: 'https://www.roblox.com/games' },
@@ -70,9 +82,16 @@ export async function mount(container, ctx) {
             : 'Open Roblox via Scramjet, or sign in to sync your Roblox session across tabs and devices.'}</p>
           <div class="rbx-row">
             <button type="button" class="rbx-cta" id="rbxReturnPlayBtn">Open Roblox</button>
-            <button type="button" class="rbx-ghost" id="rbxReturnEasyBtn">Cloud Play (EasyFun)</button>
-            <button type="button" class="rbx-ghost" id="rbxReturnNowBtn">Cloud Play (Now.gg)</button>
+            <button type="button" class="rbx-ghost" id="rbxReturnEasyBtn">EasyFun</button>
+            <button type="button" class="rbx-ghost" id="rbxReturnNowBtn">Now.gg</button>
+            <button type="button" class="rbx-ghost" id="rbxReturnMoonBtn">CloudMoon</button>
           </div>
+          ${!isWebRtcAvailable() ? `
+            <div style="width:100%;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);font-size:12px;color:#fde68a;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <span>WebRTC is disabled on this browser (cloud streams like Now.gg/EasyFun need WebRTC). Use <strong>PC Viewer</strong> (pure WebSocket, zero WebRTC) instead.</span>
+              <button type="button" class="btn btn-accent" id="rbxGoPcBtn" style="height:26px;padding:0 10px;font-size:11.5px;">Open PC Viewer</button>
+            </div>
+          ` : ''}
           <div class="rbx-chips">
             ${QUICK_LINKS.map((q) => `<button type="button" class="rbx-chip link" data-rbx-quick="${ctx.escapeHtml(q.url)}">${ctx.escapeHtml(q.label)}</button>`).join('')}
           </div>
@@ -91,9 +110,16 @@ export async function mount(container, ctx) {
         <div class="rbx-row">
           <button type="button" class="rbx-cta" id="rbxStartBtn">${name ? 'Continue to Play' : 'Sign in to Sync'}</button>
           <button type="button" class="rbx-ghost" id="rbxQuickCloudBtn">Open Roblox</button>
-          <button type="button" class="rbx-ghost" id="rbxStep1EasyBtn">Cloud Play (EasyFun)</button>
-          <button type="button" class="rbx-ghost" id="rbxStep1NowBtn">Cloud Play (Now.gg)</button>
+          <button type="button" class="rbx-ghost" id="rbxStep1EasyBtn">EasyFun</button>
+          <button type="button" class="rbx-ghost" id="rbxStep1NowBtn">Now.gg</button>
+          <button type="button" class="rbx-ghost" id="rbxStep1MoonBtn">CloudMoon</button>
         </div>
+        ${!isWebRtcAvailable() ? `
+          <div style="width:100%;margin-top:8px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);font-size:12px;color:#fde68a;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <span>WebRTC is disabled on this browser. Stream Roblox from your home PC with <strong>PC Viewer</strong> (pure WebSocket, no WebRTC needed).</span>
+            <button type="button" class="btn btn-accent" id="rbxStep1PcBtn" style="height:26px;padding:0 10px;font-size:11.5px;">Open PC Viewer</button>
+          </div>
+        ` : ''}
       `;
     }
     if (state.step === 2) {
@@ -216,7 +242,7 @@ export async function mount(container, ctx) {
       try { await syncRobloxSession({ force: true }); } catch {}
     }
 
-    if (mode === 'easyfun' || mode === 'nowgg') {
+    if (mode === 'easyfun' || mode === 'nowgg' || mode === 'cloudmoon') {
       const target = CLOUD_PLAYERS[mode] || CLOUD_PLAYERS.easyfun;
       ctx.openExternalUrl(target.url, { title: target.label, engineOverride: 'scramjet' });
       return;
@@ -431,6 +457,10 @@ export async function mount(container, ctx) {
     if (step1EasyBtn) step1EasyBtn.onclick = () => openEngine(null, 'easyfun');
     const step1NowBtn = container.querySelector('#rbxStep1NowBtn');
     if (step1NowBtn) step1NowBtn.onclick = () => openEngine(null, 'nowgg');
+    const step1MoonBtn = container.querySelector('#rbxStep1MoonBtn');
+    if (step1MoonBtn) step1MoonBtn.onclick = () => openEngine(null, 'cloudmoon');
+    const step1PcBtn = container.querySelector('#rbxStep1PcBtn');
+    if (step1PcBtn) step1PcBtn.onclick = () => ctx.navigateRoute('/pc');
 
     const helpBtn = container.querySelector('#rbxHelpBtn');
     if (helpBtn) helpBtn.onclick = helpModal;
@@ -447,6 +477,10 @@ export async function mount(container, ctx) {
     if (returnEasyBtn) returnEasyBtn.onclick = () => openEngine(null, 'easyfun');
     const returnNowBtn = container.querySelector('#rbxReturnNowBtn');
     if (returnNowBtn) returnNowBtn.onclick = () => openEngine(null, 'nowgg');
+    const returnMoonBtn = container.querySelector('#rbxReturnMoonBtn');
+    if (returnMoonBtn) returnMoonBtn.onclick = () => openEngine(null, 'cloudmoon');
+    const goPcBtn = container.querySelector('#rbxGoPcBtn');
+    if (goPcBtn) goPcBtn.onclick = () => ctx.navigateRoute('/pc');
     const returnSigninBtn = container.querySelector('#rbxReturnSigninBtn');
     if (returnSigninBtn) returnSigninBtn.onclick = () => { state.returning = false; state.step = 2; render(); };
     const returnSignOutBtn = container.querySelector('#rbxReturnSignOutBtn');
