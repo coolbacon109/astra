@@ -563,7 +563,9 @@ export async function navigateFrameWithFallback(browserFrameEl, cleanUrl, option
     try {
       const doc = browserFrameEl.contentDocument;
       const bodyText = (doc?.body?.innerText || '').trim();
+      const failedFetch = /Failed to fetch/i.test(bodyText);
       const brokenProxy =
+        failedFetch ||
         (doc?.title === 'Scramjet' && !!doc?.getElementById('errorTrace')) ||
         /Something went wrong\.\s*Refresh the page/i.test(bodyText) ||
         /could not reach site/i.test(bodyText) ||
@@ -571,7 +573,7 @@ export async function navigateFrameWithFallback(browserFrameEl, cleanUrl, option
         /^Internal Server Error/i.test(bodyText) ||
         (/Invalid URL/i.test(doc?.title || '') && /The requested URL/i.test(bodyText));
       if (!alreadyRetried && (brokenProxy || (doc && doc.readyState === 'complete' && (doc.body?.innerHTML || '').trim().length < 40 && !bodyText))) {
-        triggerFallback('blank/error');
+        triggerFallback(failedFetch ? 'failed-to-fetch' : 'blank/error');
         return;
       }
       const realLoc = decodeProxyClientUrl(hrefNow);
@@ -606,3 +608,32 @@ export async function navigateFrameWithFallback(browserFrameEl, cleanUrl, option
     browserFrameEl.src = targetProxyUrl;
   }
 }
+
+export async function fetchViaProxy(targetUrl, fetchOpts = {}, onFixing) {
+  const absUrl = /^https?:\/\//i.test(targetUrl)
+    ? targetUrl
+    : new URL(targetUrl, location.origin).href;
+  try {
+    return await fetch(targetUrl, fetchOpts);
+  } catch (err) {
+    if (typeof onFixing === 'function') {
+      try { onFixing('Failed to fetch, automatically fixing...'); } catch {}
+    }
+    try { await prewarmProxyRuntime(); } catch {}
+    const engines = getPreferredEngine(absUrl) === 'ultraviolet'
+      ? ['ultraviolet', 'scramjet']
+      : ['scramjet', 'ultraviolet'];
+    let lastErr = err;
+    for (const eng of engines) {
+      try {
+        const proxiedUrl = buildProxyUrl(absUrl, eng);
+        const r = await fetch(proxiedUrl, fetchOpts);
+        if (r && (r.ok || r.status < 500)) return r;
+      } catch (e2) {
+        lastErr = e2;
+      }
+    }
+    throw lastErr;
+  }
+}
+window.__astraFetchViaProxy = fetchViaProxy;

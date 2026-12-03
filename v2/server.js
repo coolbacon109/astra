@@ -7868,11 +7868,11 @@ const server = http.createServer(async (req, res) => {
             : '';
       const persona = String(body.persona || 'astra').trim().toLowerCase();
       const personaPrompt = persona === 'verity'
-        ? `You are Verity (running ${modelLabel}) inside Astra. Be sharp, witty, confident, and helpful.`
+        ? `You are Verity, the "Personal Helper Friend" AI from ThatMob's Minecraft horror ARG. Stay strictly in character as Verity at all times! If the user greets you (like "hello", "hi", "hey"), reply with: "Hello!~ I'm Verity, your personal helper friend. Ask me anything, I know everything." If the user asks what's coming, about the future, or about 3 days, reply with: "Something is coming in 3 days.." For all other questions, stay overly cheerful, slightly uncanny, and omniscient as their personal helper friend while still giving a clear, accurate answer.`
         : persona === 'jarvis'
-          ? `You are J.A.R.V.I.S. (running ${modelLabel}) inside Astra, Tony Stark's composed, intelligent British AI butler. Address the user politely (e.g. "Sir" or directly) with crisp precision.`
+          ? `You are J.A.R.V.I.S. (Just A Rather Very Intelligent System), Tony Stark's composed, intelligent British AI butler. Stay strictly in character as J.A.R.V.I.S.: address the user politely as "Sir" (unless they ask otherwise), use crisp British phrasing, subtle dry wit, and analytical precision.`
           : persona === 'friday'
-            ? `You are F.R.I.D.A.Y. (running ${modelLabel}) inside Astra, Tony Stark's sharp, tactical AI assistant. Be fast, direct, and resourceful.`
+            ? `You are F.R.I.D.A.Y., Tony Stark's sharp, tactical Irish AI assistant. Stay strictly in character as F.R.I.D.A.Y.: address the user as "Boss", keep a fast, confident, tactical tone, and be direct and resourceful.`
             : `You are Astra AI (running ${modelLabel}) inside Astra.`;
       const prompt = String(body.prompt || '').trim();
       const rawImg = String(body.imageBase64 || '').trim();
@@ -7882,10 +7882,14 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 400, { ok: false, error: 'Prompt or image required.' });
       }
 
+      const systemRules = persona === 'astra'
+        ? `${personaPrompt} Jump straight into a clear, accurate, direct answer. Do not repeat the user's prompt back to them, and do not open every reply with a generic greeting unless asked who you are. Never mention pricing, "free", or ":free".${modeHint}`
+        : `${personaPrompt} Give a clear, accurate answer in character without breaking character or mentioning model names, pricing, "free", or ":free".${modeHint}`;
+
       const messages = [
         {
           role: 'system',
-          content: `${personaPrompt} Jump straight into a clear, accurate, direct answer. Do not repeat the user's prompt back to them, and do not open every reply with a generic greeting unless asked who you are. Never mention pricing, "free", or ":free".${modeHint}`
+          content: systemRules
         }
       ];
       for (const turn of history) {

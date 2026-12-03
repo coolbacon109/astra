@@ -3,14 +3,16 @@ const AI_MODEL_STORAGE = 'astra.ai.model';
 const AI_MODE_STORAGE = 'astra.ai.mode';
 const AI_PERSONA_STORAGE = 'astra.ai.persona';
 
-const VERITY_ICON_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#111827" stroke="#38bdf8" stroke-width="1.8"/><path d="M12 5 Q12 12 19 12 Q12 12 12 19 Q12 12 5 12 Q12 12 12 5 Z" fill="#38bdf8"/></svg>`;
-const IRONMAN_MASK_SVG = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M6 4h12l2 5-1.5 9.5L12 22l-6.5-3.5L4 9l2-5Z" fill="#b91c1c" stroke="#facc15" stroke-width="1.3" stroke-linejoin="round"/><path d="M8.5 5.5h7l1 4.5-1.5 7.5-3 1.5-3-1.5L7.5 10l1-4.5Z" fill="#eab308"/><path d="M7.5 10.5h3.5l-.6 1.5H7.8l-.3-1.5Zm9 0H13l.6 1.5h2.6l.3-1.5Z" fill="#67e8f9"/><path d="M10 15.5h4" stroke="#991b1b" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+const VERITY_ICON_SVG = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><defs><radialGradient id="verityGrad" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#facc15"/><stop offset="100%" stop-color="#ca8a04"/></radialGradient></defs><circle cx="12" cy="12" r="10.5" fill="url(#verityGrad)" stroke="#a16207" stroke-width="1"/><ellipse cx="8.8" cy="9.6" rx="1.25" ry="1.95" fill="#09090b"/><ellipse cx="15.2" cy="9.6" rx="1.25" ry="1.95" fill="#09090b"/><path d="M7.6 14.3 Q12 18.2 16.4 14.3" stroke="#09090b" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>`;
+const JARVIS_MASK_SVG = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M6.2 3.2 L17.8 3.2 L20.4 8.8 L18.9 18.2 L12 22 L5.1 18.2 L3.6 8.8 Z" fill="#b91c1c" stroke="#7f1d1d" stroke-width="1"/><path d="M8.1 4.6 L15.9 4.6 L17.4 9.2 L16.2 17.2 L12 19.6 L7.8 17.2 L6.6 9.2 Z" fill="#facc15" stroke="#ca8a04" stroke-width="0.7"/><path d="M9.6 4.6 L10.6 7.5 L13.4 7.5 L14.4 4.6" fill="#991b1b"/><path d="M7.1 9.8 L11 10.6 L10.3 12.1 L7.4 11.4 Z" fill="#67e8f9" stroke="#0284c7" stroke-width="0.6"/><path d="M16.9 9.8 L13 10.6 L13.7 12.1 L16.6 11.4 Z" fill="#67e8f9" stroke="#0284c7" stroke-width="0.6"/><path d="M9.4 15.8 L14.6 15.8" stroke="#991b1b" stroke-width="1.4" stroke-linecap="round"/><path d="M8.8 17.4 L15.2 17.4" stroke="#b91c1c" stroke-width="0.9" stroke-linecap="round"/></svg>`;
+const FRIDAY_MASK_SVG = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M6.2 3.2 L17.8 3.2 L20.4 8.8 L18.9 18.2 L12 22 L5.1 18.2 L3.6 8.8 Z" fill="#334155" stroke="#0f172a" stroke-width="1"/><path d="M8.1 4.6 L15.9 4.6 L17.4 9.2 L16.2 17.2 L12 19.6 L7.8 17.2 L6.6 9.2 Z" fill="#b91c1c" stroke="#7f1d1d" stroke-width="0.7"/><path d="M9.6 4.6 L10.8 7.6 L13.2 7.6 L14.4 4.6" fill="#cbd5e1"/><path d="M7.1 9.8 L11 10.6 L10.3 12.1 L7.4 11.4 Z" fill="#38bdf8" stroke="#e0f2fe" stroke-width="0.6"/><path d="M16.9 9.8 L13 10.6 L13.7 12.1 L16.6 11.4 Z" fill="#38bdf8" stroke="#e0f2fe" stroke-width="0.6"/><path d="M9.5 15.9 L14.5 15.9" stroke="#e2e8f0" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+const ASTRA_ICON_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#181822" stroke="var(--accent)" stroke-width="1.5"/><path d="M12 5 Q12 12 19 12 Q12 12 12 19 Q12 12 5 12 Q12 12 12 5 Z" fill="var(--accent)"/></svg>`;
 
 const PERSONAS = [
-  { id: 'astra', label: 'Astra AI', hero: 'Welcome to Astra AI.', cursorHtml: '' },
-  { id: 'verity', label: 'Verity', hero: 'How can Verity help?', cursorHtml: VERITY_ICON_SVG },
-  { id: 'jarvis', label: 'Jarvis', hero: 'J.A.R.V.I.S. at your service.', cursorHtml: IRONMAN_MASK_SVG },
-  { id: 'friday', label: 'Friday', hero: 'F.R.I.D.A.Y. online.', cursorHtml: IRONMAN_MASK_SVG }
+  { id: 'astra', label: 'Astra AI', desc: 'Default smart assistant', hero: 'Welcome to Astra AI.', icon: ASTRA_ICON_SVG, cursorHtml: '' },
+  { id: 'verity', label: 'Verity', desc: 'Personal Helper Friend', hero: "Hello!~ I'm Verity.", icon: VERITY_ICON_SVG, cursorHtml: VERITY_ICON_SVG },
+  { id: 'jarvis', label: 'Jarvis', desc: 'Stark British AI butler', hero: 'J.A.R.V.I.S. at your service.', icon: JARVIS_MASK_SVG, cursorHtml: JARVIS_MASK_SVG },
+  { id: 'friday', label: 'Friday', desc: 'Tactical Stark AI', hero: 'F.R.I.D.A.Y. online, Boss.', icon: FRIDAY_MASK_SVG, cursorHtml: FRIDAY_MASK_SVG }
 ];
 
 const LOGO_NVIDIA = `<img src="/assets/ai/nvidia.png" alt="NVIDIA" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
@@ -92,8 +94,8 @@ export async function mount(container, ctx) {
     <div style="display:flex;margin:-16px -20px;height:calc(100% + 32px);min-height:0;overflow:hidden;">
       <aside id="aiSidebar" style="width:248px;flex-shrink:0;border-right:1px solid var(--border-4);background:color-mix(in srgb,var(--bg-1-base) 86%,transparent);display:flex;flex-direction:column;padding:12px 10px;gap:10px;">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 6px;">
-          <div style="display:flex;align-items:center;gap:7px;font-size:14px;font-weight:800;color:var(--bright-text);">
-            ${STAR_SVG}<span>Astra AI</span>
+          <div id="aiSidebarBrand" style="display:flex;align-items:center;gap:7px;font-size:14px;font-weight:800;color:var(--bright-text);">
+            <span id="aiSidebarBrandIcon" style="display:inline-flex;align-items:center;">${STAR_SVG}</span><span id="aiSidebarBrandLabel">Astra AI</span>
           </div>
           <button type="button" class="tb-icon-btn" id="aiNewChatBtn" title="New Chat" style="width:28px;height:28px;">${EDIT_SVG}</button>
         </div>
@@ -162,7 +164,9 @@ export async function mount(container, ctx) {
             <button type="button" class="tb-icon-btn" id="aiAttachRm">${CLOSE_SVG}</button>
           </div>
 
-          <div id="aiModelMenu" style="display:none;position:absolute;right:52px;bottom:88px;z-index:30;width:270px;padding:6px;border-radius:14px;background:#141419;border:1px solid var(--border-2);box-shadow:0 16px 40px rgba(0,0,0,0.75);flex-direction:column;gap:2px;"></div>
+          <div id="aiPersonaMenu" class="astra-dd-menu" style="display:none;left:0;width:232px;"></div>
+          <div id="aiModeMenu" class="astra-dd-menu" style="display:none;left:96px;width:190px;"></div>
+          <div id="aiModelMenu" class="astra-dd-menu" style="display:none;right:52px;width:270px;"></div>
 
           <form id="aiForm" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px 8px 14px;border-radius:20px;background:#16161b;border:1px solid var(--border-3);box-shadow:0 8px 28px rgba(0,0,0,0.45);">
             <input type="file" id="aiFileInput" accept="image/*" style="display:none;" />
@@ -171,15 +175,18 @@ export async function mount(container, ctx) {
               <div style="display:flex;align-items:center;gap:6px;">
                 <button type="button" class="tb-icon-btn" id="aiAttachBtn" title="Attach image" style="width:30px;height:30px;border-radius:8px;">${PLUS_SVG}</button>
                 <button type="button" class="tb-icon-btn" id="aiQuickScreenBtn" title="Share screen" style="width:30px;height:30px;border-radius:8px;">${SCREEN_SVG}</button>
-                <select id="aiPersonaSelect" title="AI Persona" style="height:28px;padding:0 8px;border-radius:999px;border:1px solid var(--border-4);background:#202028;color:var(--bright-text);font-size:11.5px;font-weight:700;outline:none;cursor:pointer;">
-                  ${PERSONAS.map((p) => `<option value="${p.id}" ${p.id === selectedPersona ? 'selected' : ''}>${p.label}</option>`).join('')}
-                </select>
-                <select id="aiModeSelect" title="Response style" style="height:28px;padding:0 8px;border-radius:999px;border:1px solid var(--border-4);background:#202028;color:var(--text);font-size:11.5px;font-weight:600;outline:none;cursor:pointer;">
-                  ${MODES.map((m) => `<option value="${m.id}" ${m.id === selectedMode ? 'selected' : ''}>${m.label}</option>`).join('')}
-                </select>
+                <button type="button" id="aiPersonaBtn" class="astra-dd-btn" title="AI Character">
+                  <span id="aiPersonaBtnIcon" style="display:inline-flex;align-items:center;"></span>
+                  <span id="aiPersonaBtnLabel">Astra AI</span>
+                  ${CHEVRON_SVG}
+                </button>
+                <button type="button" id="aiModeBtn" class="astra-dd-btn" title="Response style">
+                  <span id="aiModeBtnLabel">Balanced</span>
+                  ${CHEVRON_SVG}
+                </button>
               </div>
               <div style="display:flex;align-items:center;gap:6px;">
-                <button type="button" id="aiModelBtn" style="height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--border-4);background:#202028;color:var(--bright-text);font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+                <button type="button" id="aiModelBtn" class="astra-dd-btn">
                   <span id="aiModelBtnLogo" style="display:inline-flex;align-items:center;">${MODELS[0].logo}</span>
                   <span id="aiModelBtnLabel">${MODELS[0].label}</span>
                   ${CHEVRON_SVG}
@@ -209,8 +216,24 @@ export async function mount(container, ctx) {
   const modelBtnLogo = container.querySelector('#aiModelBtnLogo');
   const modelBtnLabel = container.querySelector('#aiModelBtnLabel');
   const modelMenu = container.querySelector('#aiModelMenu');
-  const modeSelect = container.querySelector('#aiModeSelect');
-  const personaSelect = container.querySelector('#aiPersonaSelect');
+  const modeBtn = container.querySelector('#aiModeBtn');
+  const modeBtnLabel = container.querySelector('#aiModeBtnLabel');
+  const modeMenu = container.querySelector('#aiModeMenu');
+  const personaBtn = container.querySelector('#aiPersonaBtn');
+  const personaBtnIcon = container.querySelector('#aiPersonaBtnIcon');
+  const personaBtnLabel = container.querySelector('#aiPersonaBtnLabel');
+  const personaMenu = container.querySelector('#aiPersonaMenu');
+  let personaMenuOpen = false;
+  let modeMenuOpen = false;
+
+  const closeAllMenus = () => {
+    menuOpen = false;
+    personaMenuOpen = false;
+    modeMenuOpen = false;
+    if (modelMenu) modelMenu.style.display = 'none';
+    if (personaMenu) personaMenu.style.display = 'none';
+    if (modeMenu) modeMenu.style.display = 'none';
+  };
 
   let cursorBadge = document.getElementById('aiCursorBadge');
   if (!cursorBadge) {
@@ -219,17 +242,43 @@ export async function mount(container, ctx) {
     cursorBadge.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:9999;display:none;filter:drop-shadow(0 3px 8px rgba(0,0,0,0.65));';
     document.body.appendChild(cursorBadge);
   }
+  const getPersonaMeta = (id) => PERSONAS.find((x) => x.id === id) || PERSONAS[0];
   const syncPersonaUi = () => {
-    const p = PERSONAS.find((x) => x.id === selectedPersona) || PERSONAS[0];
+    const p = getPersonaMeta(selectedPersona);
     if (p.cursorHtml) {
       cursorBadge.innerHTML = p.cursorHtml;
       cursorBadge.style.display = 'block';
     } else {
       cursorBadge.style.display = 'none';
     }
-    const brandLbl = container.querySelector('#aiSidebar span');
+    const brandIcon = container.querySelector('#aiSidebarBrandIcon');
+    const brandLbl = container.querySelector('#aiSidebarBrandLabel');
+    if (brandIcon) brandIcon.innerHTML = p.icon || STAR_SVG;
     if (brandLbl) brandLbl.textContent = p.label;
+    if (personaBtnIcon) personaBtnIcon.innerHTML = p.icon || STAR_SVG;
+    if (personaBtnLabel) personaBtnLabel.textContent = p.label;
     if (input) input.placeholder = `Message ${p.label} (Shift+Enter for new line)`;
+    if (personaMenu) {
+      personaMenu.innerHTML = PERSONAS.map((item) => {
+        const act = item.id === selectedPersona;
+        return `<button type="button" data-pick-persona="${ctx.escapeHtml(item.id)}" class="astra-dd-item${act ? ' active' : ''}">
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,0.06);flex-shrink:0;">${item.icon}</span>
+          <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;">
+            <span style="font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:space-between;"><span>${ctx.escapeHtml(item.label)}</span>${act ? CHECK_SVG : ''}</span>
+            <span style="font-size:11px;color:#9ca3af;">${ctx.escapeHtml(item.desc)}</span>
+          </span>
+        </button>`;
+      }).join('');
+      personaMenu.querySelectorAll('[data-pick-persona]').forEach((b) => {
+        b.onclick = () => {
+          selectedPersona = b.dataset.pickPersona || 'astra';
+          try { localStorage.setItem(AI_PERSONA_STORAGE, selectedPersona); } catch {}
+          closeAllMenus();
+          syncPersonaUi();
+          renderMessages();
+        };
+      });
+    }
   };
   const onPointerMove = (e) => {
     if (cursorBadge.style.display === 'none') return;
@@ -237,13 +286,6 @@ export async function mount(container, ctx) {
   };
   window.addEventListener('pointermove', onPointerMove, { passive: true });
   syncPersonaUi();
-
-  personaSelect?.addEventListener('change', () => {
-    selectedPersona = personaSelect.value || 'astra';
-    try { localStorage.setItem(AI_PERSONA_STORAGE, selectedPersona); } catch {}
-    syncPersonaUi();
-    renderMessages();
-  });
   const usageText = container.querySelector('#aiUsageText');
   const usageBar = container.querySelector('#aiUsageBar');
   const upgradeBtn = container.querySelector('#aiUpgradeBtn');
@@ -285,20 +327,56 @@ export async function mount(container, ctx) {
   }
   syncModelUi();
 
-  modeSelect?.addEventListener('change', () => {
-    selectedMode = modeSelect.value || 'balanced';
-    try { localStorage.setItem(AI_MODE_STORAGE, selectedMode); } catch {}
-  });
+  function syncModeUi() {
+    const curMode = MODES.find((m) => m.id === selectedMode) || MODES[0];
+    if (modeBtnLabel) modeBtnLabel.textContent = curMode.label;
+    if (modeMenu) {
+      modeMenu.innerHTML = MODES.map((m) => {
+        const act = m.id === selectedMode;
+        return `<button type="button" data-pick-mode="${ctx.escapeHtml(m.id)}" class="astra-dd-item${act ? ' active' : ''}">
+          <span style="flex:1;font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:space-between;"><span>${ctx.escapeHtml(m.label)}</span>${act ? CHECK_SVG : ''}</span>
+        </button>`;
+      }).join('');
+      modeMenu.querySelectorAll('[data-pick-mode]').forEach((b) => {
+        b.onclick = () => {
+          selectedMode = b.dataset.pickMode || 'balanced';
+          try { localStorage.setItem(AI_MODE_STORAGE, selectedMode); } catch {}
+          closeAllMenus();
+          syncModeUi();
+        };
+      });
+    }
+  }
+  syncModeUi();
 
+  personaBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const next = !personaMenuOpen;
+    closeAllMenus();
+    personaMenuOpen = next;
+    if (personaMenu) personaMenu.style.display = personaMenuOpen ? 'flex' : 'none';
+  });
+  modeBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const next = !modeMenuOpen;
+    closeAllMenus();
+    modeMenuOpen = next;
+    if (modeMenu) modeMenu.style.display = modeMenuOpen ? 'flex' : 'none';
+  });
   modelBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
-    menuOpen = !menuOpen;
-    modelMenu.style.display = menuOpen ? 'flex' : 'none';
+    const next = !menuOpen;
+    closeAllMenus();
+    menuOpen = next;
+    if (modelMenu) modelMenu.style.display = menuOpen ? 'flex' : 'none';
   });
   const closeMenuOnDoc = (e) => {
-    if (menuOpen && !modelMenu.contains(e.target) && !modelBtn.contains(e.target)) {
-      menuOpen = false;
-      modelMenu.style.display = 'none';
+    if (
+      (menuOpen && !modelMenu?.contains(e.target) && !modelBtn?.contains(e.target)) ||
+      (personaMenuOpen && !personaMenu?.contains(e.target) && !personaBtn?.contains(e.target)) ||
+      (modeMenuOpen && !modeMenu?.contains(e.target) && !modeBtn?.contains(e.target))
+    ) {
+      closeAllMenus();
     }
   };
   document.addEventListener('click', closeMenuOnDoc);
@@ -380,8 +458,8 @@ export async function mount(container, ctx) {
     if (chatTitleEl) chatTitleEl.textContent = cur ? (cur.title || 'New Chat') : '';
 
     if (!msgs.length) {
-      const pMeta = PERSONAS.find((x) => x.id === selectedPersona) || PERSONAS[0];
-      msgsEl.innerHTML = `<div style="margin:auto;text-align:center;max-width:560px;padding:18px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;"><div>${pMeta.cursorHtml || STAR_SVG}</div><div style="font-size:13.5px;font-weight:700;color:var(--text-muted);">${ctx.escapeHtml(greeting)}</div><h2 style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em;color:var(--bright-text);">${ctx.escapeHtml(pMeta.hero)}</h2><div style="font-size:14px;color:var(--text-muted);">How can I help you today?</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;margin-top:10px;text-align:left;">${SUGGESTIONS.map((s) => `<button type="button" data-suggest="${ctx.escapeHtml(s.prompt)}" style="padding:12px 14px;border-radius:12px;border:1px solid var(--border-4);background:color-mix(in srgb,var(--bg-2-base) 76%,transparent);cursor:pointer;display:flex;flex-direction:column;gap:3px;"><span style="font-size:13px;font-weight:700;color:var(--bright-text);">${ctx.escapeHtml(s.title)}</span><span style="font-size:11.5px;color:var(--text-muted);line-height:1.35;">${ctx.escapeHtml(s.sub)}</span></button>`).join('')}</div></div>`;
+      const pMeta = getPersonaMeta(selectedPersona);
+      msgsEl.innerHTML = `<div style="margin:auto;text-align:center;max-width:560px;padding:18px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;"><div style="transform:scale(1.65);margin-bottom:4px;">${pMeta.icon || STAR_SVG}</div><div style="font-size:13.5px;font-weight:700;color:var(--text-muted);">${ctx.escapeHtml(greeting)}</div><h2 style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em;color:var(--bright-text);">${ctx.escapeHtml(pMeta.hero)}</h2><div style="font-size:14px;color:var(--text-muted);">${selectedPersona === 'verity' ? 'Ask me anything, I know everything.' : 'How can I help you today?'}</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;margin-top:10px;text-align:left;">${SUGGESTIONS.map((s) => `<button type="button" data-suggest="${ctx.escapeHtml(s.prompt)}" style="padding:12px 14px;border-radius:12px;border:1px solid var(--border-4);background:color-mix(in srgb,var(--bg-2-base) 76%,transparent);cursor:pointer;display:flex;flex-direction:column;gap:3px;"><span style="font-size:13px;font-weight:700;color:var(--bright-text);">${ctx.escapeHtml(s.title)}</span><span style="font-size:11.5px;color:var(--text-muted);line-height:1.35;">${ctx.escapeHtml(s.sub)}</span></button>`).join('')}</div></div>`;
       msgsEl.querySelectorAll('[data-suggest]').forEach((b) => {
         b.onclick = () => { if (input) { input.value = b.dataset.suggest; input.focus(); } };
       });
@@ -393,13 +471,16 @@ export async function mount(container, ctx) {
         return `<div style="align-self:flex-end;max-width:74%;padding:11px 16px;border-radius:20px;background:#1d1e24;color:var(--bright-text);font-size:14px;line-height:1.5;word-break:break-word;white-space:pre-wrap;">${ctx.escapeHtml(m.text)}</div>`;
       }
       const meta = getModelMeta(m.model || selectedModel);
+      const pMeta = getPersonaMeta(m.persona || selectedPersona);
+      const msgAvatar = pMeta.id !== 'astra' ? pMeta.icon : meta.logo;
+      const msgAuthor = pMeta.id !== 'astra' ? `${pMeta.label} (${meta.label})` : meta.label;
       const isLast = idx === msgs.length - 1;
       const thoughtSec = m.elapsedMs ? `Thought for ${(m.elapsedMs / 1000).toFixed(1)}s` : '';
       const reasoningTxt = Array.isArray(m.reasoning_details)
         ? m.reasoning_details.map((r) => r?.text || r?.summary || '').filter(Boolean).join('\n')
         : (typeof m.reasoning_details === 'string' ? m.reasoning_details : '');
       return `<div style="align-self:flex-start;width:100%;display:flex;align-items:flex-start;gap:12px;padding:4px 2px;color:var(--bright-text);font-size:14.2px;line-height:1.65;word-break:break-word;">
-        <div style="margin-top:4px;flex-shrink:0;" title="${ctx.escapeHtml(meta.label)}">${meta.logo}</div>
+        <div style="margin-top:4px;flex-shrink:0;" title="${ctx.escapeHtml(msgAuthor)}">${msgAvatar}</div>
         <div style="flex:1;min-width:0;">
           ${thoughtSec ? `<div style="display:inline-flex;align-items:center;gap:6px;margin-bottom:6px;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid var(--border-4);font-size:11px;color:var(--text-muted);"><span>${thoughtSec}</span></div>` : ''}
           ${reasoningTxt ? `<details style="margin-bottom:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-4);font-size:12px;color:var(--text-muted);"><summary style="cursor:pointer;font-weight:600;color:var(--text);">Thinking process</summary><div style="margin-top:6px;white-space:pre-wrap;line-height:1.45;">${ctx.escapeHtml(reasoningTxt)}</div></details>` : ''}
@@ -407,7 +488,7 @@ export async function mount(container, ctx) {
           <div style="display:flex;align-items:center;gap:6px;margin-top:8px;">
             <button type="button" class="btn" data-copy-msg="${idx}" style="height:24px;padding:0 8px;font-size:11px;gap:4px;opacity:0.8;">${COPY_SVG}<span>Copy</span></button>
             ${isLast && !busy ? `<button type="button" class="btn" data-regen-last style="height:24px;padding:0 8px;font-size:11px;gap:4px;opacity:0.8;">${REGEN_SVG}<span>Regenerate</span></button>` : ''}
-            <span style="font-size:11px;color:var(--text-muted);margin-left:2px;">${ctx.escapeHtml(meta.label)}</span>
+            <span style="font-size:11px;color:var(--text-muted);margin-left:2px;">${ctx.escapeHtml(msgAuthor)}</span>
           </div>
         </div>
       </div>`;
@@ -586,16 +667,17 @@ export async function mount(container, ctx) {
           ans.textContent = 'Thinking...';
           const frame = captureScreenFrame();
           try {
-            const r = await fetch('/api/ai/openrouter', {
+            const doFetch = window.__astraFetchViaProxy || ((u, o) => fetch(u, o));
+            const r = await doFetch('/api/ai/openrouter', {
               method: 'POST',
               credentials: 'same-origin',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ prompt: q, model: selectedModel, mode: selectedMode, history: [], imageBase64: frame?.base64 || '', mimeType: frame?.mimeType || '' })
-            });
+              body: JSON.stringify({ prompt: q, model: selectedModel, mode: selectedMode, persona: selectedPersona, history: [], imageBase64: frame?.base64 || '', mimeType: frame?.mimeType || '' })
+            }, () => { ans.textContent = 'Failed to fetch, automatically fixing...'; });
             const j = await r.json().catch(() => ({}));
             ans.textContent = (r.ok && j.ok && j.reply) ? j.reply : (j.error || 'Error');
           } catch {
-            ans.textContent = 'Network error';
+            ans.textContent = 'Failed to fetch, automatically fixing...';
           }
         });
         w.addEventListener('pagehide', () => { pipWindow = null; window.__astraPipWindow = null; });
@@ -764,7 +846,8 @@ export async function mount(container, ctx) {
     renderThreadList();
     renderMessages();
     try {
-      const r = await fetch('/api/ai/openrouter', {
+      const doFetch = window.__astraFetchViaProxy || ((u, o) => fetch(u, o));
+      const r = await doFetch('/api/ai/openrouter', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
@@ -777,6 +860,11 @@ export async function mount(container, ctx) {
           imageBase64: imgPayload ? imgPayload.base64 : '',
           mimeType: imgPayload ? imgPayload.mimeType : ''
         })
+      }, () => {
+        const stageEl = container.querySelector('#aiThinkStage');
+        if (stageEl) {
+          stageEl.innerHTML = `<span class="astra-fix-row"><span>Failed to fetch, automatically fixing<span class="astra-fix-dots"><span>.</span><span>.</span><span>.</span></span></span></span>`;
+        }
       });
       const j = await r.json().catch(() => ({}));
       const elapsedMs = Math.max(100, Math.round(performance.now() - thinkStartMs));
@@ -785,12 +873,12 @@ export async function mount(container, ctx) {
       const reply = (r.ok && j && j.ok && j.reply)
         ? j.reply
         : (r.status === 401 ? 'Your session expired after a server update. Reload the page and sign back in to continue.' : (j.error || `Error (${r.status})`));
-      cur.messages.push({ role: 'model', text: reply, model: selectedModel, elapsedMs, reasoning_details: j.reasoning_details || undefined });
+      cur.messages.push({ role: 'model', text: reply, model: selectedModel, persona: selectedPersona, elapsedMs, reasoning_details: j.reasoning_details || undefined });
       cur.updatedAt = Date.now();
       saveThreadsToServer();
     } catch {
       const elapsedMs = Math.max(100, Math.round(performance.now() - thinkStartMs));
-      cur.messages.push({ role: 'model', text: 'Network error reaching Astra AI.', model: selectedModel, elapsedMs });
+      cur.messages.push({ role: 'model', text: 'Failed to fetch via direct, Scramjet, and Ultraviolet. Check your connection and retry.', model: selectedModel, persona: selectedPersona, elapsedMs });
     } finally {
       clearInterval(thinkTimerId);
       thinkTimerId = null;
