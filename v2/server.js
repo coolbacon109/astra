@@ -12,6 +12,30 @@ const { baremuxPath } = require('@mercuryworkshop/bare-mux/node');
 const wisp = require('@mercuryworkshop/wisp-js/server');
 const { WebSocketServer } = require('ws');
 
+// One request with a malformed path used to throw out of the socket handler and
+// take the whole process down mid-proxy. A dead process means every open tab
+// sees a 500 and Scramjet paints its own error page, so nothing may throw up
+// here without the server staying on its feet.
+process.on('uncaughtException', (err) => {
+  console.error('[astra] uncaught:', err && err.stack ? err.stack : err);
+});
+process.on('unhandledRejection', (err) => {
+  console.error('[astra] unhandled:', err && err.stack ? err.stack : err);
+});
+
+// Resolves a Location header or a relative subresource against a base. Returns
+// null instead of throwing, because upstreams do send garbage like '//%2e%2e/'.
+function safeJoinUrl(location, base) {
+  if (!location) return null;
+  try {
+    const out = new URL(location, base);
+    if (out.protocol !== 'http:' && out.protocol !== 'https:') return null;
+    return out.toString();
+  } catch {
+    return null;
+  }
+}
+
 const PORT = Number(process.env.PORT) || 6740;
 const ROOT_DIR = __dirname;
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
@@ -3043,8 +3067,15 @@ function proxyWebbloxApiRequest(targetUrl, req, res, redirectsLeft = 5) {
     },
     (proxyRes) => {
       if ([301, 302, 303, 307, 308].includes(proxyRes.statusCode) && proxyRes.headers.location && redirectsLeft > 0 && (method === 'GET' || method === 'HEAD' || proxyRes.statusCode === 303)) {
-        const nextUrl = new URL(proxyRes.headers.location, targetUrl).toString();
+        const nextUrl = safeJoinUrl(proxyRes.headers.location, targetUrl);
         proxyRes.resume();
+        if (!nextUrl) {
+          if (!res.headersSent) {
+            res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end('Bad upstream redirect');
+          }
+          return;
+        }
         return proxyWebbloxApiRequest(nextUrl, req, res, redirectsLeft - 1);
       }
 
@@ -3438,8 +3469,15 @@ function fetchAndProxy(targetUrl, adblock, req, res, redirectsLeft = 5, engine =
     (proxyRes) => {
       // Follow GET/HEAD redirects server-side cleanly
       if ([301, 302, 303, 307, 308].includes(proxyRes.statusCode) && proxyRes.headers.location && redirectsLeft > 0 && (method === 'GET' || method === 'HEAD' || proxyRes.statusCode === 303)) {
-        const nextUrl = new URL(proxyRes.headers.location, targetUrl).toString();
+        const nextUrl = safeJoinUrl(proxyRes.headers.location, targetUrl);
         proxyRes.resume();
+        if (!nextUrl) {
+          if (!res.headersSent) {
+            res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end('Bad upstream redirect');
+          }
+          return;
+        }
         return fetchAndProxy(nextUrl, adblock, req, res, redirectsLeft - 1, eng);
       }
 
@@ -4730,7 +4768,8 @@ function fetchJsonWithTimeout(targetUrl, timeoutMs = 4500) {
       (res) => {
         if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
           res.resume();
-          const next = new URL(res.headers.location, targetUrl).toString();
+          const next = safeJoinUrl(res.headers.location, targetUrl);
+          if (!next) return reject(new Error('bad redirect'));
           return fetchJsonWithTimeout(next, timeoutMs).then(resolve, reject);
         }
         if (res.statusCode !== 200) {
