@@ -144,19 +144,22 @@ export async function mount(container, ctx) {
           <button type="button" class="btn" id="aiStopScreenBtn" style="height:28px;padding:0 10px;font-size:11.5px;">Stop</button>
         </div>
 
-        <div id="aiScreenPopout" style="display:none;position:fixed;right:20px;bottom:20px;z-index:950;width:300px;border-radius:16px;background:#121218;border:1px solid var(--border-2);box-shadow:0 20px 50px rgba(0,0,0,0.75);overflow:hidden;flex-direction:column;">
+        <div id="aiScreenPopout" style="display:none;position:fixed;right:20px;bottom:20px;z-index:950;width:330px;border-radius:16px;background:#121218;border:1px solid var(--border-2);box-shadow:0 20px 50px rgba(0,0,0,0.75);overflow:hidden;flex-direction:column;">
           <div id="aiPopoutDrag" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#181820;border-bottom:1px solid var(--border-4);cursor:grab;user-select:none;">
             <div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--bright-text);">
               <span style="width:7px;height:7px;border-radius:50%;background:#22c55e;"></span>
-              <span>Astra Screen Share</span>
+              <span>Astra Chat Popout</span>
             </div>
             <div style="display:flex;align-items:center;gap:4px;">
               <button type="button" class="tb-icon-btn" id="aiPopoutPipBtn" title="Browser Picture-in-Picture" style="width:24px;height:24px;">${POPOUT_SVG}</button>
               <button type="button" class="tb-icon-btn" id="aiPopoutDockBtn" title="Dock back" style="width:24px;height:24px;">${CLOSE_SVG}</button>
             </div>
           </div>
-          <video id="aiPopoutVideo" autoplay muted playsinline style="width:100%;aspect-ratio:16/9;object-fit:cover;background:#000;display:block;"></video>
-          <div style="padding:8px 10px;display:flex;align-items:center;gap:6px;background:#121218;">
+          <video id="aiPopoutVideo" autoplay muted playsinline style="display:none;"></video>
+          <div id="aiPopoutChat" style="height:220px;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.45;color:var(--text);">
+            <div style="color:var(--text-muted);">Screen sharing in background. Ask anything here — only chat is visible.</div>
+          </div>
+          <div style="padding:8px 10px;display:flex;align-items:center;gap:6px;background:#121218;border-top:1px solid var(--border-4);">
             <input type="text" id="aiPopoutPrompt" class="field-input" placeholder="Ask about screen..." style="flex:1;height:28px;font-size:11.5px;border-radius:8px;" />
             <button type="button" class="btn btn-accent" id="aiPopoutAskBtn" style="height:28px;padding:0 10px;font-size:11.5px;">Ask</button>
             <button type="button" class="btn" id="aiPopoutStopBtn" style="height:28px;padding:0 8px;font-size:11.5px;">Stop</button>
@@ -575,6 +578,18 @@ export async function mount(container, ctx) {
     });
 
     msgsEl.scrollTop = msgsEl.scrollHeight;
+    const popoutChat = container.querySelector('#aiPopoutChat');
+    if (popoutChat) {
+      if (!msgs.length) {
+        popoutChat.innerHTML = `<div style="color:var(--text-muted);">Screen sharing in background. Ask anything here — only chat is visible.</div>`;
+      } else {
+        popoutChat.innerHTML = msgs.slice(-12).map((m) => {
+          const isUser = m.role === 'user';
+          return `<div style="align-self:${isUser ? 'flex-end' : 'flex-start'};max-width:88%;padding:6px 10px;border-radius:12px;background:${isUser ? '#1d1e24' : 'rgba(255,255,255,0.06)'};color:var(--bright-text);white-space:pre-wrap;word-break:break-word;">${ctx.escapeHtml(m.text)}</div>`;
+        }).join('') + (busy ? `<div style="color:var(--text-muted);font-style:italic;">Thinking...</div>` : '');
+        popoutChat.scrollTop = popoutChat.scrollHeight;
+      }
+    }
   }
 
   function updateUsageUi(u) {
@@ -872,22 +887,21 @@ export async function mount(container, ctx) {
         pipWindow = w;
         window.__astraPipWindow = w;
         const d = w.document;
-        d.title = 'Astra AI Screen Share';
+        d.title = 'Astra Chat Popout';
         d.body.style.cssText = 'margin:0;background:#0b0b10;color:#f4f4f8;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;overflow:hidden;';
         d.body.innerHTML = `
           <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#13131b;border-bottom:1px solid rgba(255,255,255,0.1);font-size:12px;font-weight:700;">
-            <span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:7px;height:7px;border-radius:50%;background:#22c55e;"></span>Astra Screen Share</span>
+            <span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:7px;height:7px;border-radius:50%;background:#22c55e;"></span>Astra Chat Popout</span>
             <button id="pipStop" style="border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.08);color:#fff;border-radius:7px;padding:3px 9px;font-size:11px;cursor:pointer;">Stop</button>
           </div>
-          <video id="pipVid" autoplay muted playsinline style="width:100%;height:165px;object-fit:cover;background:#000;flex-shrink:0;"></video>
-          <div id="pipAns" style="flex:1;overflow-y:auto;padding:8px 10px;font-size:11.5px;line-height:1.4;color:#cbd5e1;">Ask a question about your screen below.</div>
+          <div id="pipAns" style="flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:12px;line-height:1.45;color:#cbd5e1;">
+            <div style="color:#94a3b8;">Screen sharing in background. Only chat is visible here.</div>
+          </div>
           <form id="pipForm" style="display:flex;gap:6px;padding:8px 10px;border-top:1px solid rgba(255,255,255,0.1);background:#121218;">
             <input id="pipInp" type="text" placeholder="Ask Astra AI..." style="flex:1;height:30px;padding:0 9px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:#1a1a24;color:#fff;font-size:12px;outline:none;" />
             <button type="submit" style="height:30px;padding:0 12px;border-radius:8px;border:none;background:#f4f4f6;color:#09090c;font-weight:700;font-size:12px;cursor:pointer;">Ask</button>
           </form>
         `;
-        const pv = d.getElementById('pipVid');
-        if (pv) pv.srcObject = screenStream;
         d.getElementById('pipStop')?.addEventListener('click', () => { stopScreenShare(); });
         d.getElementById('pipForm')?.addEventListener('submit', async (ev) => {
           ev.preventDefault();
@@ -896,7 +910,15 @@ export async function mount(container, ctx) {
           const q = inp?.value.trim();
           if (!q || !ans) return;
           inp.value = '';
-          ans.textContent = 'Thinking...';
+          const userBubble = d.createElement('div');
+          userBubble.style.cssText = 'align-self:flex-end;max-width:85%;padding:6px 10px;border-radius:12px;background:#1e293b;color:#f8fafc;white-space:pre-wrap;';
+          userBubble.textContent = q;
+          ans.appendChild(userBubble);
+          const aiBubble = d.createElement('div');
+          aiBubble.style.cssText = 'align-self:flex-start;max-width:92%;padding:6px 10px;border-radius:12px;background:rgba(255,255,255,0.06);color:#e2e8f0;white-space:pre-wrap;';
+          aiBubble.textContent = 'Thinking...';
+          ans.appendChild(aiBubble);
+          ans.scrollTop = ans.scrollHeight;
           const frame = captureScreenFrame();
           try {
             const doFetch = window.__astraFetchViaProxy || ((u, o) => fetch(u, o));
@@ -905,12 +927,13 @@ export async function mount(container, ctx) {
               credentials: 'same-origin',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ prompt: q, model: selectedModel, mode: selectedMode, persona: selectedPersona, history: [], imageBase64: frame?.base64 || '', mimeType: frame?.mimeType || '' })
-            }, () => { ans.textContent = 'Failed to fetch, automatically fixing...'; });
+            }, () => { aiBubble.textContent = 'Failed to fetch, automatically fixing...'; });
             const j = await r.json().catch(() => ({}));
-            ans.textContent = (r.ok && j.ok && j.reply) ? j.reply : (j.error || 'Error');
+            aiBubble.textContent = (r.ok && j.ok && j.reply) ? j.reply : (j.error || 'Error');
           } catch {
-            ans.textContent = 'Failed to fetch, automatically fixing...';
+            aiBubble.textContent = 'Failed to fetch, automatically fixing...';
           }
+          ans.scrollTop = ans.scrollHeight;
         });
         w.addEventListener('pagehide', () => { pipWindow = null; window.__astraPipWindow = null; });
         return;
