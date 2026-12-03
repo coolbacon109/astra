@@ -12,7 +12,8 @@ const ROBLOX_LOGIN = 'https://www.roblox.com/login';
 const STEP_NAMES = ['Welcome', 'Sign in', 'Play'];
 
 const CLOUD_PLAYERS = {
-  easyfun: { label: 'Roblox (EasyFun)', url: 'https://www.easyfun.gg/games/roblox.html' }
+  easyfun: { label: 'Roblox (EasyFun)', url: 'https://www.easyfun.gg/games/roblox.html' },
+  nowgg: { label: 'Roblox (Now.gg)', url: 'https://now.gg/apps/roblox-corporation/5349/roblox.html' }
 };
 
 const QUICK_LINKS = [
@@ -50,7 +51,7 @@ export async function mount(container, ctx) {
         ${STEP_NAMES.map((n, i) => {
           const num = i + 1;
           const cls = num === state.step ? 'current' : (num < state.step ? 'done' : '');
-          return `<div class="rbx-step-pill ${cls}"><span class="rbx-step-num">${num < state.step ? '✓' : num}</span><span>${n}</span></div>`;
+          return `<div class="rbx-step-pill ${cls}"><span class="rbx-step-num">${num < state.step ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' : num}</span><span>${n}</span></div>`;
         }).join('')}
       </div>
       <div class="rbx-progress"><div class="rbx-progress-fill" style="width:${(state.step / 3) * 100}%"></div></div>
@@ -69,7 +70,8 @@ export async function mount(container, ctx) {
             : 'Open Roblox via Scramjet, or sign in to sync your Roblox session across tabs and devices.'}</p>
           <div class="rbx-row">
             <button type="button" class="rbx-cta" id="rbxReturnPlayBtn">Open Roblox</button>
-            <button type="button" class="rbx-ghost" id="rbxReturnEasyBtn">Cloud Play (EasyFun ↗)</button>
+            <button type="button" class="rbx-ghost" id="rbxReturnEasyBtn">Cloud Play (EasyFun)</button>
+            <button type="button" class="rbx-ghost" id="rbxReturnNowBtn">Cloud Play (Now.gg)</button>
           </div>
           <div class="rbx-chips">
             ${QUICK_LINKS.map((q) => `<button type="button" class="rbx-chip link" data-rbx-quick="${ctx.escapeHtml(q.url)}">${ctx.escapeHtml(q.label)}</button>`).join('')}
@@ -212,8 +214,9 @@ export async function mount(container, ctx) {
       try { await syncRobloxSession({ force: true }); } catch {}
     }
 
-    if (mode === 'easyfun') {
-      window.open(CLOUD_PLAYERS.easyfun.url, '_blank', 'noopener,noreferrer');
+    if (mode === 'easyfun' || mode === 'nowgg') {
+      const target = CLOUD_PLAYERS[mode] || CLOUD_PLAYERS.easyfun;
+      ctx.openExternalUrl(target.url, { title: target.label, engineOverride: 'scramjet' });
       return;
     }
     if (placeId && (!webbloxAvailable || mode === 'site')) {
@@ -225,6 +228,17 @@ export async function mount(container, ctx) {
     }
     if (webbloxAvailable && (mode === 'wasm' || mode === 'auto')) {
       const src = ENGINE_PATH + (placeId ? `?placeId=${encodeURIComponent(placeId)}` : '');
+      try {
+        const probe = await fetch(src, { credentials: 'same-origin' });
+        const html = probe.ok ? await probe.text() : '';
+        if (!probe.ok || html.includes('Roblox Launcher Offline')) {
+          ctx.openExternalUrl(placeId ? `https://www.roblox.com/games/${encodeURIComponent(String(placeId))}` : 'https://www.roblox.com/home', {
+            title: 'Roblox',
+            engineOverride: 'scramjet'
+          });
+          return;
+        }
+      } catch {}
       const ov = document.createElement('div');
       ov.className = 'rbx-app-overlay';
       ov.innerHTML = `
@@ -238,7 +252,7 @@ export async function mount(container, ctx) {
       document.body.appendChild(ov);
       return;
     }
-    ctx.openExternalUrl('https://www.roblox.com/home', { title: 'Roblox', engineOverride: 'scramjet' });
+    ctx.openExternalUrl(placeId ? `https://www.roblox.com/games/${encodeURIComponent(String(placeId))}` : 'https://www.roblox.com/home', { title: 'Roblox', engineOverride: 'scramjet' });
   }
 
   function setNote(msg) {
@@ -425,6 +439,8 @@ export async function mount(container, ctx) {
     if (returnPlayBtn) returnPlayBtn.onclick = () => openEngine(null, 'auto');
     const returnEasyBtn = container.querySelector('#rbxReturnEasyBtn');
     if (returnEasyBtn) returnEasyBtn.onclick = () => openEngine(null, 'easyfun');
+    const returnNowBtn = container.querySelector('#rbxReturnNowBtn');
+    if (returnNowBtn) returnNowBtn.onclick = () => openEngine(null, 'nowgg');
     const returnSigninBtn = container.querySelector('#rbxReturnSigninBtn');
     if (returnSigninBtn) returnSigninBtn.onclick = () => { state.returning = false; state.step = 2; render(); };
     const returnSignOutBtn = container.querySelector('#rbxReturnSignOutBtn');
