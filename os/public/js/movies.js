@@ -1,5 +1,6 @@
 // Movies: free full films from the Internet Archive, plus new releases and trailers when a TMDB key is set.
 import { h, api, icon } from "./util.js";
+import { openApp } from "./wm.js";
 import { setupCard } from "./setup.js";
 import { plain, bg, picture, shelfStore, listButton, row, banner, grid, streamShell, hoverCard } from "./stream.js";
 
@@ -15,7 +16,7 @@ const memo = (key, make) => {
   if (!once.has(key)) once.set(key, make().catch((e) => { once.delete(key); throw e; }));
   return once.get(key);
 };
-const ADULT_BLOCK_RX = /\b(sex|sexual|sexy|porn|porno|pornography|erotic|erotica|xxx|nude|nudity|nudist|strip|striptease|stag film|adult film|adult movie|hentai|fetish|bdsm|playboy|penthouse)\b/i;
+const ADULT_BLOCK_RX = /\b(sex|sexual|sexy|porn|porno|pornography|erotic|erotica|xxx|nude|naked|nudity|nudist|strip|striptease|stag film|adult film|adult movie|hentai|fetish|bdsm|playboy|penthouse)\b/i;
 
 async function archive(collection, words = "", rows = 24) {
   const w = words.replace(/[^\p{L}\p{N} ]/gu, " ").trim();
@@ -59,6 +60,7 @@ export function movies(body, session) {
     } catch (e) { shell.layer(from, "st-watch").append(h("h2", {}, m.title), h("p", { class: "st-note" }, e.message || "Couldn't load the trailer.")); }
   }
   const actions = (m) => h("div", { class: "st-actions" }, h("button", { type: "button", class: "st-btn", onclick: (e) => play(m, e.currentTarget) }, icon("play"), m.free ? "Play" : "Play trailer"),
+    h("button", { type: "button", class: "st-btn ghost", onclick: (e) => openApp("web", "https://duckduckgo.com/?q=" + encodeURIComponent(m.title + (m.year ? " " + m.year : "") + " watch movie"), e.currentTarget.getBoundingClientRect()) }, icon("web"), "Search in Web"),
     listButton(saved, m, () => shell.refresh()));
   function details(m, from) {
     const more = m.free ? archive(m.shelf).then((list) => list.filter((x) => x.key !== m.key))

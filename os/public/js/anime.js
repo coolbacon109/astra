@@ -44,7 +44,10 @@ export function anime(body, session) {
 
   function details(a, from) {
     const extra = h("div", {}, h("p", { class: "st-note" }, "Loading episodes…"));
-    const play = h("div", { class: "st-actions" }, a.trailer ? h("button", { type: "button", class: "st-btn", onclick: (e) => trailer(a, e.currentTarget) }, icon("play"), "Watch trailer") : null, listButton(saved, a, () => shell.refresh()));
+    const webSearch = (e) => openApp("web", "https://duckduckgo.com/?q=" + encodeURIComponent(a.title + " watch anime"), e.currentTarget.getBoundingClientRect());
+    const play = h("div", { class: "st-actions" }, a.trailer ? h("button", { type: "button", class: "st-btn", onclick: (e) => trailer(a, e.currentTarget) }, icon("play"), "Watch trailer") : null,
+      h("button", { type: "button", class: "st-btn ghost", onclick: webSearch }, icon("web"), "Search in Web"),
+      listButton(saved, a, () => shell.refresh()));
     shell.layer(from, "an-detail").append(
       h("div", { class: "an-banner", style: bg(a.back || a.img) }),
       h("div", { class: "an-head" }, h("img", { src: a.img, alt: "" }), h("div", {}, h("h2", {}, a.title),
