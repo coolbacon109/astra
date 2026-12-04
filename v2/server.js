@@ -2492,6 +2492,46 @@ function rewriteHtmlAttributesAndStyles(fragment, effectiveBase, adblock, eng) {
   return out;
 }
 
+// AniList id -> [TMDB id, season]. VidLink is the one embed that actually plays
+// through the proxy, and it only speaks TMDB, so anime needs this mapping.
+// Built once from Fribb's community list (~40k rows, 8.5k with a TMDB id) and
+// cached next to the other data files; a cold build costs one 5.9 MB download.
+let animeTmdbIndex = null;
+function loadAnimeTmdbIndex() {
+  if (animeTmdbIndex) return Promise.resolve(animeTmdbIndex);
+  const cacheFile = path.join(DATA_DIR, 'anime-tmdb.json');
+  return new Promise((resolve) => {
+    fs.readFile(cacheFile, 'utf8', (err, raw) => {
+      if (!err && raw) {
+        try {
+          animeTmdbIndex = JSON.parse(raw);
+          return resolve(animeTmdbIndex);
+        } catch {}
+      }
+      fetch('https://raw.githubusercontent.com/Fribb/anime-lists/master/anime-list-mini.json', {
+        signal: AbortSignal.timeout(60000)
+      })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error('http ' + r.status))))
+        .then((list) => {
+          const idx = {};
+          for (const e of Array.isArray(list) ? list : []) {
+            const tv = e && e.themoviedb_id && e.themoviedb_id.tv;
+            if (!tv || !e.anilist_id) continue;
+            idx[e.anilist_id] = [tv, (e.season && e.season.tmdb) || 1];
+          }
+          animeTmdbIndex = idx;
+          fs.writeFile(cacheFile, JSON.stringify(idx), () => {});
+          resolve(idx);
+        })
+        .catch(() => {
+          // An empty index is not an error: the remaining providers still load,
+          // and the next request retries the build.
+          resolve({});
+        });
+    });
+  });
+}
+
 function rewriteHtml(html, baseUrl, adblock, engine = 'scramjet') {
   const eng = normalizeEngine(engine);
   let effectiveBase = baseUrl;
@@ -8186,6 +8226,15 @@ const server = http.createServer(async (req, res) => {
       .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 90);
     if (!id) return sendJson(res, 400, { ok: false, error: 'id required' });
 
+    // Anime only: resolve this AniList id to a TMDB id so VidLink can serve it.
+    let animeTmdb = null;
+    if (kind !== 'movie' && kind !== 'tv') {
+      try {
+        const idx = await loadAnimeTmdbIndex();
+        animeTmdb = idx[id] || null;
+      } catch {}
+    }
+
     const candidates = kind === 'movie' || kind === 'tv'
       ? [
           // VidLink is the only movie embed that survives the proxy intact —
@@ -8199,18 +8248,26 @@ const server = http.createServer(async (req, res) => {
           { id: '2embed', name: 'Server 2', url: kind === 'tv' ? `https://www.2embed.cc/embedtv/${id}&s=${season}&e=${ep}` : `https://www.2embed.cc/embed/${id}` },
           { id: 'multiembed', name: 'Server 3', url: `https://multiembed.mov/?video_id=${id}&tmdb=1${kind === 'tv' ? `&s=${season}&e=${ep}` : ''}` }
         ]
-      : [
-          // vidsrc.sh serves an AniList-shaped anime embed and answers 200 from
-          // a datacenter IP — the only one of the bunch that does. VidNest and
-          // friends sit behind Cloudflare bot rules that 403 every request from
-          // this droplet, so they stay as later options for networks that can
-          // reach them.
-          { id: 'vidsrcani', name: 'HD', url: `https://vidsrc.sh/embed/anime/${id}/${ep}/${dub ? 'dub' : 'sub'}` },
-          { id: 'vidnest', name: 'HD 2', url: `https://vidnest.fun/anime/${id}/${ep}/${dub ? 'dub' : 'sub'}` },
-          { id: 'vidnestpahe', name: 'HD 3', url: `https://vidnest.fun/animepahe/${id}/${ep}/${dub ? 'dub' : 'sub'}` },
-          ...(slug ? [{ id: '2anime', name: 'Server 1', url: `https://2anime.xyz/embed/${slug}-episode-${ep}` }] : []),
-          ...(slug ? [{ id: 'anizone', name: 'Server 2', url: `https://anizone.to/anime/${slug}?ep=${ep}` }] : [])
-        ];
+      : (() => {
+          const list = [];
+          // VidLink is the only anime embed that renders inside the proxy.
+          // VidNest, 2anime and anizone sit behind Cloudflare bot rules that
+          // 403 every request from this droplet, and vidsrc.sh blanks itself
+          // with an anti-tamper even after the loader is stripped. They stay as
+          // later options for networks that can reach them.
+          if (animeTmdb) {
+            list.push({ id: 'vidlinkani', url: `https://vidlink.pro/tv/${animeTmdb[0]}/${animeTmdb[1] || 1}/${ep}` });
+          }
+          list.push({ id: 'vidsrcani', url: `https://vidsrc.sh/embed/anime/${id}/${ep}/${dub ? 'dub' : 'sub'}` });
+          list.push({ id: 'vidnest', url: `https://vidnest.fun/anime/${id}/${ep}/${dub ? 'dub' : 'sub'}` });
+          list.push({ id: 'vidnestpahe', url: `https://vidnest.fun/animepahe/${id}/${ep}/${dub ? 'dub' : 'sub'}` });
+          if (slug) list.push({ id: '2anime', url: `https://2anime.xyz/embed/${slug}-episode-${ep}` });
+          if (slug) list.push({ id: 'anizone', url: `https://anizone.to/anime/${slug}?ep=${ep}` });
+          return list.map((c, i) => ({
+            ...c,
+            name: i === 0 ? 'HD' : i === 1 ? 'HD 2' : i === 2 ? 'HD 3' : `Server ${i - 2}`
+          }));
+        })();
 
     const cacheKey = `${kind}:${id}:${ep}:${dub ? 'd' : 's'}:${season}:${slug}`;
     global.__astraPlayCache = global.__astraPlayCache || new Map();
