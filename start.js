@@ -631,8 +631,8 @@ const server = http.createServer((req, res) => {
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.6 7.9L22.5 12l-7.9 2.6L12 22.5l-2.6-7.9L1.5 12l7.9-2.6z"/></svg>
       <h1>What do you want to launch?</h1>
       <div class="sp-pick">
-        <a id="launchOs" href="/os"><b>AstraOS</b><span>The full desktop: browser, music, movies, games and more.</span></a>
-        <a id="launchV2" href="/v2"><b>Astra v2</b><span>Games, proxy browser, music, chat, and AI tools.</span></a>
+        <a id="launchOs" href="/os"><b>AstraOS</b><span>The OS version. Same features in a full desktop.</span></a>
+        <a id="launchV2" href="/v2"><b>Astra v2</b><span>The browser version. Same features in a web app.</span></a>
       </div>
     </div>
   </div>
