@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8"><title>Proxy worker test</title>
+<style>body{font:14px/1.5 system-ui,sans-serif;background:#000;color:#eee;padding:24px;max-width:760px;margin:auto}pre{background:#111;padding:14px;border-radius:10px;white-space:pre-wrap;word-break:break-word}button{font:inherit;padding:8px 16px;border-radius:999px;border:0;background:#fff;color:#000;cursor:pointer}</style>
+<h2>Proxy worker test</h2>
+<p>This tries to start the proxy's background worker in small pieces, to find which piece fails. It takes about 30 seconds.</p>
+<button id="go">Run the test</button> <button id="cp" hidden>Copy the result</button>
+<pre id="out">Press the button.</pre>
+<script>
+const out = document.getElementById("out"), lines = [];
+const log = (t) => { lines.push(t); out.textContent = lines.join("\n"); };
+const steps = [
+  ["a", "A worker that does nothing"],
+  ["b", "Worker that loads Scramjet"],
+  ["c", "Worker that loads Ultraviolet"],
+  ["d", "The real proxy worker (/astra-sw.js)"],
+];
+async function run(id, name) {
+  const scope = "/swtest-" + id + "/";
+  try {
+    const reg = await navigator.serviceWorker.register("/swtest-" + id + ".js", { scope });
+    const w = reg.installing || reg.waiting || reg.active;
+    const state = await new Promise((ok) => {
+      if (!w || w.state === "activated") return ok("activated");
+      const t = setTimeout(() => ok("timed out in " + w.state), 9000);
+      w.addEventListener("statechange", () => { if (["activated", "redundant"].includes(w.state)) { clearTimeout(t); ok(w.state); } });
+    });
+    log((state === "activated" ? "PASS  " : "FAIL  ") + name + " -> " + state);
+    await reg.unregister();
+  } catch (e) { log("FAIL  " + name + " -> " + e.name + ": " + e.message); }
+}
+document.getElementById("go").onclick = async () => {
+  lines.length = 0;
+  log("Browser: " + navigator.userAgent);
+  log("Secure page: " + isSecureContext + ", workers supported: " + ("serviceWorker" in navigator));
+  if (!("serviceWorker" in navigator)) return;
+  for (const [id, name] of steps) await run(id, name);
+  for (const u of ["/astra-sw.js", "/sw.js", "/uv/uv.sw.js", "/scram/scramjet.all.js"]) {
+    try {
+      const r = await fetch(u, { cache: "no-store" });
+      const t = await r.text();
+      log("fetch " + u + ": " + r.status + ", " + t.length + " characters, encoding " + (r.headers.get("content-encoding") || "none"));
+    } catch (e) { log("fetch " + u + " FAILED: " + e.name + ": " + e.message); }
+  }
+  try { log("Existing workers: " + ((await navigator.serviceWorker.getRegistrations()).map((r) => r.scope + " -> " + ((r.active || r.waiting || r.installing)?.scriptURL || "none")).join(", ") || "none")); } catch (e) { log("Couldn't list workers: " + e.message); }
+  log("Done.");
+  document.getElementById("cp").hidden = false;
+};
+document.getElementById("cp").onclick = () => navigator.clipboard.writeText(lines.join("\n"));
+</script>

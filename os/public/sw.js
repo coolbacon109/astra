@@ -1,0 +1,1 @@
+importScripts("/astra-sw.js");

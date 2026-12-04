@@ -27,6 +27,7 @@ const FRONT_PORT = Number(process.env.PORT || 6741);
 /* containers (Railway etc.) must be reachable on all interfaces; local runs set HOST explicitly */
 const HOST = process.env.HOST || '0.0.0.0';
 const V2_PORT = Number(process.env.V2_PORT || 6742);
+const OS_PORT = Number(process.env.OS_PORT || 6743);
 const V2_RETRY_MS = 250;
 const V2_RETRIES = 40;
 const CLEVER_FILE = path.join(ROOT, 'clever-cloak', 'Clever.html');
@@ -375,11 +376,22 @@ function sendStartingPage(res) {
   ].join(''));
 }
 
-function proxyTo(req, res, targetPath, attempt = 0) {
+function isOsSession(req) {
+  const c = String(req.headers.cookie || '');
+  return /(?:^|;\s*)astra_app=os\b/i.test(c);
+}
+
+function appCookie(val) {
+  return `astra_app=${val}; Path=/; HttpOnly; SameSite=Lax`;
+}
+
+function proxyTo(req, res, targetPath, attempt = 0, explicitPort = null) {
+  const useOs = explicitPort ? explicitPort === OS_PORT : isOsSession(req);
+  const port = explicitPort || (useOs ? OS_PORT : V2_PORT);
   const headers = Object.assign({}, req.headers);
   delete headers['accept-encoding'];
   const upstreamReq = http.request(
-    { host: '127.0.0.1', port: V2_PORT, method: req.method, path: targetPath, headers },
+    { host: '127.0.0.1', port, method: req.method, path: targetPath, headers },
     (up) => {
       const h = Object.assign({}, up.headers);
       delete h['transfer-encoding'];
@@ -394,8 +406,8 @@ function proxyTo(req, res, targetPath, attempt = 0) {
      * answering with an error page. */
     const retryable = req.method === 'GET' || req.method === 'HEAD';
     if (retryable && attempt < V2_RETRIES) {
-      ensureV2();
-      setTimeout(() => proxyTo(req, res, targetPath, attempt + 1), V2_RETRY_MS);
+      if (useOs) ensureOs(); else ensureV2();
+      setTimeout(() => proxyTo(req, res, targetPath, attempt + 1, port), V2_RETRY_MS);
       return;
     }
     if (targetPath.startsWith('/api/')) {
@@ -569,6 +581,26 @@ const server = http.createServer((req, res) => {
     }
   }
 
+  /* Switch between AstraOS (/os) and Astra v2 (/v2, /exit-os) */
+  if (p === '/os' || p === '/os/') {
+    ensureOs();
+    res.writeHead(302, { Location: '/', 'Set-Cookie': appCookie('os') });
+    return res.end();
+  }
+  if (p === '/exit-os' || p === '/exit-os/') {
+    res.writeHead(302, { Location: '/h', 'Set-Cookie': appCookie('v2') });
+    return res.end();
+  }
+  if (p === '/v2' || p === '/v2/') {
+    res.writeHead(302, { Location: '/h', 'Set-Cookie': appCookie('v2') });
+    return res.end();
+  }
+
+  /* If user switched to AstraOS, route root & app paths straight to AstraOS */
+  if (isOsSession(req) && !p.startsWith('/clever-cloak/')) {
+    return proxyTo(req, res, p + search, 0, OS_PORT);
+  }
+
   if (p === '/' || p === '/index.html' || p === '/clever' || p === '/clever/') {
     try {
       return serveBlocked(req, res, p);
@@ -617,7 +649,8 @@ server.on('upgrade', (req, clientSocket, head) => {
   lines.push('Connection: Upgrade');
   lines.push(`Upgrade: ${req.headers.upgrade || 'websocket'}`);
 
-  const upstream = net.connect(V2_PORT, '127.0.0.1', () => {
+  const targetPort = isOsSession(req) ? OS_PORT : V2_PORT;
+  const upstream = net.connect(targetPort, '127.0.0.1', () => {
     upstream.write(lines.join('\r\n') + '\r\n\r\n');
     if (head && head.length) upstream.write(head);
     clientSocket.pipe(upstream);
@@ -640,6 +673,8 @@ server.on('upgrade', (req, clientSocket, head) => {
 
 let v2Child = null;
 let v2Restarts = 0;
+let osChild = null;
+let osRestarts = 0;
 let shuttingDown = false;
 
 /* The app binds every interface, so it is reachable the same way whether it
@@ -647,11 +682,18 @@ let shuttingDown = false;
 function startChild(tag, cwd, port) {
   /* on hosts with a mounted volume (ASTRA_DATA_DIR set), the child keeps
    * its stores in its own subfolder so they survive redeploys */
-  const env = Object.assign({}, process.env, { PORT: String(port), HOST: '0.0.0.0' });
+  const env = Object.assign({}, process.env, { PORT: String(port), HOST: '0.0.0.0', TRUST_PROXY: '1' });
   if (process.env.ASTRA_DATA_DIR) {
     const childData = path.join(process.env.ASTRA_DATA_DIR, tag);
     try { fs.mkdirSync(childData, { recursive: true }); } catch (e) {}
     env.ASTRA_DATA_DIR = childData;
+    env.DATA_DIR = childData;
+    if (tag === 'os' && !env.OPENROUTER_API_KEY) {
+      try {
+        const v2Cfg = JSON.parse(fs.readFileSync(path.join(process.env.ASTRA_DATA_DIR, 'v2', 'astra-server-config.json'), 'utf8'));
+        if (v2Cfg && v2Cfg.openrouterApiKey) env.OPENROUTER_API_KEY = String(v2Cfg.openrouterApiKey);
+      } catch (e) {}
+    }
   }
   const child = spawn(process.execPath, ['--max-http-header-size=131072', 'server.js'], {
     cwd,
@@ -689,9 +731,28 @@ function ensureV2() {
   return child;
 }
 
+function ensureOs() {
+  if (osChild || shuttingDown) return osChild;
+  const osDir = path.join(ROOT, 'os');
+  if (!fs.existsSync(path.join(osDir, 'server.js'))) return null;
+  const startedAt = Date.now();
+  const child = startChild('os', osDir, OS_PORT);
+  osChild = child;
+  child.on('exit', (code, sig) => {
+    if (osChild === child) osChild = null;
+    if (shuttingDown) return;
+    if (Date.now() - startedAt > 30000) osRestarts = 0;
+    const delay = Math.round(Math.min(10000, 400 * Math.pow(1.7, osRestarts++)));
+    console.log(`[os] restarting in ${delay}ms (exit code=${code} sig=${sig})`);
+    setTimeout(ensureOs, delay);
+  });
+  return child;
+}
+
 function shutdown() {
   shuttingDown = true;
   try { if (v2Child) v2Child.kill(); } catch (e) {}
+  try { if (osChild) osChild.kill(); } catch (e) {}
   process.exit(0);
 }
 process.on('SIGINT', shutdown);
@@ -699,8 +760,11 @@ process.on('SIGTERM', shutdown);
 
 /* ASTRA_NO_CHILD=1 skips spawning the app, for running the front router against
  * an already-running backend. */
-if (process.env.ASTRA_NO_CHILD !== '1') ensureV2();
+if (process.env.ASTRA_NO_CHILD !== '1') {
+  ensureV2();
+  ensureOs();
+}
 
 server.listen(FRONT_PORT, HOST, () => {
-  console.log(`astra front router on http://${HOST}:${FRONT_PORT} (landing /, v2 :${V2_PORT})`);
+  console.log(`astra front router on http://${HOST}:${FRONT_PORT} (landing /, v2 :${V2_PORT}, os :${OS_PORT})`);
 });

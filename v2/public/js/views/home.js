@@ -7,7 +7,8 @@ const DEFAULT_SHORTCUTS = [
   { name: 'Music', route: '/music', svg: ICONS.music },
   { name: 'Chat', route: '/chat', svg: ICONS.chat },
   { name: 'Anime', route: '/a', svg: ICONS.anime },
-  { name: 'Roblox', route: '/roblox', svg: ICONS.roblox }
+  { name: 'Roblox', route: '/roblox', svg: ICONS.roblox },
+  { name: 'AstraOS', href: '/os', svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/><path d="M12 7.5 13 10l2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1 1-2.5Z" fill="currentColor" stroke="none"/></svg>' }
 ];
 
 const ALL_APPS_CATALOG = [
@@ -172,7 +173,8 @@ export async function mount(container, ctx) {
       btn.addEventListener('click', () => {
         const item = list[Number(btn.dataset.appIdx)];
         if (!item) return;
-        if (item.route) ctx.navigateRoute(item.route);
+        if (item.href) location.href = item.href;
+        else if (item.route) ctx.navigateRoute(item.route);
         else if (item.url) ctx.openExternalUrl(item.url);
       });
     });

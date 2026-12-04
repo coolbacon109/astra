@@ -1,0 +1,80 @@
+<!doctype html><meta charset="utf-8"><title>AstraOS proxy check</title>
+<style>body{font:14px/1.5 ui-monospace,Consolas,monospace;margin:16px;background:#111;color:#eee}b.p{color:#6f6}b.f{color:#f66}b.w{color:#fc6}iframe{width:100%;height:240px;border:1px solid #333;background:#fff;margin-top:12px}button{font:inherit;padding:6px 14px;margin-bottom:12px}</style>
+<button id="go">Run all checks</button> <span id="s"></span><pre id="o"></pre><iframe id="f"></iframe>
+<script type="module">
+const out = document.getElementById("o"), status = document.getElementById("s"), lines = [];
+const show = () => { out.textContent = lines.join("\n"); };
+const add = (kind, name, ms, detail = "") => { lines.push(`${kind.padEnd(4)} ${name}  (${ms}ms)  ${detail}`); out.innerHTML = lines.map((l) => l.replace(/^(PASS)/, "<b class=p>$1</b>").replace(/^(FAIL)/, "<b class=f>$1</b>").replace(/^(WARN)/, "<b class=w>$1</b>")).join("\n"); };
+const timeout = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("no answer after " + ms / 1000 + "s: " + what)), ms))]);
+async function check(name, fn, ms = 30000) { const t = performance.now(); try { const d = await timeout(fn(), ms, name); add(d?.warn ? "WARN" : "PASS", name, Math.round(performance.now() - t), d?.text ?? d ?? ""); } catch (e) { add("FAIL", name, Math.round(performance.now() - t), String(e.message || e).slice(0, 200)); } }
+const script = (src) => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("couldn't load " + src)); document.head.append(s); });
+const j = async (u, o) => { const r = await fetch(u, { credentials: "same-origin", ...o }); if (!r.ok) throw new Error(u + " answered " + r.status); return r.json(); };
+const wisp = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/wisp/`;
+const titleOf = (f) => new Promise((ok, no) => { const t0 = Date.now(), tick = () => { try { const d = f.contentDocument; const t = d?.title || ""; if (t && d.readyState !== "loading" && !/^about:|^$/.test(t)) return ok(t); } catch {} Date.now() - t0 > 28000 ? no(new Error("the page never got a title")) : setTimeout(tick, 400); }; tick(); });
+
+document.getElementById("go").onclick = async () => {
+  document.getElementById("go").disabled = true; lines.length = 0; show();
+  const f = document.getElementById("f");
+  status.textContent = "running…";
+
+  await check("Signed in", async () => { const me = await j("/api/me"); return me.user?.name || me.name || "yes"; });
+  await check("Server settings load", async () => { const c = await j("/api/config"); return Object.keys(c).length + " settings"; });
+  await check("Games catalog", async () => { const g = await j("/api/games"); const n = g.games.length; if (!n) throw new Error("catalog is empty"); const bad = Object.values(g.ok || {}).filter((v) => v === 0).length; return n + " games, " + Object.keys(g.ok || {}).length + " checked, " + bad + " hidden as broken" + (g.checkedAt ? "" : " (not checked yet)"); });
+  await check("Saved logins (server)", async () => { const c = await j("/api/proxy/cookies"); return "reachable, stamp " + (c.t ?? 0); });
+  await check("Fast fetch route", async () => { const r = await fetch("/api/proxy/fetch", { method: "POST", headers: { "x-astra-url": encodeURIComponent("https://example.com/"), "x-astra-method": "GET", "x-astra-headers": "%7B%7D" } }); if (!r.headers.has("x-astra")) throw new Error("answered " + r.status); await r.arrayBuffer(); return "ok"; });
+  await check("Speed test (25 MB)", async () => { const b = await j("/api/proxy/bench"); if (!b.ok) throw new Error(JSON.stringify(b)); return b.mbps + " Mbps, first byte " + b.ttfbMs + "ms"; }, 60000);
+
+  // Service worker + Scramjet 2
+  let controller, reg;
+  await check("Service worker starts", async () => {
+    for (const s of ["/baremux/index.js", "/scram/scramjet.js", "/controller/controller.api.js", "/uv/uv.bundle.js", "/uv/uv.config.js"]) await script(s);
+    for (const r of await navigator.serviceWorker.getRegistrations()) if (!(r.active?.scriptURL || "").endsWith("/astra-sw.js")) await r.unregister();
+    reg = await navigator.serviceWorker.register("/astra-sw.js"); await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) { reg.active.postMessage("astra:claim"); await new Promise((ok) => { navigator.serviceWorker.addEventListener("controllerchange", ok, { once: true }); setTimeout(ok, 5000); }); }
+    const st = await new Promise((ok) => { setTimeout(() => ok(null), 3000); navigator.serviceWorker.addEventListener("message", (e) => e.data?.astra === "status" && ok(e.data)); (navigator.serviceWorker.controller || reg.active).postMessage("astra:status"); });
+    if (!st) return { warn: true, text: "started, but didn't report status" };
+    if (st.scram) throw new Error("Scramjet: " + st.scram);
+    return st.uv ? { warn: true, text: "Scramjet ok; Ultraviolet: " + st.uv } : "Scramjet and Ultraviolet both started";
+  });
+  const { default: T } = await import("/astra-transport2.mjs");
+  await check("Scramjet 2 starts", async () => {
+    controller = new $scramjetController.Controller({ serviceworker: navigator.serviceWorker.controller || reg.active, transport: new T({ websocket: wisp, mode: "server", ua: "" }), config: { scramjetPath: "/scram/scramjet.js", wasmPath: "/scram/scramjet.wasm", injectPath: "/controller/controller.inject.js" } });
+    await controller.wait(); return "ready";
+  });
+  const sj = (name, url, want, mode) => check(name, async () => {
+    if (!controller) throw new Error("Scramjet didn't start");
+    controller.setTransport(new T({ websocket: wisp, mode, ua: "" }));
+    const fr = document.createElement("iframe"); fr.style.cssText = "width:100%;height:200px"; document.body.append(fr);
+    const frame = controller.createFrame(fr); frame.go(url);
+    try { const t = await titleOf(fr); if (want && !want.test(t)) throw new Error("page title was “" + t + "”"); return "“" + t.slice(0, 50) + "”"; } finally { fr.remove(); }
+  }, 40000);
+  await sj("Scramjet 2, Fast: example.com", "https://example.com/", /Example/, "server");
+  await sj("Scramjet 2, Direct: example.com", "https://example.com/", /Example/, "libcurl");
+  await sj("Scramjet 2, Fast: YouTube", "https://www.youtube.com/", /YouTube/, "server");
+  await sj("Scramjet 2, Fast: TikTok", "https://www.tiktok.com/", /TikTok/, "server");
+  await sj("Scramjet 2, Fast: Wikipedia", "https://en.wikipedia.org/wiki/Main_Page", /Wikipedia/, "server");
+
+  // Ultraviolet
+  await check("Ultraviolet: example.com", async () => {
+    const conn = new BareMux.BareMuxConnection("/baremux/worker.js");
+    await conn.setTransport("/astra-transport.mjs", [{ websocket: wisp, mode: "server", ua: "" }]);
+    const fr = document.createElement("iframe"); fr.style.cssText = "width:100%;height:200px"; document.body.append(fr);
+    fr.src = __uv$config.prefix + __uv$config.encodeUrl("https://example.com/");
+    try { const t = await titleOf(fr); if (!/Example/.test(t)) throw new Error("page title was “" + t + "”"); return "“" + t + "”"; } finally { fr.remove(); }
+  }, 40000);
+
+  // Saved logins round trip
+  await check("Saved logins: save and read back", async () => {
+    // Reads what is saved and saves the same thing again, so nothing is lost.
+    const cur = await j("/api/proxy/cookies");
+    if (!cur.scram && !(cur.uv && cur.uv.length)) return { warn: true, text: "nothing saved yet, so nothing to test (log in to a site first)" };
+    const r = await j("/api/proxy/cookies", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ scram: cur.scram ?? null, uv: cur.uv ?? null }) });
+    const back = await j("/api/proxy/cookies");
+    if (!back.scram && !(back.uv && back.uv.length)) throw new Error("the saved logins came back empty");
+    return "saved and read back (stamp " + r.t + ")";
+  });
+
+  status.textContent = "done. Copy everything above and send it to Claude.";
+  document.getElementById("go").disabled = false;
+};
+</script>
