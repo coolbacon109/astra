@@ -839,7 +839,11 @@ server.on('upgrade', (req, clientSocket, head) => {
   lines.push('Connection: Upgrade');
   lines.push(`Upgrade: ${req.headers.upgrade || 'websocket'}`);
 
-  if (isOsHost(req) && !hasGate(req)) {
+  /* Every upgrade needs the gate ticket except /pc-ws, which authenticates its
+   * own host with a signed token and is opened by a PowerShell script that has
+   * no cookies. Without this, /wisp and /chat-ws were reachable straight past
+   * the block page. */
+  if (target.split('?')[0] !== '/pc-ws' && !hasGate(req)) {
     try { clientSocket.destroy(); } catch (e) {}
     return;
   }
