@@ -1,6 +1,7 @@
 // Anime: charts and details from AniList, trailers in the app, episodes on official sites through the proxy.
 import { h, icon } from "./util.js";
 import { openApp } from "./wm.js";
+import { ANIME_SITES, sitesButton, sitesBlock } from "./extsites.js";
 import { plain, bg, picture, shelfStore, listButton, row, banner, grid, streamShell } from "./stream.js";
 
 const CARD = "id title{english romaji} coverImage{extraLarge large} bannerImage episodes seasonYear format averageScore genres description(asHtml:false) trailer{id site}";
@@ -69,7 +70,8 @@ export function anime(body, session) {
           links.length ? h("div", { class: "an-sites" }, links.map((l) => h("button", { type: "button", class: "st-btn ghost", onclick: visit(l.url) }, l.site))) : null,
           h("div", { class: "an-episodes" }, episodes.slice(0, 60).map((x) => h("button", { type: "button", onclick: visit(x.url) },
             h("span", {}, picture(x.thumbnail), h("i", {}, icon("play"))), h("b", {}, x.title || "Episode"), h("small", {}, x.site || ""))))) : h("p", { class: "st-note" }, "No official streaming links are listed for this title."),
-        more.length ? row("You might also like", more, card) : null].filter(Boolean));
+        more.length ? row("You might also like", more, card) : null,
+        sitesBlock(ANIME_SITES)].filter(Boolean));
     }).catch(() => extra.replaceChildren(h("p", { class: "st-note" }, "Couldn't load episodes right now. Go back and open it again in a moment.")));
   }
   const slide = (a) => [
@@ -99,6 +101,7 @@ export function anime(body, session) {
   shell = streamShell(body, {
     kind: "anime", brand: "Anime", placeholder: "Search anime",
     tabs: [["home", "Home"], ["popular", "Popular"], ["season", "This season"], ["genres", "Genres"], ["list", "My list"]],
+    corner: sitesButton(ANIME_SITES),
     page, search: (q) => [grid(`Results for “${q}”`, find("search:$q,sort:SEARCH_MATCH", { q }), card)],
   });
 }

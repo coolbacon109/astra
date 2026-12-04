@@ -1,6 +1,7 @@
 // Movies: trending & new releases from Apple/iTunes RSS (no key needed) or TMDB when TMDB_KEY is set.
 import { h, api, icon } from "./util.js";
 import { openApp } from "./wm.js";
+import { MOVIE_SITES, sitesButton, sitesBlock } from "./extsites.js";
 import { plain, bg, picture, shelfStore, listButton, row, banner, grid, streamShell, hoverCard } from "./stream.js";
 
 const TMDB_GENRES = [["28", "Action"], ["35", "Comedy"], ["27", "Horror"], ["878", "Sci-fi"], ["16", "Animation"], ["18", "Drama"], ["53", "Thriller"], ["10749", "Romance"]];
@@ -136,7 +137,8 @@ export function movies(body, session) {
       clips ? row("Trailers and clips", clips, (v) => h("button", { type: "button", class: "mv-clip", onclick: (e) => shell.watch(m.title + ": " + v.name, `https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.key)}?autoplay=1`, e.currentTarget) },
         h("span", {}, h("img", { src: `https://i.ytimg.com/vi/${encodeURIComponent(v.key)}/mqdefault.jpg`, alt: "", loading: "lazy", onerror: (e) => (e.target.style.visibility = "hidden") }), icon("play")),
         h("b", {}, v.name), h("small", {}, v.type))) : null,
-      row("More like this", more, card));
+      row("More like this", more, card),
+      sitesBlock(MOVIE_SITES));
   }
 
   const hero = (list) => banner(list, (m) => [
@@ -185,6 +187,7 @@ export function movies(body, session) {
   shell = streamShell(body, {
     kind: "movies", brand: "Movies", placeholder: "Titles",
     tabs: [["home", "Home"], ["list", "My list"]],
+    corner: sitesButton(MOVIE_SITES),
     page: (id) => id === "home" ? home() : id.startsWith("g:") ? genrePage(id.slice(2))
       : [grid("My list", saved.read(), card, "Nothing saved yet. Open a title and press My list.")],
     search: (q) => [

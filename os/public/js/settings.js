@@ -20,6 +20,8 @@ export function settings(body, session) {
       h("small", { class: "muted" }, "lite turns off blur, video and extra effects. good for chromebooks."),
       h("h3", {}, "screen share mode"), opts([["off", "0"], ["on", "1"]], perf.share ? "1" : "0", (v) => setShare(v === "1")),
       h("small", { class: "muted" }, "for sharing your screen: lighter effects so the video stays smooth, and chat pop-ups stay hidden."),
+      h("h3", {}, "block screen"), opts([["on", "on"], ["off", "off"]], store.get("cloak", "on"), (v) => store.set("cloak", v)),
+      h("small", { class: "muted" }, "shows the LineWize block page when you click away from AstraOS."),
       h("div", { class: "opts" }, h("button", { class: "opt", onclick: fullscreen }, "full screen")),
       h("h3", {}, "text"), opts([["lowercase", "0"], ["as written", "1"]], store.get("proper", "0"), (v) => { store.set("proper", v); document.body.classList.toggle("proper", v === "1"); }),
       ...webSettings(draw),

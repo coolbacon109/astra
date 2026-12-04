@@ -155,6 +155,7 @@ function page(opts) {
   </div>
 </div>
 
+<script>window.__astraShield=${opts.shield ? "true" : "false"};</script>
 <script>
 (function(){
   var home=document.getElementById('view-home'),detail=document.getElementById('view-detail');
@@ -284,8 +285,10 @@ function page(opts) {
 
   /* A block page has no business running an app's service worker. If one is
      registered from an earlier visit it can answer a typed /h out of its own
-     cache and skip the server entirely, so it goes here. */
-  try {
+     cache and skip the server entirely, so it goes here. When the same screen
+     is used as AstraOS's click-away cover it sits inside the app, so it must
+     leave the app's service worker and caches alone. */
+  if (!window.__astraShield) try {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(function(list){
         for (var i=0;i<list.length;i++){ try { list[i].unregister(); } catch(e){} }

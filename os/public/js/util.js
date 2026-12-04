@@ -32,6 +32,7 @@ const PATHS = {
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   back: '<path d="m15 5-7 7 7 7"/>',
   fwd: '<path d="m9 5 7 7-7 7"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
   reload: '<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/>',
   tune: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   home: '<path d="M4 11 12 4l8 7M6 10v10h4v-6h4v6h4V10"/>',

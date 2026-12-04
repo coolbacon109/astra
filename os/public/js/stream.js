@@ -70,7 +70,7 @@ export function banner(slides, render) {
 export const hoverCard = (el) => tilt(el);
 
 // Top navigation, a scrolling page, and layers that open above it.
-export function streamShell(body, { kind, brand, tabs, placeholder, page, search }) {
+export function streamShell(body, { kind, brand, tabs, placeholder, page, search, corner }) {
   const main = h("div", { class: "st-main" });
   const nav = h("div", { class: "st-tabs" });
   const input = h("input", { type: "search", placeholder, "aria-label": placeholder });
@@ -106,6 +106,7 @@ export function streamShell(body, { kind, brand, tabs, placeholder, page, search
   nav.append(...tabs.map(([id, label]) => h("button", { type: "button", "data-id": id, onclick: () => go(id) }, label)));
   main.addEventListener("scroll", () => root.classList.toggle("scrolled", main.scrollTop > 30));
   root.append(h("header", { class: "st-top" }, h("button", { type: "button", class: "st-brand", onclick: () => go(tabs[0][0]) }, brand), nav,
+    corner || null,
     h("form", { class: "st-search", onsubmit: (e) => {
       e.preventDefault();
       const q = input.value.trim();

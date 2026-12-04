@@ -8,6 +8,7 @@ import { desktopFx } from "./desktop.js";
 import { rail } from "./rail.js";
 import { dash } from "./dash.js";
 import { setWallpaper, wallpaperPicker, WALLPAPERS } from "./wallpaper.js";
+import { initCloak } from "./cloak.js";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -127,6 +128,7 @@ const COMMANDS = [
   ["full screen", "Fill the whole screen", () => fullscreen()],
   ["next wallpaper", "Cycle the background", () => { const all = WALLPAPERS.map((w) => w[0]); setWallpaper(all[(all.indexOf(store.get("wp", "meteors")) + 1) % all.length]); }],
   ["next accent", "Change the highlight color", () => { const all = ACCENTS.map((a) => a[1]); accent(all[(all.indexOf(store.get("acc", all[0])) + 1) % all.length]); }],
+  ["block screen", "LineWize cover when you click away", () => store.set("cloak", store.get("cloak", "on") === "off" ? "on" : "off")],
   ["sign out", "Lock AstraOS", () => signOut()],
 ];
 const cmdList = h("div", { class: "tiles cmds", hidden: true }, COMMANDS.map(([name, blurb, fn]) =>
@@ -318,6 +320,7 @@ setWallpaper(store.get("wp", "meteors"));
 accent(store.get("acc", "#f2f2f5"));
 setTop("tab");
 document.body.classList.add("booting");
+initCloak();
 (async () => {
   try { session.config = await api("config"); } catch {}
   $("inviteRow").hidden = !session.config.invite;

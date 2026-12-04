@@ -8,6 +8,7 @@ import zlib from "node:zlib";
 import dns from "node:dns";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import { searchSongs, VIDEOS } from "./ytmusic.js";
 import { EventEmitter } from "node:events";
 import { pipeAudio, diagnose } from "./ytstream.js";
@@ -18,6 +19,10 @@ import { gameDb } from "./gamedb.js";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, "public");
+// The same LineWize notice the front door uses. AstraOS loads it as a
+// click-away cover, so the screen is the real page, not a re-drawing of it.
+const blockedPage = (() => { try { return createRequire(import.meta.url)("../front/blocked.js"); } catch { return null; } })();
+const FRONT_STATIC = path.join(ROOT, "..", "front", "static");
 // Optional .env file next to server.js: KEY=value lines (for OPENROUTER_API_KEY and friends).
 try {
   for (const line of fs.readFileSync(path.join(ROOT, ".env"), "utf8").split(/\r?\n/)) {
@@ -1021,6 +1026,23 @@ const server = http.createServer({ maxHeaderSize: 65536, keepAliveTimeout: 30000
     let p;
     try { p = decodeURIComponent(url.pathname); } catch { return send(res, 400, { error: "Bad path." }); }
     if (p.includes("\0")) return send(res, 400, { error: "Bad path." });
+    // The click-away cover. Same template as the front door, with the entry
+    // challenge and cache-clearing left out so it can sit inside the app.
+    if (p === "/__linewize") {
+      if (!blockedPage) return send(res, 404, { error: "Not found." });
+      res.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+        "Referrer-Policy": "no-referrer",
+      });
+      return res.end(blockedPage.page({ host: blockedPage.requestHost(req), ip: blockedPage.clientIp(req), path: "", shield: true }));
+    }
+    // Its artwork lives with the front door. Served here too, so the cover
+    // still draws when AstraOS runs on its own port.
+    if (p.startsWith("/static/media/") || p.startsWith("/static/fonts/"))
+      return serveFile(req, res, FRONT_STATIC, p.slice("/static/".length));
+    if (p === "/favicon.svg") return serveFile(req, res, path.join(ROOT, "..", "front"), "favicon.svg");
     if (p === "/uv/uv.config.js") return serveFile(req, res, PUBLIC, "uv.config.js");
     for (const [prefix, dir] of proxy.mounts)
       if (p.startsWith(prefix)) return serveFile(req, res, dir, p.slice(prefix.length));

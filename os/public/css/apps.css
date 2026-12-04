@@ -230,6 +230,31 @@ svg.ic .fill,svg.ic path.fill{fill:currentColor;stroke:none}
 .st-tabs button:hover{color:#fff}.st-tabs button.on{color:#fff;border-color:var(--sa)}
 .st-search{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:8px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.16);transition:border-color .2s}
 .st-search:focus-within{border-color:var(--sa)}.st-search svg.ic{width:16px;height:16px}.st-search input{width:120px;border:0;background:none;outline:none;font-size:12.5px;transition:width .35s var(--ease)}.st-search input:focus{width:200px}
+/* external sites, carried over from v2: each opens in the Web app */
+.st-sites{position:relative;flex:none}
+.st-sites-btn{display:flex;align-items:center;gap:7px;padding:6px 11px;border-radius:8px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.16);font-size:12px;font-weight:700;color:#e7e7ef;white-space:nowrap;transition:border-color .2s,background .2s}
+.st-sites-btn:hover,.st-sites-btn[aria-expanded="true"]{border-color:var(--sa)}
+.st-sites-btn svg.ic{width:15px;height:15px}
+.st-sites-btn b{min-width:19px;padding:1px 6px;border-radius:999px;background:var(--sa);color:#fff;font-size:10.5px;text-align:center}
+.st-anime .st-sites-btn b{color:#140a00}
+.st-sites-btn svg.ic:last-child{width:12px;height:12px;opacity:.7;transition:rotate .2s}
+.st-sites-btn[aria-expanded="true"] svg.ic:last-child{rotate:180deg}
+.st-sites-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:min(360px,86vw);padding:8px;border-radius:12px;background:#17141f;border:1px solid rgba(255,255,255,.13);box-shadow:0 24px 60px rgba(0,0,0,.65)}
+.st-sites-head{display:flex;align-items:center;gap:8px;padding:2px 2px 8px}
+.st-sites-head input{flex:1;min-width:0;padding:7px 10px;border-radius:7px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);font-size:12px}
+.st-sites-head span{flex:none;font-size:10.5px;color:#8f8fa0}
+.st-sites-list{max-height:min(58vh,420px);overflow:auto;scrollbar-width:thin}
+.st-site-row{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border-radius:8px;text-align:left}
+.st-site-row:hover,.st-site-row:focus-visible{background:rgba(255,255,255,.08)}
+.st-site-row>span{flex:1;min-width:0}
+.st-site-row b{display:block;font-size:12.5px;line-height:1.3}
+.st-site-row small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#9a9aab;font-size:11px}
+.st-site-row em{flex:none;padding:1px 6px;border-radius:4px;background:var(--sa);color:#fff;font:800 9px var(--ui);font-style:normal}
+.st-site-mark{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:8px;background:hsl(var(--h) 55% 38%);color:#fff;font:800 11px var(--disp);font-style:normal;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.st-site-chips{display:flex;flex-wrap:wrap;gap:8px;padding:4px 20px 8px}
+.st-site-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);font-size:12px;font-weight:600;transition:.2s}
+.st-site-chip:hover{border-color:var(--sa);background:rgba(255,255,255,.14)}
+.st-site-chip .st-site-mark{width:23px;height:23px;border-radius:50%;font-size:9.5px}
 .st-main{flex:1;min-height:0;overflow:auto;overflow-x:hidden;padding-bottom:20px}
 .st-movies .st-main>:first-child:not(.st-hero){margin-top:62px}
 .st-hero{position:relative;height:clamp(270px,38cqi,420px);overflow:hidden;background:#15121c}
@@ -294,6 +319,7 @@ svg.ic .fill,svg.ic path.fill{fill:currentColor;stroke:none}
 .an-episodes b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:7px;font-size:12px;line-height:1.35}.an-episodes small{color:#9a9aab;font-size:11px}
 @container (max-width:640px){
   .st-top{flex-wrap:wrap;gap:6px 12px;padding:8px 12px}.st-anime .st-top{padding:8px 12px}.st-tabs{order:3;flex-basis:100%}.st-search{margin-left:auto}.st-search input,.st-search input:focus{width:110px}
+  .st-sites-btn span{display:none}.st-sites-pop{right:-60px}
   .st-movies .st-main>:first-child:not(.st-hero){margin-top:96px}.st-poster,.mv-detail-top>img,.an-head>img{display:none}.st-copy{max-width:calc(100% - 40px)}.st-copy>p:not(.st-meta){display:none}.setup form{flex-direction:column}
 }
 @media (hover:none){.st-arrow{display:none}}
