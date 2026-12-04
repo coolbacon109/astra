@@ -24,8 +24,10 @@ const { spawn } = require('child_process');
 
 const ROOT = __dirname;
 const FRONT_PORT = Number(process.env.PORT || 6741);
-/* containers (Railway etc.) must be reachable on all interfaces; local runs set HOST explicitly */
-const HOST = process.env.HOST || '0.0.0.0';
+/* Loopback by default. A public listener is a second front door with no gate
+ * on it, so binding wide is opt-in via HOST and should only be used where the
+ * platform provides the only network path (Railway, Fly, etc). */
+const HOST = process.env.HOST || '127.0.0.1';
 const V2_PORT = Number(process.env.V2_PORT || 6742);
 const OS_PORT = Number(process.env.OS_PORT || 6743);
 const V2_RETRY_MS = 250;
@@ -69,9 +71,14 @@ function loadEntryCode() {
 }
 
 const ENTRY_CODE = loadEntryCode();
-const ENTRY_TOKEN = crypto.createHmac('sha256', ENTRY_CODE)
-  .update('astra-front-entry')
-  .digest('base64url');
+
+/* The gate is no longer a password. A ticket is minted only for a request that
+ * arrived on the loopback interface with a loopback Host and no proxy headers —
+ * i.e. an SSH tunnel into this box. See front/gate.js for the rules. */
+const gate = require('./front/gate');
+gate.configure({
+  logDir: process.env.ASTRA_DATA_DIR || process.env.DATA_DIR || path.join(ROOT, 'data')
+});
 
 /* ------------------------------------------------------------------ */
 /* Per-person codes                                                    */
@@ -143,38 +150,9 @@ function accountForPassword(password) {
   return null;
 }
 
-/* Ask v2 for a real session, so the visitor lands already signed in. */
-function loginSession(username, password) {
-  return new Promise((resolve) => {
-    const payload = JSON.stringify({ username, password, remember: true });
-    const reqUp = http.request(
-      {
-        host: '127.0.0.1',
-        port: V2_PORT,
-        method: 'POST',
-        path: '/api/auth/login',
-        headers: {
-          'content-type': 'application/json',
-          'content-length': Buffer.byteLength(payload),
-          'x-forwarded-for': '127.0.0.1'
-        }
-      },
-      (up) => {
-        let body = '';
-        up.on('data', (c) => { body += c; if (body.length > 4096) body = body.slice(0, 4096); });
-        up.on('end', () => {
-          const raw = up.headers['set-cookie'];
-          const list = Array.isArray(raw) ? raw : (raw ? [raw] : []);
-          const session = list.find((c) => /^astra_session=/.test(c));
-          resolve(up.statusCode === 200 && session ? session : null);
-        });
-      }
-    );
-    reqUp.on('error', () => resolve(null));
-    reqUp.setTimeout(5000, () => { try { reqUp.destroy(); } catch (e) {} resolve(null); });
-    reqUp.end(payload);
-  });
-}
+/* The decoy no longer opens a v2 session. It used to call /api/auth/login so a
+ * person who knew an account password landed signed in; that is exactly the
+ * path that has to stay dead, so the call is gone. */
 
 /* Crude but enough: six wrong codes per address per five minutes. */
 const entryAttempts = new Map();
@@ -208,10 +186,21 @@ function cookieValue(req, name) {
  * as the decoy block page. That reads as "the domain got blocked" when nothing
  * was blocked at all, so it now survives a restart for 30 days. Enter the code
  * once per browser, not once per launch. */
-const ENTRY_COOKIE_AGE = 60 * 60 * 24 * 30;
-
+/* The ticket is the only thing that opens the app. No session exception, no
+ * "document vs fetch" carve-out — a script, a service worker or a typed /h all
+ * see the same block page until a ticket has been minted for this browser.
+ *
+ * A ticket is bound to the User-Agent it was minted for and lives in memory,
+ * so a restart or a revoke kills it, and copying the cookie to another browser
+ * fails the UA check. */
 function hasGate(req) {
-  return cookieValue(req, ENTRY_COOKIE) === ENTRY_TOKEN;
+  return Boolean(gate.check(req));
+}
+
+/* A cookie with the old name is a dead thing now. Clear it whenever it shows up
+ * so a browser that entered under the old scheme stops sending it forever. */
+function clearLegacyGate(res) {
+  try { res.setHeader('set-cookie', gate.clearLegacyCookieHeader()); } catch (e) {}
 }
 
 function isOsHost(req) {
@@ -220,14 +209,15 @@ function isOsHost(req) {
 }
 
 function entryCookie(req) {
+  /* Kept for the decoy: the old cookie name, a value nothing validates. */
   const secure = req.headers['x-forwarded-proto'] === 'https' || Boolean(req.socket && req.socket.encrypted);
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().split(':')[0].toLowerCase();
   const domainAttr = (host === 'classnotes.space' || host.endsWith('.classnotes.space')) ? 'Domain=classnotes.space' : '';
   return [
-    ENTRY_COOKIE + '=' + ENTRY_TOKEN,
+    ENTRY_COOKIE + '=' + crypto.randomBytes(32).toString('base64url'),
     domainAttr,
     'Path=/',
-    'Max-Age=' + ENTRY_COOKIE_AGE,
+    'Max-Age=' + (60 * 60 * 24 * 30),
     'HttpOnly',
     'SameSite=Lax',
     secure ? 'Secure' : ''
@@ -332,6 +322,9 @@ function serveFrontFile(file, res) {
  * earned. Same bytes either way, so a probe cannot tell the domain from a
  * path that exists. */
 function serveBlocked(req, res, pathname) {
+  /* A browser that entered under the old scheme is still sending the old
+   * cookie. Drop it here so it stops coming back. */
+  clearLegacyGate(res);
   /* A crawler scoring this domain for a category is not the student the block
    * page was written for. It gets an ordinary study site instead, so the
    * classifier files the host under education rather than a spoofed filter
@@ -471,10 +464,109 @@ const server = http.createServer((req, res) => {
     return res.end('astra front ok');
   }
 
-  /* the only way in: a password (or the master code) buys the entry cookie.
-   * A code is not proof of a browser, though - a script that finds the code
-   * posts it the same way a student does. So entry also needs a solved
-   * challenge and a set of signals only a real rendering engine produces. */
+  /* ------------------------------------------------------------------ */
+  /* Local entry — the only door                                         */
+  /*                                                                     */
+  /* A ticket is minted only when the request arrived on the loopback     */
+  /* interface, named a loopback Host, and carried no proxy headers.      */
+  /* Caddy stamps every proxied request with X-Forwarded-For and the real */
+  /* Host, so nothing from the internet can satisfy that test.            */
+  /*                                                                     */
+  /*   ssh -L 6740:127.0.0.1:6740 root@<box>                             */
+  /*   open http://127.0.0.1:6740/__local                                */
+  /* ------------------------------------------------------------------ */
+
+  if (p === '/__local' || p === '/__local/') {
+    if (!gate.isLocalRequest(req)) {
+      gate.logHit(req, 'local-denied', p);
+      return sendSimple(res, 404, 'Not found');
+    }
+    const minted = gate.mint(req, 'ssh-tunnel');
+    gate.logHit(req, 'local-grant', minted.record.id.slice(0, 8));
+    res.writeHead(302, {
+      Location: '/launch',
+      'set-cookie': [gate.cookieHeader(req, minted.token), gate.clearLegacyCookieHeader()],
+      'cache-control': 'no-store'
+    });
+    return res.end();
+  }
+
+  if (p === '/__local/invite') {
+    if (!gate.isLocalRequest(req)) return sendSimple(res, 404, 'Not found');
+    if (req.method !== 'POST') return sendSimple(res, 405, 'Method not allowed');
+    let body = '';
+    req.on('data', (c) => { body += c; if (body.length > 1024) req.destroy(); });
+    req.on('end', () => {
+      if (res.writableEnded) return;
+      let label = 'invite';
+      try { label = String((JSON.parse(body || '{}') || {}).label || 'invite'); } catch (e) {}
+      const inv = gate.mintInvite(label);
+      const host = String(process.env.ASTRA_PUBLIC_HOST || req.headers.host || '127.0.0.1:6740');
+      const url = `https://${host.replace(/:\d+$/, '')}/__i/${inv.nonce}`;
+      gate.logHit(req, 'invite-mint', inv.label);
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(JSON.stringify({ ok: true, url, expiresInSec: Math.floor(gate.INVITE_TTL_MS / 1000) }));
+    });
+    return;
+  }
+
+  if (p === '/__local/status') {
+    if (!gate.isLocalRequest(req)) return sendSimple(res, 404, 'Not found');
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    return res.end(JSON.stringify({
+      ok: true,
+      tickets: gate.listTickets(),
+      invites: gate.listInvites(),
+      hits: gate.readHits(50)
+    }, null, 2));
+  }
+
+  if (p === '/__local/revoke') {
+    if (!gate.isLocalRequest(req)) return sendSimple(res, 404, 'Not found');
+    if (req.method !== 'POST') return sendSimple(res, 405, 'Method not allowed');
+    let body = '';
+    req.on('data', (c) => { body += c; if (body.length > 1024) req.destroy(); });
+    req.on('end', () => {
+      if (res.writableEnded) return;
+      let target = 'all';
+      try { target = String((JSON.parse(body || '{}') || {}).target || 'all'); } catch (e) {}
+      const removed = target === 'all' ? gate.revokeAll() : (gate.revoke(target) ? 1 : 0);
+      gate.logHit(req, 'revoke', `${target}:${removed}`);
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(JSON.stringify({ ok: true, removed }));
+    });
+    return;
+  }
+
+  if (p.startsWith('/__i/')) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return sendSimple(res, 405, 'Method not allowed');
+    const nonce = p.slice('/__i/'.length).split('/')[0];
+    const inv = gate.redeemInvite(nonce);
+    if (!inv) {
+      gate.logHit(req, 'invite-bad', String(nonce).slice(0, 6));
+      return sendSimple(res, 404, 'Not found');
+    }
+    const minted = gate.mint(req, 'invite:' + inv.label);
+    gate.logHit(req, 'invite-used', inv.label);
+    res.writeHead(302, {
+      Location: '/launch',
+      'set-cookie': [gate.cookieHeader(req, minted.token), gate.clearLegacyCookieHeader()],
+      'cache-control': 'no-store',
+      'referrer-policy': 'no-referrer'
+    });
+    return res.end();
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Decoy                                                               */
+  /*                                                                     */
+  /* The old gate stays online and keeps answering. It accepts the old    */
+  /* master code and any account password, hands back a cookie with the   */
+  /* old name, and grants nothing — no ticket, no v2 session. Whoever     */
+  /* found the old way keeps using it, lands on the block page, and       */
+  /* writes it off as broken. Every attempt is logged.                    */
+  /* ------------------------------------------------------------------ */
+
   if (p === '/__challenge') {
     if (req.method !== 'GET') return sendSimple(res, 405, 'Method not allowed');
     const challenge = entryChallenge.issue();
@@ -490,6 +582,7 @@ const server = http.createServer((req, res) => {
     const ip = String(req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || 'unknown')
       .split(',')[0].trim();
     if (entryLimited(ip)) {
+      gate.logHit(req, 'decoy-limited', ip);
       res.writeHead(429, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
       return res.end(JSON.stringify({ ok: false, error: 'too many attempts' }));
     }
@@ -522,10 +615,9 @@ const server = http.createServer((req, res) => {
       if (!/^\/[^/]/.test(next) || next.length > 512) next = '';
       const destination = next || (isOsHost(req) ? '/' : '/launch');
 
-      /* A solved challenge and a plausible browser, or nothing. Checked before
-       * the code so a script cannot learn anything by probing the code path. */
       if (!entryChallenge.verifyPow(pow) || !entryChallenge.signalsOk(signals)) {
         noteEntryFailure(ip);
+        gate.logHit(req, 'decoy-pow', code.slice(0, 16));
         res.writeHead(401, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(JSON.stringify({ ok: false }));
       }
@@ -533,35 +625,21 @@ const server = http.createServer((req, res) => {
       const a = Buffer.from(given.padEnd(64, '\0').slice(0, 64));
       const b = Buffer.from(ENTRY_CODE.padEnd(64, '\0').slice(0, 64));
       const master = given.length > 0 && crypto.timingSafeEqual(a, b);
-      if (master) {
-        res.writeHead(200, {
-          'content-type': 'application/json; charset=utf-8',
-          'cache-control': 'no-store',
-          'set-cookie': entryCookie(req)
-        });
-        return res.end(JSON.stringify({ ok: true, next: destination }));
-      }
-      const account = accountForPassword(code);
-      if (!account) {
+      const account = master ? null : accountForPassword(code);
+      if (!master && !account) {
         noteEntryFailure(ip);
+        gate.logHit(req, 'decoy-miss', code.slice(0, 16));
         res.writeHead(401, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(JSON.stringify({ ok: false }));
       }
-      loginSession(account, code).then((sessionCookie) => {
-        const cookies = [entryCookie(req)];
-        if (sessionCookie) {
-          const cleaned = sessionCookie
-            .replace(/;\s*SameSite=None;\s*Secure/gi, '; SameSite=Lax')
-            .replace(/;\s*Domain=[^;]+/gi, '');
-          cookies.push(cleaned);
-        }
-        res.writeHead(200, {
-          'content-type': 'application/json; charset=utf-8',
-          'cache-control': 'no-store',
-          'set-cookie': cookies
-        });
-        res.end(JSON.stringify({ ok: true, next: sessionCookie ? destination : '/v2' }));
+      // Accepted, and worthless. No ticket is minted, no session is opened.
+      gate.logHit(req, master ? 'decoy-master' : 'decoy-account', account || given.slice(0, 16));
+      res.writeHead(200, {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+        'set-cookie': entryCookie(req)
       });
+      return res.end(JSON.stringify({ ok: true, next: destination }));
     });
     return;
   }
@@ -756,7 +834,14 @@ let shuttingDown = false;
 function startChild(tag, cwd, port) {
   /* on hosts with a mounted volume (ASTRA_DATA_DIR set), the child keeps
    * its stores in its own subfolder so they survive redeploys */
-  const env = Object.assign({}, process.env, { PORT: String(port), HOST: '0.0.0.0', TRUST_PROXY: '1' });
+  /* Children listen on loopback only. A child on 0.0.0.0 is a second front door
+   * with no gate on it — that is how the last set of kids got in. Override with
+   * CHILD_HOST only for a container that has no other network path. */
+  const env = Object.assign({}, process.env, {
+    PORT: String(port),
+    HOST: process.env.CHILD_HOST || '127.0.0.1',
+    TRUST_PROXY: '1'
+  });
   if (process.env.ASTRA_DATA_DIR) {
     const childData = path.join(process.env.ASTRA_DATA_DIR, tag);
     try { fs.mkdirSync(childData, { recursive: true }); } catch (e) {}
