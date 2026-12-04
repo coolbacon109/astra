@@ -4908,6 +4908,53 @@ function isUserAdFree(u) {
   return uname === 'coolbacon' || uname === 'jase';
 }
 
+function getProxyBackendConfig() {
+  const rawBackend = String(process.env.PROXY_BACKEND || serverConfig.proxyBackend || 'local').trim().toLowerCase();
+  const backend = rawBackend === 'astraos' ? 'astraos' : 'local';
+  const base = String(process.env.ASTRAOS_BASE || serverConfig.astraosBase || '').trim().replace(/\/+$/, '');
+  const token = String(process.env.ASTRAOS_TOKEN || serverConfig.astraosToken || '').trim();
+  return { backend, base, token };
+}
+
+function buildAstraOsServiceWorkerScript() {
+  return `/* AstraOS Scramjet 2 + UV service worker */
+const problem = { scram: '', uv: '' };
+const say = (e) => String((e && (e.stack || e.message)) || e).split('\\n').slice(0, 3).join(' ').slice(0, 300);
+let scram = false, uv = null;
+try {
+  importScripts('/controller/controller.sw.js');
+  scram = typeof $scramjetController?.shouldRoute === 'function';
+  if (!scram) problem.scram = "Scramjet's worker file loaded but didn't start.";
+} catch (e) { problem.scram = say(e); }
+try {
+  importScripts('/uv/uv.bundle.js', '/uv/uv.config.js');
+  importScripts(self.__uv$config.sw);
+  uv = new UVServiceWorker();
+} catch (e) { problem.uv = say(e); }
+
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('message', (e) => {
+  const d = e.data;
+  if (d === 'astra:status') e.source?.postMessage({ astra: 'status', ...problem });
+  else if (d === 'astra:claim' || (d && (d.type === 'CLAIM_CLIENTS' || d.type === 'SKIP_WAITING'))) {
+    if (d && d.type === 'SKIP_WAITING') self.skipWaiting();
+    else e.waitUntil(self.clients.claim());
+  }
+});
+
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (url.origin !== location.origin) return;
+  if (uv && url.pathname.startsWith(self.__uv$config.prefix)) {
+    event.respondWith(uv.fetch(event));
+  } else if (scram && $scramjetController.shouldRoute(event)) {
+    event.respondWith($scramjetController.route(event));
+  }
+});
+`;
+}
+
 function getPublicServerConfig(user = null) {
   const rawSlots = (serverConfig.adSlots && typeof serverConfig.adSlots === 'object') ? serverConfig.adSlots : {};
   const adFree = isUserAdFree(user);
@@ -5051,12 +5098,14 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('Not found');
     }
+    const proxyCfg = getProxyBackendConfig();
+    const useAstraOsSw = proxyCfg.backend === 'astraos' && proxyCfg.base && proxyCfg.token;
     res.writeHead(200, {
       'Content-Type': 'application/javascript; charset=utf-8',
       'Service-Worker-Allowed': '/',
       'Cache-Control': 'no-store'
     });
-    return res.end(buildUnifiedServiceWorkerScript());
+    return res.end(useAstraOsSw ? buildAstraOsServiceWorkerScript() : buildUnifiedServiceWorkerScript());
   }
 
   if (pathname === '/astra-sw.js') {
@@ -5188,6 +5237,8 @@ const server = http.createServer(async (req, res) => {
   // nine-byte 404 as any dead path.
   if (!sessionUser && (
     pathname.startsWith('/scram/') ||
+    pathname.startsWith('/scram2/') ||
+    pathname.startsWith('/controller/') ||
     pathname.startsWith('/uv/') ||
     pathname.startsWith('/baremux/') ||
     pathname.startsWith('/epoxy/') ||
@@ -5208,6 +5259,19 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname.startsWith('/scram/')) {
     return serveFromDir(scramjetPath, pathname.slice('/scram/'.length), req, res, { 'Cache-Control': 'public, max-age=86400' });
+  }
+
+  if (pathname.startsWith('/scram2/')) {
+    const scram2Dir = path.join(ROOT_DIR, '..', 'os', 'node_modules', '@mercuryworkshop', 'scramjet', 'dist');
+    const extra = /\.wasm$/.test(pathname)
+      ? { 'Content-Type': 'application/wasm', 'Cache-Control': 'public, max-age=86400' }
+      : { 'Cache-Control': 'public, max-age=86400' };
+    return serveFromDir(scram2Dir, pathname.slice('/scram2/'.length), req, res, extra);
+  }
+
+  if (pathname.startsWith('/controller/')) {
+    const controllerDir = path.join(ROOT_DIR, '..', 'os', 'node_modules', '@mercuryworkshop', 'scramjet-controller', 'dist');
+    return serveFromDir(controllerDir, pathname.slice('/controller/'.length), req, res, { 'Cache-Control': 'public, max-age=86400' });
   }
 
   /* Scramjet 3 (3.0.0-alpha) and its controller, vendored under vendor/scram3.
@@ -5446,6 +5510,22 @@ const server = http.createServer(async (req, res) => {
       writeJsonStoreAtomic(REVIEWS_FILE, next);
       return sendJson(res, 200, { ok: true, reviews: next });
     }
+  }
+
+  if (pathname === '/api/proxy/config') {
+    if (!sessionUser) {
+      return sendJson(res, 401, { ok: false, error: 'login required' });
+    }
+    const cfg = getProxyBackendConfig();
+    if (cfg.backend !== 'astraos' || !cfg.base || !cfg.token) {
+      return sendJson(res, 200, { ok: true, backend: 'local' });
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      backend: 'astraos',
+      base: cfg.base,
+      token: cfg.token
+    });
   }
 
   if (pathname === '/api/proxy/cookies') {

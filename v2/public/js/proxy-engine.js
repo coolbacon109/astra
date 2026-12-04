@@ -12,6 +12,81 @@ let frameWatchdogTimer = null;
  * only claims paths under it, which is why both engines can live in one SW. */
 let scramjet3 = null;
 let scramjet3Promise = null;
+let astraosState = null;
+
+function loadClassicScript(src) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector(`script[data-astra-src="${src}"]`)) return resolve();
+    const s = document.createElement('script');
+    s.src = src;
+    s.async = false;
+    s.dataset.astraSrc = src;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error(`Failed to load ${src}`));
+    document.head.appendChild(s);
+  });
+}
+
+async function initAstraOsRuntime(cfg) {
+  const base = String(cfg.base || '').replace(/\/+$/, '');
+  const token = String(cfg.token || '');
+  if (!base || !token) return false;
+
+  // Ensure /controller/controller.api.js is loaded for Scramjet 2's $scramjetController
+  await loadClassicScript('/controller/controller.api.js');
+  if (!window.$scramjetController || typeof window.$scramjetController.Controller !== 'function') {
+    throw new Error('AstraOS Scramjet 2 controller API unavailable');
+  }
+
+  let sw = null;
+  if (navigator.serviceWorker?.register) {
+    const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' });
+    if (reg.active) {
+      try { reg.update().catch(() => {}); } catch {}
+    } else {
+      try { await reg.update(); } catch {}
+    }
+    if (reg.waiting) {
+      try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch {}
+    }
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      try { reg.active?.postMessage('astra:claim'); } catch {}
+      await new Promise((r) => {
+        navigator.serviceWorker.addEventListener('controllerchange', r, { once: true });
+        setTimeout(r, 2000);
+      });
+    }
+    sw = navigator.serviceWorker.controller || reg.active;
+  }
+  if (!sw) throw new Error('no service worker for AstraOS proxy');
+
+  const baseUrl = new URL(base);
+  const wsProto = baseUrl.protocol === 'https:' ? 'wss:' : 'ws:';
+  const websocket = `${wsProto}//${baseUrl.host}/wisp/?token=${encodeURIComponent(token)}`;
+  const { default: AstraTransport2 } = await import(`${base}/astra-transport2.mjs`);
+  const transport = new AstraTransport2({
+    base,
+    token,
+    websocket,
+    mode: 'server'
+  });
+  if (typeof transport.init === 'function') await transport.init();
+
+  const controller = new window.$scramjetController.Controller({
+    serviceworker: sw,
+    transport,
+    config: {
+      scramjetPath: '/scram2/scramjet.js',
+      wasmPath: '/scram2/scramjet.wasm',
+      injectPath: '/controller/controller.inject.js'
+    }
+  });
+  await controller.wait();
+  astraosState = { base, token, controller, frames: new WeakMap(), ready: true };
+  window.__astraOsProxy = astraosState;
+  return true;
+}
 
 export const proxyPrefs = {
   engine: 'scramjet', // scramjet is always primary default
@@ -97,6 +172,18 @@ export function decodeProxyClientUrl(url) {
   const s = String(url || '').trim();
   if (!s) return s;
   try {
+    if (astraosState?.ready && astraosState.controller) {
+      if (typeof astraosState.controller.decodeUrl === 'function') {
+        const dec = astraosState.controller.decodeUrl(s);
+        if (/^https?:\/\//i.test(dec)) return dec;
+      }
+      if (astraosState.controller.prefix && s.includes(astraosState.controller.prefix) && astraosState.controller.codec?.decode) {
+        const tail = (s.split(astraosState.controller.prefix)[1] || '').split('#')[0];
+        const encoded = tail.includes('/') ? tail.slice(tail.indexOf('/') + 1) : tail;
+        const dec = astraosState.controller.codec.decode(encoded);
+        if (/^https?:\/\//i.test(dec)) return dec;
+      }
+    }
     if (scramjet3 && s.includes(scramjet3.prefix)) {
       // /sj3/<controllerId>/<frameId>/<encodedUrl> — the frame id is in the way.
       const tail = (s.split(scramjet3.prefix)[1] || '').split('#')[0];
@@ -211,6 +298,19 @@ export async function ensureProxyRuntimeReady(browserFrameEl = null) {
   if (!runtimeReadyPromise) {
     runtimeReadyPromise = (async () => {
       try {
+        try {
+          const cfgRes = await fetch('/api/proxy/config', { credentials: 'same-origin' });
+          if (cfgRes.ok) {
+            const cfg = await cfgRes.json();
+            if (cfg && cfg.backend === 'astraos' && cfg.base && cfg.token) {
+              const ok = await initAstraOsRuntime(cfg);
+              if (ok) return true;
+            }
+          }
+        } catch (err) {
+          console.warn('[astra] astraos proxy init failed, falling back to local', err);
+          astraosState = null;
+        }
         await healStaleScramjetDb();
         if (typeof $scramjetLoadController === 'function') {
           const { ScramjetController } = $scramjetLoadController();
@@ -302,7 +402,21 @@ const scramjet3Frames = new WeakMap();
 
 export async function loadProxiedFrame(frameEl, cleanUrl, engineOverride = null) {
   const engine = resolveEngineForUrl(cleanUrl, engineOverride);
-  if (engine !== 'ultraviolet' && scramjet3) {
+  if (engine !== 'ultraviolet' && astraosState?.ready && astraosState.controller) {
+    try {
+      let frame = astraosState.frames.get(frameEl);
+      if (!frame) {
+        frame = astraosState.controller.createFrame(frameEl);
+        astraosState.frames.set(frameEl, frame);
+      }
+      await frame.go(cleanUrl);
+      return { engine: 'scramjet2', url: cleanUrl };
+    } catch (err) {
+      console.warn('[astra] astraos scramjet 2 navigation failed', err);
+      astraosState.frames.delete(frameEl);
+    }
+  }
+  if (engine !== 'ultraviolet' && isTikTokUrl(cleanUrl) && scramjet3) {
     try {
       let frame = scramjet3Frames.get(frameEl);
       if (!frame) {
@@ -701,8 +815,7 @@ export async function navigateFrameWithFallback(browserFrameEl, cleanUrl, option
     } catch {}
   }
 
-  if (chosenEngine === 'scramjet' && isTikTokUrl(cleanUrl) && scramjet3) {
-    // 3.x is only used for TikTok (1.x handles all normal sites reliably).
+  if (chosenEngine === 'scramjet' && ((astraosState?.ready && astraosState.controller) || (isTikTokUrl(cleanUrl) && scramjet3))) {
     v3Pending = true;
     let res;
     try {
@@ -710,7 +823,7 @@ export async function navigateFrameWithFallback(browserFrameEl, cleanUrl, option
     } finally {
       v3Pending = false;
     }
-    if (res && res.engine === 'scramjet3') {
+    if (res && (res.engine === 'scramjet3' || res.engine === 'scramjet2')) {
       browserFrameEl.dataset.loadedEngine = 'scramjet';
       onStatus({ loading: false, engine: 'scramjet', text: '' });
       onLoaded({ url: cleanUrl, engine: 'scramjet', title: '' });
