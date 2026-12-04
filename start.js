@@ -203,6 +203,44 @@ function clearLegacyGate(res) {
   try { res.setHeader('set-cookie', gate.clearLegacyCookieHeader()); } catch (e) {}
 }
 
+/* Ask v2 for an admin session on loopback. Used only by /__local, so the
+ * operator lands on /h already signed in. v2 checks the socket address and
+ * refuses anything carrying proxy headers, so this cannot be reached from
+ * outside even if the port were exposed. */
+function localAdminSession() {
+  return new Promise((resolve) => {
+    const payload = '{}';
+    const reqUp = http.request(
+      {
+        host: '127.0.0.1',
+        port: V2_PORT,
+        method: 'POST',
+        path: '/api/auth/local-session',
+        headers: {
+          'content-type': 'application/json',
+          'content-length': Buffer.byteLength(payload)
+        }
+      },
+      (up) => {
+        const raw = up.headers['set-cookie'];
+        const list = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+        const session = list.find((c) => /^astra_session=/.test(c));
+        resolve(up.statusCode === 200 && session ? session : null);
+      }
+    );
+    reqUp.on('error', () => resolve(null));
+    reqUp.setTimeout(4000, () => { try { reqUp.destroy(); } catch (e) {} resolve(null); });
+    reqUp.end(payload);
+  });
+}
+
+/* Same-origin cookie for the tunnel: no Domain, no SameSite=None. */
+function cleanSessionCookie(raw) {
+  return String(raw)
+    .replace(/;\s*SameSite=None;\s*Secure/gi, '; SameSite=Lax')
+    .replace(/;\s*Domain=[^;]+/gi, '');
+}
+
 function isOsHost(req) {
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().split(':')[0].toLowerCase();
   return host === 'os.classnotes.space' || host === 'os.syllabusdesk.space';
@@ -434,7 +472,7 @@ const entryChallenge = require('./front/challenge');
 /* Front server                                                        */
 /* ------------------------------------------------------------------ */
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   let u;
   try {
     u = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -482,11 +520,15 @@ const server = http.createServer((req, res) => {
       return sendSimple(res, 404, 'Not found');
     }
     const minted = gate.mint(req, 'ssh-tunnel');
-    gate.logHit(req, 'local-grant', minted.record.id.slice(0, 8));
+    const session = await localAdminSession();
+    const cookies = [gate.cookieHeader(req, minted.token), gate.clearLegacyCookieHeader()];
+    if (session) cookies.push(cleanSessionCookie(session));
+    gate.logHit(req, 'local-grant', `${minted.record.id.slice(0, 8)}${session ? ' +session' : ''}`);
     res.writeHead(302, {
       Location: '/launch',
-      'set-cookie': [gate.cookieHeader(req, minted.token), gate.clearLegacyCookieHeader()],
-      'cache-control': 'no-store'
+      'set-cookie': cookies,
+      'cache-control': 'no-store',
+      'referrer-policy': 'no-referrer'
     });
     return res.end();
   }

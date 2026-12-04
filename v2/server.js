@@ -5637,6 +5637,30 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  /* Loopback-only admin session.
+   *
+   * The front mints this when the operator enters through the SSH tunnel: the
+   * request arrives on 127.0.0.1 with no proxy headers, which is proof it came
+   * from the box. It exists so local entry lands already signed in instead of
+   * bouncing off the /h login wall. A proxied request can never satisfy it. */
+  if (pathname === '/api/auth/local-session' && req.method === 'POST') {
+    const addr = String((req.socket && req.socket.remoteAddress) || '');
+    const loop = addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+    if (!loop || req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || req.headers['forwarded']) {
+      return sendJson(res, 404, { ok: false, error: 'not found' });
+    }
+    const users = (authStore && authStore.users) || {};
+    const admin = Object.values(users).find((u) => u && u.role === 'admin') ||
+      Object.values(users).find((u) => u && u.username);
+    if (!admin) return sendJson(res, 503, { ok: false, error: 'no account on this box' });
+    const token = signSessionToken(admin.username);
+    const isHttps = req.headers['x-forwarded-proto'] === 'https' || !!(req.socket && req.socket.encrypted);
+    const sameSitePart = isHttps ? 'SameSite=None; Secure' : 'SameSite=Lax';
+    return sendJson(res, 200, { ok: true, user: admin.username }, {
+      'Set-Cookie': `astra_session=${encodeURIComponent(token)}; HttpOnly; Path=/; ${sameSitePart}; Max-Age=604800`
+    });
+  }
+
   if (pathname === '/api/auth/logout' && req.method === 'POST') {
     const isHttps = req.headers['x-forwarded-proto'] === 'https' || !!(req.socket && req.socket.encrypted);
     const sameSitePart = isHttps ? 'SameSite=None; Secure' : 'SameSite=Lax';
