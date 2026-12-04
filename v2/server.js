@@ -2513,6 +2513,16 @@ function rewriteHtml(html, baseUrl, adblock, engine = 'scramjet') {
     if (m[0].toLowerCase().startsWith('<script')) {
       const attrs = m[1] || '';
       const body = m[2] || '';
+      // Video embeds ship an anti-tamper that blanks the page —
+      // location.replace('about:blank') — the moment it believes devtools are
+      // open. A proxied frame always looks like that, so vidsrc.sh and its
+      // cousins render as an empty black box. Dropping the loader is enough:
+      // their call site is guarded with `if (!window.DisableDevtool) return;`.
+      if (/disable-devtool/i.test(attrs) || /\bDisableDevtool\s*\(|\bondevtoolopen\b/.test(body)) {
+        parts.push('');
+        lastIndex = blockRegex.lastIndex;
+        continue;
+      }
       const cleanedAttrs = attrs
         .replace(/\s(?:integrity|nonce)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
         .replace(/(\bsrc\s*=\s*)(["'])([^"']*)\2/gi, (match, prefix, quote, val) => {
@@ -8178,21 +8188,28 @@ const server = http.createServer(async (req, res) => {
 
     const candidates = kind === 'movie' || kind === 'tv'
       ? [
-          { id: 'vidsrcsh', name: 'HD', url: kind === 'tv' ? `https://vidsrc.sh/embed/tv?imdb=${id}&s=${season}&e=${ep}` : `https://vidsrc.sh/embed/movie?imdb=${id}` },
-          { id: 'vidsrcto', name: 'HD 2', url: kind === 'tv' ? `https://vidsrc.to/embed/tv/${id}/${season}/${ep}` : `https://vidsrc.to/embed/movie/${id}` },
-          { id: 'vidfast', name: 'HD 3', url: kind === 'tv' ? `https://vidfast.pro/tv/${id}/${season}/${ep}` : `https://vidfast.pro/movie/${id}` },
-          { id: 'vidlink', name: 'Server 1', url: kind === 'tv' ? `https://vidlink.pro/tv/${id}/${season}/${ep}` : `https://vidlink.pro/movie/${id}` },
+          // VidLink is the only movie embed that survives the proxy intact —
+          // it ships no anti-tamper and its player renders inside a frame.
+          // vidsrc.sh is next once the devtool stripper gets it past its
+          // blanking script; the rest are reachable but flaky.
+          { id: 'vidlink', name: 'HD', url: kind === 'tv' ? `https://vidlink.pro/tv/${id}/${season}/${ep}` : `https://vidlink.pro/movie/${id}` },
+          { id: 'vidsrcsh', name: 'HD 2', url: kind === 'tv' ? `https://vidsrc.sh/embed/tv?imdb=${id}&s=${season}&e=${ep}` : `https://vidsrc.sh/embed/movie?imdb=${id}` },
+          { id: 'vidsrcto', name: 'HD 3', url: kind === 'tv' ? `https://vidsrc.to/embed/tv/${id}/${season}/${ep}` : `https://vidsrc.to/embed/movie/${id}` },
+          { id: 'vidfast', name: 'Server 1', url: kind === 'tv' ? `https://vidfast.pro/tv/${id}/${season}/${ep}` : `https://vidfast.pro/movie/${id}` },
           { id: '2embed', name: 'Server 2', url: kind === 'tv' ? `https://www.2embed.cc/embedtv/${id}&s=${season}&e=${ep}` : `https://www.2embed.cc/embed/${id}` },
           { id: 'multiembed', name: 'Server 3', url: `https://multiembed.mov/?video_id=${id}&tmdb=1${kind === 'tv' ? `&s=${season}&e=${ep}` : ''}` }
         ]
       : [
-          // VidNest documents this exact shape: AniList id, episode, sub/dub.
-          // megaplay.buzz used to sit here but it is a reel-sharing site now,
-          // not a provider — every id returned its own error page.
-          { id: 'vidnest', name: 'HD', url: `https://vidnest.fun/anime/${id}/${ep}/${dub ? 'dub' : 'sub'}` },
-          { id: 'vidnestpahe', name: 'HD 2', url: `https://vidnest.fun/animepahe/${id}/${ep}/${dub ? 'dub' : 'sub'}` },
-          ...(slug ? [{ id: '2anime', name: 'HD 3', url: `https://2anime.xyz/embed/${slug}-episode-${ep}` }] : []),
-          ...(slug ? [{ id: 'anizone', name: 'Server 1', url: `https://anizone.to/anime/${slug}?ep=${ep}` }] : [])
+          // vidsrc.sh serves an AniList-shaped anime embed and answers 200 from
+          // a datacenter IP — the only one of the bunch that does. VidNest and
+          // friends sit behind Cloudflare bot rules that 403 every request from
+          // this droplet, so they stay as later options for networks that can
+          // reach them.
+          { id: 'vidsrcani', name: 'HD', url: `https://vidsrc.sh/embed/anime/${id}/${ep}/${dub ? 'dub' : 'sub'}` },
+          { id: 'vidnest', name: 'HD 2', url: `https://vidnest.fun/anime/${id}/${ep}/${dub ? 'dub' : 'sub'}` },
+          { id: 'vidnestpahe', name: 'HD 3', url: `https://vidnest.fun/animepahe/${id}/${ep}/${dub ? 'dub' : 'sub'}` },
+          ...(slug ? [{ id: '2anime', name: 'Server 1', url: `https://2anime.xyz/embed/${slug}-episode-${ep}` }] : []),
+          ...(slug ? [{ id: 'anizone', name: 'Server 2', url: `https://anizone.to/anime/${slug}?ep=${ep}` }] : [])
         ];
 
     const cacheKey = `${kind}:${id}:${ep}:${dub ? 'd' : 's'}:${season}:${slug}`;
