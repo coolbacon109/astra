@@ -8341,8 +8341,8 @@ const server = http.createServer(async (req, res) => {
             messages,
             max_tokens: 1024
           };
-          if (mode !== 'step-by-step') {
-            bodyPayload.reasoning = { effort: 'low', exclude: true };
+          if (mode !== 'step-by-step' && !/^openrouter\/free$/i.test(targetModel)) {
+            bodyPayload.reasoning = { effort: 'low' };
           }
           const up = await fetch('https://openrouter.ai/api/v1/chat/completions', {
             method: 'POST',
@@ -8373,7 +8373,7 @@ const server = http.createServer(async (req, res) => {
       if (!hasUsableReply(upstream, data)) {
         const fallbacks = rawImg
           ? ['nvidia/nemotron-3.5-super-vl:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'openrouter/free']
-          : ['nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3.5-lightning:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'openrouter/free'];
+          : ['nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3-ultra-550b-a55b:free', 'nvidia/nemotron-3.5-lightning:free', 'openrouter/free', 'google/gemma-4-31b-it:free'];
         for (const fb of fallbacks) {
           if (fb === model) continue;
           const retry = await callOpenRouter(fb);
@@ -8388,7 +8388,7 @@ const server = http.createServer(async (req, res) => {
       if (!hasUsableReply(upstream, data)) {
         return sendJson(res, upstream.status >= 400 ? upstream.status : 502, {
           ok: false,
-          error: data?.error?.message || data?.message || `OpenRouter error (${upstream.status})`
+          error: data?.error?.message || data?.message || 'All AI models were busy. Please try again.'
         });
       }
       const msg = data?.choices?.[0]?.message || {};
