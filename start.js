@@ -512,7 +512,7 @@ const server = http.createServer((req, res) => {
       // Only a same-site absolute path resumes. "//evil.com" or anything with a
       // scheme would turn the gate into an open redirect.
       if (!/^\/[^/]/.test(next) || next.length > 512) next = '';
-      const destination = next || '/v2';
+      const destination = next || '/choose';
 
       /* A solved challenge and a plausible browser, or nothing. Checked before
        * the code so a script cannot learn anything by probing the code path. */
@@ -579,6 +579,83 @@ const server = http.createServer((req, res) => {
     if (p.startsWith('/static/fonts/')) {
       return serveFrontFile(path.join(FRONT_DIR, 'static', 'fonts', path.basename(p)), res);
     }
+  }
+
+  /* Post-unlock chooser: Astra v2 vs AstraOS */
+  if (p === '/choose' || p === '/choose/') {
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Choose Workspace</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 24px; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 20% 20%, rgba(124,92,255,0.18), transparent 45%),
+                  radial-gradient(circle at 80% 80%, rgba(56,189,248,0.14), transparent 45%),
+                  #090a0f;
+      color: #f4f4f7;
+    }
+    .wrap { width: 100%; max-width: 720px; text-align: center; }
+    h1 { margin: 0 0 8px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+    p.sub { margin: 0 0 28px; color: rgba(244,244,247,0.65); font-size: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    a.card {
+      display: flex; flex-direction: column; align-items: flex-start; text-align: left;
+      padding: 24px; border-radius: 18px; text-decoration: none; color: inherit;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+    }
+    a.card:hover {
+      transform: translateY(-2px);
+      background: rgba(255,255,255,0.07);
+      border-color: rgba(255,255,255,0.28);
+    }
+    .badge {
+      font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+      padding: 4px 10px; border-radius: 999px; margin-bottom: 14px;
+      background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.85);
+    }
+    .card h2 { margin: 0 0 6px; font-size: 20px; font-weight: 700; }
+    .card p { margin: 0; font-size: 13.5px; line-height: 1.5; color: rgba(244,244,247,0.65); }
+    .go { margin-top: 18px; font-size: 13px; font-weight: 600; color: #fff; opacity: 0.9; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>Where do you want to go?</h1>
+    <p class="sub">Pick a workspace to launch.</p>
+    <div class="grid">
+      <a class="card" href="/v2">
+        <span class="badge">Classic</span>
+        <h2>Astra v2</h2>
+        <p>Games, proxy browser, music, chat, and AI tools.</p>
+        <span class="go">Open Astra v2 &rarr;</span>
+      </a>
+      <a class="card" id="os-link" href="/os">
+        <span class="badge">Desktop</span>
+        <h2>AstraOS</h2>
+        <p>Full desktop OS with Scramjet 2 browser, apps, and AI.</p>
+        <span class="go">Open AstraOS &rarr;</span>
+      </a>
+    </div>
+  </main>
+  <script>
+    (function () {
+      var h = (location.hostname || '').replace(/^www\\./i, '');
+      if (h && h !== 'localhost' && !/^\\d+\\.\\d+\\.\\d+\\.\\d+$/.test(h)) {
+        document.getElementById('os-link').href = location.protocol + '//os.' + h;
+      }
+    })();
+  </script>
+</body>
+</html>`;
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+    return res.end(html);
   }
 
   /* Switch between AstraOS (/os) and Astra v2 (/v2, /exit-os) */
