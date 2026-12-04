@@ -6,7 +6,7 @@
 // /api/play/sources, which returns the provider list plus whether each one
 // answered a probe a moment ago.
 
-import { ensureProxyRuntimeReady, buildProxyUrl } from '/js/proxy-engine.js';
+import { ensureProxyRuntimeReady, buildProxyUrl, loadProxiedFrame } from '/js/proxy-engine.js';
 
 const EP_CHIP_LIMIT = 1500;
 const LOAD_TIMEOUT = 14000;
@@ -188,9 +188,8 @@ export function createPlayer(ctx, opts = {}) {
       return;
     }
 
-    frame.src = proxyUrlFor(src.url);
+    await loadProxiedFrame(frame, src.url);
   };
-
   frame.addEventListener('load', () => {
     if (!frame.src || frame.src === 'about:blank') return;
     clearTimeout(loadTimer);

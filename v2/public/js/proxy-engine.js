@@ -5,6 +5,14 @@ let bareMuxConn = null;
 let runtimeReadyPromise = null;
 let frameWatchdogTimer = null;
 
+/* Scramjet 3 (3.0.0-alpha) runs beside the 1.x engine rather than replacing it.
+ * 1.x cannot hydrate YouTube or TikTok — the rewriter changed between majors and
+ * those two are its worst case — so anything that needs them is sent here. The
+ * controller is per-tab: it mints a prefix of /sj3/<id>/ and the service worker
+ * only claims paths under it, which is why both engines can live in one SW. */
+let scramjet3 = null;
+let scramjet3Promise = null;
+
 export const proxyPrefs = {
   engine: 'scramjet', // scramjet is always primary default
   transport: 'libcurl', // libcurl (stable with astra3 patch) | epoxy
@@ -59,11 +67,16 @@ export function isTikTokUrl(url) {
 
 let navSeq = 0;
 let activeLoadHandler = null;
+// True while a 3.x navigation is in flight, so the blank intermediate document
+// its frame loads first is not mistaken for the result.
+let v3Pending = false;
 
 // Per-URL hint WITHOUT mutating user's saved global engine preference!
 export function resolveEngineForUrl(url, explicitOverride = null) {
   if (explicitOverride === 'scramjet' || explicitOverride === 'ultraviolet') return explicitOverride;
-  if (isTikTokUrl(url)) return 'ultraviolet';
+  // TikTok used to be pinned to Ultraviolet because Scramjet 1.x could not
+  // hydrate it. 3.x can, so the pin only applies while 3.x is unavailable.
+  if (isTikTokUrl(url) && !scramjet3) return 'ultraviolet';
   return proxyPrefs.engine === 'ultraviolet' ? 'ultraviolet' : 'scramjet';
 }
 
@@ -84,6 +97,13 @@ export function decodeProxyClientUrl(url) {
   const s = String(url || '').trim();
   if (!s) return s;
   try {
+    if (scramjet3 && s.includes(scramjet3.prefix)) {
+      // /sj3/<controllerId>/<frameId>/<encodedUrl> — the frame id is in the way.
+      const tail = (s.split(scramjet3.prefix)[1] || '').split('#')[0];
+      const encoded = tail.slice(tail.indexOf('/') + 1);
+      const dec = scramjet3.codec.decode(encoded);
+      if (/^https?:\/\//i.test(dec)) return dec;
+    }
     if (/\/scramjet\//i.test(s) && scramjetController?.decodeUrl) {
       const dec = scramjetController.decodeUrl(s);
       if (/^https?:\/\//i.test(dec)) return dec;
@@ -131,6 +151,60 @@ function healStaleScramjetDb() {
       };
     } catch { resolve(); }
   });
+}
+
+/* The 3.x controller takes its transport directly instead of going through
+ * bare-mux, and the SW only routes — the page does the fetching. So the
+ * transport is built here, handed over, and `wait()` resolves once the worker
+ * has answered the handshake. Without a transport the worker has no way to open
+ * a connection and every request times out. */
+export async function ensureScramjet3() {
+  if (scramjet3) return scramjet3;
+  if (scramjet3Promise) return scramjet3Promise;
+  scramjet3Promise = (async () => {
+    const api = window.$scramjetController;
+    const core = window.$scramjet;
+    if (!api || typeof api.Controller !== 'function') {
+      throw new Error('scramjet 3 controller not loaded');
+    }
+    const reg = await navigator.serviceWorker.ready;
+    const sw = navigator.serviceWorker.controller || reg.active;
+    if (!sw) throw new Error('no service worker for scramjet 3');
+
+    const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    const wisp = `${proto}${location.host}/wisp/`;
+    const modUrl = proxyPrefs.transport === 'epoxy' ? '/epoxy3/index.mjs' : '/libcurl3/index.mjs';
+    const mod = await import(modUrl);
+    const Transport = mod.default || mod.LibcurlClient || mod.EpoxyClient;
+    const transport = new Transport({ wisp });
+    await transport.init();
+
+    const codec = {
+      encode: (u) => encodeURIComponent(String(u)),
+      decode: (s) => { try { return decodeURIComponent(String(s)); } catch { return String(s); } }
+    };
+    const controller = new api.Controller({
+      serviceworker: sw,
+      transport,
+      config: {
+        prefix: '/sj3/',
+        scramjetPath: '/scram3/scramjet3.js',
+        wasmPath: '/scram3/scramjet3.wasm',
+        injectPath: '/scram3/controller3.inject.js',
+        codec
+      },
+      scramjetConfig: core && core.defaultConfig ? { ...core.defaultConfig } : {}
+    });
+    await controller.wait();
+    scramjet3 = { controller, prefix: controller.prefix || '/sj3/', codec };
+    window.__astraScramjet3 = scramjet3;
+    return scramjet3;
+  })().catch((err) => {
+    scramjet3Promise = null;
+    console.warn('[astra] scramjet 3 unavailable', err);
+    throw err;
+  });
+  return scramjet3Promise;
 }
 
 export async function ensureProxyRuntimeReady(browserFrameEl = null) {
@@ -185,6 +259,16 @@ export async function ensureProxyRuntimeReady(browserFrameEl = null) {
             await bareMuxConn.setTransport(fallback, [{ wisp: wispUrl }]);
           }
         }
+        // Optional: the 1.x engine still serves everything if this fails, so a
+        // missing wasm or a dead wisp must not take the whole runtime down. The
+        // cap matters because a slow wisp would otherwise hold this promise and
+        // every caller waiting on it.
+        try {
+          await Promise.race([
+            ensureScramjet3(),
+            new Promise((resolve) => setTimeout(resolve, 15000))
+          ]);
+        } catch {}
         return true;
       } catch {
         runtimeReadyPromise = null;
@@ -216,6 +300,32 @@ export function buildProxyUrl(cleanUrl, engineOverride = null) {
   }
   if (scramjetController?.encodeUrl) return `${location.origin}${scramjetController.encodeUrl(cleanUrl)}`;
   return `${location.origin}/scramjet/${encodeURIComponent(cleanUrl)}`;
+}
+
+/* Scramjet 3 needs the controller to own the frame. The service worker asks the
+ * page which frame a request belongs to, and a bare `iframe.src = ...` was never
+ * registered, so every request came back "No frame found". createFrame() does
+ * that registration once; go() navigates. The 1.x path keeps using src. */
+const scramjet3Frames = new WeakMap();
+
+export async function loadProxiedFrame(frameEl, cleanUrl, engineOverride = null) {
+  const engine = resolveEngineForUrl(cleanUrl, engineOverride);
+  if (engine !== 'ultraviolet' && scramjet3) {
+    try {
+      let frame = scramjet3Frames.get(frameEl);
+      if (!frame) {
+        frame = scramjet3.controller.createFrame(frameEl);
+        scramjet3Frames.set(frameEl, frame);
+      }
+      await frame.go(cleanUrl);
+      return { engine: 'scramjet3', url: cleanUrl };
+    } catch (err) {
+      console.warn('[astra] scramjet 3 navigation failed, falling back to 1.x', err);
+      scramjet3Frames.delete(frameEl);
+    }
+  }
+  frameEl.src = buildProxyUrl(cleanUrl, engineOverride);
+  return { engine, url: cleanUrl };
 }
 
 // Per-User Cross-Device Proxy Cookie Sync (IndexedDB <-> Backend /api/proxy/cookies)
@@ -554,6 +664,10 @@ export async function navigateFrameWithFallback(browserFrameEl, cleanUrl, option
 
   activeLoadHandler = () => {
     if (seq !== navSeq) return;
+    // A 3.x frame fires a load for its intermediate blank document before the
+    // real navigation starts; treating that as the result would trip the
+    // blank-page fallback every time.
+    if (v3Pending) return;
     let hrefNow = '';
     try { hrefNow = browserFrameEl.contentWindow?.location?.href || ''; } catch {}
     if (!hrefNow || hrefNow === 'about:blank') return;
@@ -593,6 +707,44 @@ export async function navigateFrameWithFallback(browserFrameEl, cleanUrl, option
       browserFrameEl.contentWindow.location.reload();
       return;
     } catch {}
+  }
+
+  if (chosenEngine === 'scramjet' && scramjet3) {
+    // 3.x owns its frames, so navigation goes through the controller rather
+    // than a URL assignment. It is the engine YouTube and TikTok need. The
+    // 1.x watchdog is re-armed longer here: a cold 3.x start pulls a 600 KB
+    // wasm and a full app bundle, which can pass 9.5 s and still be loading.
+    v3Pending = true;
+    let res;
+    try {
+      res = await loadProxiedFrame(browserFrameEl, cleanUrl);
+    } finally {
+      v3Pending = false;
+    }
+    if (res && res.engine === 'scramjet3') {
+      browserFrameEl.dataset.loadedEngine = 'scramjet';
+      clearTimeout(frameWatchdogTimer);
+      frameWatchdogTimer = setTimeout(() => {
+        if (seq !== navSeq) return;
+        try {
+          const doc = browserFrameEl.contentDocument;
+          const bodyLen = (doc?.body?.innerText || '').trim().length;
+          const hrefNow = browserFrameEl.contentWindow?.location?.href || '';
+          if (!doc || !hrefNow || hrefNow === 'about:blank' || ((doc?.documentElement?.innerHTML?.length || 0) < 180 && bodyLen === 0)) {
+            if (!alreadyRetried) {
+              triggerFallback('stalled');
+            } else {
+              detachLoad();
+              onStatus({ loading: false, engine: chosenEngine, text: '' });
+              onLoaded({ url: cleanUrl, engine: chosenEngine, title: '' });
+            }
+          }
+        } catch {
+          if (!alreadyRetried) triggerFallback('blocked');
+        }
+      }, 22000);
+      return;
+    }
   }
 
   if (chosenEngine === 'scramjet') {

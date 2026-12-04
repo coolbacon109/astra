@@ -5,6 +5,7 @@ const path = require('path');
 const os = require('os');
 const zlib = require('zlib');
 const crypto = require('crypto');
+const { spawn } = require('child_process');
 const { URL } = require('url');
 const { scramjetPath } = require('@mercuryworkshop/scramjet/path');
 const { uvPath } = require('@titaniumnetwork-dev/ultraviolet');
@@ -3878,6 +3879,21 @@ importScripts('/uv/uv.bundle.js');
 importScripts('/uv/uv.config.js');
 importScripts('/uv/uv.sw.js');
 
+/* Scramjet 3's controller worker. It is a thin router — the page owns the
+ * transport and does the fetching — and it only claims the prefix its own
+ * controller registered, so Astra's /scramjet/ and /uv/ prefixes are
+ * untouched. Its listener is registered before Astra's below so it wins. */
+importScripts('/scram3/controller3.sw.js');
+try {
+  self.addEventListener('fetch', (event) => {
+    try {
+      if (self.$scramjetController && self.$scramjetController.shouldRoute(event)) {
+        event.respondWith(self.$scramjetController.route(event));
+      }
+    } catch (e) {}
+  });
+} catch (e) {}
+
 const { ScramjetServiceWorker } = $scramjetLoadWorker();
 const scramjet = new ScramjetServiceWorker();
 const uv = new UVServiceWorker();
@@ -5194,6 +5210,19 @@ const server = http.createServer(async (req, res) => {
     return serveFromDir(scramjetPath, pathname.slice('/scram/'.length), req, res, { 'Cache-Control': 'public, max-age=86400' });
   }
 
+  /* Scramjet 3 (3.0.0-alpha) and its controller, vendored under vendor/scram3.
+   * Scramjet 1.x cannot hydrate YouTube or TikTok — the rewriter is the part
+   * that changed between majors, and those two are its worst case. The wasm is
+   * a single file, so it is served with an explicit content type rather than
+   * through the generic static helper. */
+  if (pathname.startsWith('/scram3/')) {
+    const scram3Dir = path.join(ROOT_DIR, 'vendor', 'scram3');
+    const extra = /\.wasm$/.test(pathname)
+      ? { 'Content-Type': 'application/wasm', 'Cache-Control': 'public, max-age=86400' }
+      : { 'Cache-Control': 'public, max-age=86400' };
+    return serveFromDir(scram3Dir, pathname.slice('/scram3/'.length), req, res, extra);
+  }
+
   if (pathname.startsWith('/uv/') && !pathname.startsWith('/uv/service/')) {
     return serveFromDir(uvPath, pathname.slice('/uv/'.length), req, res, { 'Cache-Control': 'public, max-age=86400' });
   }
@@ -5204,6 +5233,18 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname.startsWith('/epoxy/')) {
     return serveFromDir(EPOXY_PATH, pathname.slice('/epoxy/'.length), req, res, { 'Cache-Control': 'public, max-age=86400' });
+  }
+
+  /* Scramjet 3 speaks the newer proxy-transports interface, which is a
+   * different API from the bare-mux one the /epoxy/ and /libcurl/ routes
+   * serve. They live under their own prefixes so the 1.x engine keeps
+   * working untouched while the 3.x one is selected per-tab. */
+  if (pathname.startsWith('/libcurl3/')) {
+    return serveFromDir(path.join(ROOT_DIR, 'node_modules', 'libcurl-v3', 'dist'), pathname.slice('/libcurl3/'.length), req, res, { 'Cache-Control': 'public, max-age=86400' });
+  }
+
+  if (pathname.startsWith('/epoxy3/')) {
+    return serveFromDir(path.join(ROOT_DIR, 'node_modules', 'epoxy-v3', 'dist'), pathname.slice('/epoxy3/'.length), req, res, { 'Cache-Control': 'public, max-age=86400' });
   }
 
   if (pathname === '/libcurl/index.mjs') {
@@ -8214,6 +8255,66 @@ const server = http.createServer(async (req, res) => {
   // build the candidate list, probe them in parallel, return the ones that
   // answer. The client plays them inline through the proxy, so a source only
   // has to be reachable from this box.
+  // YouTube cannot be proxied — Scramjet and Ultraviolet both fail on it, and
+  // YouTube's own player refuses to hydrate through a rewriting proxy. So it is
+  // not proxied. ytdl-core resolves the DASH streams server-side and ffmpeg
+  // muxes them with -c copy (no re-encode, so it costs almost nothing) into a
+  // fragmented MP4 that plays progressively while it is still being written.
+  if (pathname === '/api/yt/stream') {
+    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
+    const vid = String(reqUrl.searchParams.get('id') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20);
+    if (!/^[A-Za-z0-9_-]{6,20}$/.test(vid)) {
+      return sendJson(res, 400, { ok: false, error: 'bad video id' });
+    }
+    const wantHeight = Math.max(240, Math.min(1080, Number(reqUrl.searchParams.get('q') || 720) || 720));
+    try {
+      const ytdl = await getYtdlInstance();
+      const info = await ytdl.getInfo(`https://www.youtube.com/watch?v=${vid}`);
+      const all = (info.formats || []).filter((f) => f && f.url);
+      const videoOnly = all.filter((f) => f.hasVideo && !f.hasAudio && /video\/mp4/i.test(f.mimeType || ''));
+      const audioMp4 = all.filter((f) => !f.hasVideo && f.hasAudio && /audio\/mp4/i.test(f.mimeType || ''));
+      const audioAny = all.filter((f) => !f.hasVideo && f.hasAudio);
+      const pickVideo =
+        videoOnly.filter((f) => (f.height || 0) <= wantHeight).sort((a, b) => (b.height || 0) - (a.height || 0))[0] ||
+        videoOnly.slice().sort((a, b) => (b.height || 0) - (a.height || 0))[0];
+      // mp4/AAC audio keeps the muxed container browser-friendly; opus in mp4
+      // plays in Chrome and nothing else, so it is the fallback, not the default.
+      const pickAudio = (audioMp4.length ? audioMp4 : audioAny).slice().sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0))[0];
+      if (!pickVideo || !pickAudio) {
+        return sendJson(res, 502, { ok: false, error: 'no muxable formats' });
+      }
+      res.writeHead(200, {
+        'content-type': 'video/mp4',
+        'cache-control': 'no-store',
+        'accept-ranges': 'none',
+        'x-yt-title': encodeURIComponent(String(info.videoDetails?.title || '').slice(0, 120))
+      });
+      const ff = spawn('ffmpeg', [
+        '-hide_banner', '-loglevel', 'error',
+        '-i', pickVideo.url,
+        '-i', pickAudio.url,
+        '-c', 'copy',
+        '-movflags', 'frag_keyframe+empty_moov+default_base_moof',
+        '-f', 'mp4', 'pipe:1'
+      ], { stdio: ['ignore', 'pipe', 'pipe'] });
+      ff.stdout.pipe(res);
+      ff.stderr.on('data', (d) => {
+        const s = String(d || '').trim();
+        if (s) console.log('[yt] ' + s.slice(0, 200));
+      });
+      ff.on('error', (e) => {
+        console.log('[yt] ffmpeg spawn failed: ' + (e && e.message));
+        try { res.destroy(); } catch {}
+      });
+      // A closed tab must not leave ffmpeg pulling a 4K stream in the background.
+      req.on('close', () => { try { ff.kill('SIGKILL'); } catch {} });
+    } catch (e) {
+      if (!res.headersSent) return sendJson(res, 502, { ok: false, error: e.message || 'resolve failed' });
+      try { res.destroy(); } catch {}
+    }
+    return;
+  }
+
   if (pathname === '/api/play/sources') {
     if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
 
