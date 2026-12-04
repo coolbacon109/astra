@@ -259,16 +259,8 @@ export async function ensureProxyRuntimeReady(browserFrameEl = null) {
             await bareMuxConn.setTransport(fallback, [{ wisp: wispUrl }]);
           }
         }
-        // Optional: the 1.x engine still serves everything if this fails, so a
-        // missing wasm or a dead wisp must not take the whole runtime down. The
-        // cap matters because a slow wisp would otherwise hold this promise and
-        // every caller waiting on it.
-        try {
-          await Promise.race([
-            ensureScramjet3(),
-            new Promise((resolve) => setTimeout(resolve, 15000))
-          ]);
-        } catch {}
+        // Warm Scramjet 3 in the background for TikTok without blocking 1.x/UV startup.
+        ensureScramjet3().catch(() => {});
         return true;
       } catch {
         runtimeReadyPromise = null;
@@ -709,11 +701,8 @@ export async function navigateFrameWithFallback(browserFrameEl, cleanUrl, option
     } catch {}
   }
 
-  if (chosenEngine === 'scramjet' && scramjet3) {
-    // 3.x owns its frames, so navigation goes through the controller rather
-    // than a URL assignment. It is the engine YouTube and TikTok need. The
-    // 1.x watchdog is re-armed longer here: a cold 3.x start pulls a 600 KB
-    // wasm and a full app bundle, which can pass 9.5 s and still be loading.
+  if (chosenEngine === 'scramjet' && isTikTokUrl(cleanUrl) && scramjet3) {
+    // 3.x is only used for TikTok (1.x handles all normal sites reliably).
     v3Pending = true;
     let res;
     try {
@@ -723,26 +712,9 @@ export async function navigateFrameWithFallback(browserFrameEl, cleanUrl, option
     }
     if (res && res.engine === 'scramjet3') {
       browserFrameEl.dataset.loadedEngine = 'scramjet';
+      onStatus({ loading: false, engine: 'scramjet', text: '' });
+      onLoaded({ url: cleanUrl, engine: 'scramjet', title: '' });
       clearTimeout(frameWatchdogTimer);
-      frameWatchdogTimer = setTimeout(() => {
-        if (seq !== navSeq) return;
-        try {
-          const doc = browserFrameEl.contentDocument;
-          const bodyLen = (doc?.body?.innerText || '').trim().length;
-          const hrefNow = browserFrameEl.contentWindow?.location?.href || '';
-          if (!doc || !hrefNow || hrefNow === 'about:blank' || ((doc?.documentElement?.innerHTML?.length || 0) < 180 && bodyLen === 0)) {
-            if (!alreadyRetried) {
-              triggerFallback('stalled');
-            } else {
-              detachLoad();
-              onStatus({ loading: false, engine: chosenEngine, text: '' });
-              onLoaded({ url: cleanUrl, engine: chosenEngine, title: '' });
-            }
-          }
-        } catch {
-          if (!alreadyRetried) triggerFallback('blocked');
-        }
-      }, 22000);
       return;
     }
   }
