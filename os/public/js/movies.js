@@ -15,16 +15,21 @@ const memo = (key, make) => {
   if (!once.has(key)) once.set(key, make().catch((e) => { once.delete(key); throw e; }));
   return once.get(key);
 };
+const ADULT_BLOCK_RX = /\b(sex|sexual|sexy|porn|porno|pornography|erotic|erotica|xxx|nude|nudity|nudist|strip|striptease|stag film|adult film|adult movie|hentai|fetish|bdsm|playboy|penthouse)\b/i;
+
 async function archive(collection, words = "", rows = 24) {
   const w = words.replace(/[^\p{L}\p{N} ]/gu, " ").trim();
-  const query = `${collection ? `collection:(${collection}) AND ` : "collection:(feature_films) AND "}mediatype:movies${w ? ` AND title:(${w})` : ""}`;
+  const safe = "AND -subject:(erotica OR adult OR porn OR sex OR xxx OR nudity OR nudist OR stag) AND -collection:(adult OR erotica OR sexploitation)";
+  const query = `${collection ? `collection:(${collection}) AND ` : "collection:(feature_films) AND "}mediatype:movies ${safe}${w ? ` AND title:(${w})` : ""}`;
   const fields = ["identifier", "title", "year", "description"].map((f) => "&fl[]=" + f).join("");
   const r = await fetch(`https://archive.org/advancedsearch.php?q=${encodeURIComponent(query)}${fields}&sort[]=downloads+desc&rows=${rows}&output=json`, { signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error("archive");
-  return (await r.json()).response.docs.map((m) => {
-    const img = "https://archive.org/services/img/" + encodeURIComponent(m.identifier);
-    return { key: "a:" + m.identifier, id: m.identifier, free: true, shelf: collection || "feature_films", title: String(m.title), year: String(m.year || ""), text: plain(m.description).slice(0, 700), img, back: img };
-  });
+  return (await r.json()).response.docs
+    .filter((m) => !ADULT_BLOCK_RX.test(`${m.title || ""} ${m.description || ""}`))
+    .map((m) => {
+      const img = "https://archive.org/services/img/" + encodeURIComponent(m.identifier);
+      return { key: "a:" + m.identifier, id: m.identifier, free: true, shelf: collection || "feature_films", title: String(m.title), year: String(m.year || ""), text: plain(m.description).slice(0, 700), img, back: img };
+    });
 }
 const image = (size, path) => (path ? `https://image.tmdb.org/t/p/${size}${path}` : "");
 const fromTmdb = (m) => ({ key: "t:" + m.id, id: m.id, free: false, title: m.title, year: (m.release_date || "").slice(0, 4), rating: m.vote_average ? m.vote_average.toFixed(1) : "",
