@@ -19,6 +19,18 @@ export async function mount(container, ctx) {
 
   container.innerHTML = `
     <div class="music-shell">
+      <div class="music-island" id="musicIsland">
+        <span class="music-island-label">Music</span>
+        <button type="button" id="islandNavBtn" title="Toggle library rail">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+        </button>
+        <button type="button" id="islandLyricsBtn" title="Lyrics">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h13"/></svg>
+        </button>
+        <button type="button" class="island-close" id="islandCloseBtn" title="Close music">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
+      </div>
       <div class="music-workspace">
         <aside class="music-subnav" id="musicSubnav">
           <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -55,25 +67,23 @@ export async function mount(container, ctx) {
         <section class="music-stage" id="musicStageMount"></section>
 
         <aside class="music-lyrics-pane" id="musicLyricsPane">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span id="musicDrawerTitle" style="font-size:14px;font-weight:700;color:var(--bright-text);">Lyrics</span>
-            <button type="button" class="tb-icon-btn" id="musicCloseLyricsBtn">✕</button>
+                    <div class="music-lyrics-head">
+            <span class="lyr-art" id="lyrArt"><img id="lyrArtImg" alt="" /></span>
+            <div class="lyr-head-meta">
+              <div class="lyr-title" id="lyrTitle">Nothing playing</div>
+              <div class="lyr-artist" id="lyrArtist">Play a track to see the words</div>
+            </div>
+            <div class="lyr-tools">
+              <div class="lyr-offset" id="lyrOffset" title="Shift the lyrics against the audio">
+                <button type="button" id="lyrOffsetDown" title="Earlier">&minus;.25</button>
+                <span id="lyrOffsetVal">0.00s</span>
+                <button type="button" id="lyrOffsetUp" title="Later">+.25</button>
+              </div>
+              <button type="button" class="lyr-x" id="musicCloseLyricsBtn" title="Close">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+              </button>
+            </div>
           </div>
-          <div class="music-lyrics-scroll" id="musicLyricsMount">
-            <div style="font-size:12.5px;color:var(--text-muted);">Play a song to view synced lyrics.</div>
-          </div>
-        </aside>
-      </div>
-
-      <footer class="music-bar">
-        <div class="music-np-left">
-          <img class="music-np-art" id="mpArt" alt="" />
-          <div class="music-np-meta">
-            <div class="music-np-title" id="mpTitle">Not playing</div>
-            <div class="music-np-artist" id="mpArtist">Select a track from YouTube Music</div>
-          </div>
-          <button type="button" class="tb-icon-btn" id="mpLikeBtn" title="Like song"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
-        </div>
 
         <div class="music-np-center">
           <div class="music-ctrls">
@@ -107,23 +117,61 @@ export async function mount(container, ctx) {
   const plMount = container.querySelector('#musicPlMount');
   const lyricsPane = container.querySelector('#musicLyricsPane');
   const lyricsMount = container.querySelector('#musicLyricsMount');
-  const drawerTitle = container.querySelector('#musicDrawerTitle');
+  const lyrArtImg = container.querySelector('#lyrArtImg');
+  const lyrOffsetBox = container.querySelector('#lyrOffset');
+  const lyrOffsetVal = container.querySelector('#lyrOffsetVal');
+
+  // Floating island: the one piece of chrome that stays on top of the workspace.
+  container.querySelector('#islandNavBtn').onclick = () => {
+    container.querySelector('#musicCollapseNavBtn')?.click();
+  };
+  container.querySelector('#islandLyricsBtn').onclick = () => {
+    container.querySelector('#mpLyricsBtn')?.click();
+  };
+  container.querySelector('#islandCloseBtn').onclick = () => {
+    lyricsPane.classList.remove('open');
+    if (typeof ctx.navigateRoute === 'function') ctx.navigateRoute('/h');
+    else window.location.href = '/h';
+  };
+  const lyrTitle = container.querySelector('#lyrTitle');
+  const lyrArtist = container.querySelector('#lyrArtist');
   let drawerMode = 'lyrics'; // lyrics | queue
   let activeLyricTrackId = '';
 
-  let lyricsLines = []; // parsed {time, endTime, text, words:[{time,endTime,text}]}
+  let lyricsLines = [];   // {time, endTime, text, words:[{time,endTime,text}]}
   let lyricActiveIdx = -1;
-  let cachedActiveWords = [];
+  let lyricWords = [];    // word spans of the active line
+  let lyricProg = [];     // last --p written per word, so DOM writes stay rare
+  let lyricOffset = 0;    // seconds; + makes the words run later than the audio
+  const LYR_OFFSET_KEY = 'astra.lyrics.offset';
+  const lyricCache = new Map(); // trackId -> payload, reopening is instant
+
+  try {
+    const savedOffset = Number(localStorage.getItem(LYR_OFFSET_KEY));
+    if (Number.isFinite(savedOffset)) lyricOffset = Math.max(-5, Math.min(5, savedOffset));
+  } catch {}
+  setLyricOffset(lyricOffset);
+
+  function setLyricOffset(next) {
+    lyricOffset = Math.max(-5, Math.min(5, Math.round(next * 100) / 100));
+    try { localStorage.setItem(LYR_OFFSET_KEY, String(lyricOffset)); } catch {}
+    if (lyrOffsetVal) lyrOffsetVal.textContent = `${lyricOffset >= 0 ? '' : '−'}${Math.abs(lyricOffset).toFixed(2)}s`;
+    if (lyrOffsetBox) lyrOffsetBox.classList.toggle('tweaked', Math.abs(lyricOffset) > 0.001);
+    lyricActiveIdx = -1;
+    syncLyrics(lyricClock());
+  }
 
   function renderLyricsDom() {
     lyricsMount.innerHTML = lyricsLines.map((l, i) => {
-      const words = (l.words && l.words.length)
+      const hasWords = Array.isArray(l.words) && l.words.length > 0;
+      const words = hasWords
         ? l.words.map((w) => `<span class="lyric-word" data-ws="${w.time}" data-we="${w.endTime}">${ctx.escapeHtml(w.text)}</span>`).join(' ')
         : ctx.escapeHtml(l.text || '');
-      return `<div class="lyric-line" data-i="${i}">${words}</div>`;
+      return `<div class="lyric-line${hasWords ? '' : ' plain'}" data-i="${i}">${words}</div>`;
     }).join('');
     lyricActiveIdx = -1;
-    cachedActiveWords = [];
+    lyricWords = [];
+    lyricProg = [];
     // click a line to jump there
     lyricsMount.querySelectorAll('.lyric-line').forEach((el) => {
       el.onclick = () => {
@@ -134,16 +182,33 @@ export async function mount(container, ctx) {
     });
   }
 
-  function syncLyrics(now) {
+  /* The pane highlights the line the audio clock is actually inside, then paints
+   * each word left-to-right through its own span of that line. The audio element
+   * is sampled every frame (see the ticker below), so the words track the song
+   * instead of the ~250ms `timeupdate` cadence. */
+  function syncLyrics(rawNow) {
     if (!lyricsLines.length) return;
+    const now = rawNow + lyricOffset;
+    const kids = lyricsMount.children;
+
+    // before the first line there is nothing to highlight
+    if (now < lyricsLines[0].time - 0.05) {
+      if (lyricActiveIdx !== -1) {
+        for (let i = 0; i < kids.length; i++) kids[i].classList.remove('active', 'past');
+        lyricActiveIdx = -1;
+        lyricWords = [];
+        lyricProg = [];
+      }
+      return;
+    }
+
     let idx = lyricActiveIdx < 0 ? 0 : lyricActiveIdx;
+    if (idx >= lyricsLines.length) idx = lyricsLines.length - 1;
     while (idx + 1 < lyricsLines.length && lyricsLines[idx + 1].time <= now) idx++;
     while (idx > 0 && lyricsLines[idx].time > now) idx--;
+
     if (idx !== lyricActiveIdx) {
-      const prevEl = lyricActiveIdx >= 0 ? lyricsMount.children[lyricActiveIdx] : null;
-      if (prevEl) prevEl.classList.remove('active');
       lyricActiveIdx = idx;
-      const kids = lyricsMount.children;
       for (let i = 0; i < kids.length; i++) {
         const isAct = i === idx;
         const isPast = i < idx;
@@ -151,51 +216,93 @@ export async function mount(container, ctx) {
         if (kids[i].classList.contains('past') !== isPast) kids[i].classList.toggle('past', isPast);
       }
       const act = kids[idx];
-      cachedActiveWords = act ? Array.from(act.querySelectorAll('.lyric-word')) : [];
+      lyricWords = act ? Array.from(act.querySelectorAll('.lyric-word')) : [];
+      lyricProg = new Array(lyricWords.length).fill(-1);
       if (act) {
-        const top = act.offsetTop - (lyricsMount.clientHeight - act.offsetHeight) * 0.34;
+        const top = act.offsetTop - lyricsMount.clientHeight * 0.38 + act.offsetHeight * 0.5;
         lyricsMount.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
       }
     }
+
     const line = lyricsLines[lyricActiveIdx];
-    if (line && line.words && line.words.length && cachedActiveWords.length) {
-      for (let i = 0; i < cachedActiveWords.length; i++) {
-        const w = line.words[i];
-        if (!w) break;
-        const el = cachedActiveWords[i];
-        const sung = now >= w.endTime;
-        const singing = !sung && now >= w.time;
+    if (!line || !line.words || !line.words.length || !lyricWords.length) return;
+    for (let i = 0; i < lyricWords.length; i++) {
+      const w = line.words[i];
+      if (!w) break;
+      const span = Math.max(0.08, w.endTime - w.time);
+      let p = (now - w.time) / span;
+      if (p < 0) p = 0; else if (p > 1) p = 1;
+      const prev = lyricProg[i];
+      if (p !== prev && (p === 0 || p === 1 || Math.abs(p - prev) > 0.01)) {
+        lyricProg[i] = p;
+        const el = lyricWords[i];
+        el.style.setProperty('--p', p.toFixed(3));
+        const sung = p >= 1;
+        const singing = p > 0 && p < 1;
         if (el.classList.contains('sung') !== sung) el.classList.toggle('sung', sung);
         if (el.classList.contains('singing') !== singing) el.classList.toggle('singing', singing);
       }
     }
   }
 
-  // Karaoke rides the ~250ms `timeupdate` cadence by default, which reads as a
-  // visible lag on word-level sweeps. While the lyrics pane is open and playing,
-  // a rAF ticker samples the audio clock per frame instead - highlight timing
-  // drops from ~250ms behind to ~16ms.
+  function lyricClock() {
+    const audio = getAudioElement();
+    if (audio && Number.isFinite(audio.currentTime)) return audio.currentTime;
+    return getState().currentTime || 0;
+  }
+
+  // One rAF loop while the pane is open. Sampling the media clock per frame is
+  // what removes the visible lag on word sweeps.
   let lyricRafId = 0;
   function tickLyricsFrame() {
-    lyricRafId = 0;
-    const st = getState();
-    if (lyricsPane.classList.contains('open') && st.track && !st.paused && lyricsLines.length) {
-      const audio = getAudioElement();
-      syncLyrics(audio ? audio.currentTime : (st.currentTime || 0));
-      lyricRafId = requestAnimationFrame(tickLyricsFrame);
+    if (!lyricsPane.classList.contains('open') || drawerMode !== 'lyrics') {
+      lyricRafId = 0;
+      return;
     }
+    syncLyrics(lyricClock());
+    lyricRafId = requestAnimationFrame(tickLyricsFrame);
   }
   function ensureLyricTicker() {
     if (!lyricRafId) lyricRafId = requestAnimationFrame(tickLyricsFrame);
   }
 
+  function lyricMessage(html) {
+    lyricWords = [];
+    lyricProg = [];
+    lyricActiveIdx = -1;
+    lyricsMount.innerHTML = `<div class="lyr-empty">${html}</div>`;
+  }
+
   async function loadLyricsFor(track) {
-    if (!track || activeLyricTrackId === track.id) return;
+    if (!track) {
+      lyricMessage('Play a song to see the words here.');
+      return;
+    }
+    if (activeLyricTrackId === track.id && lyricsLines.length) return;
     activeLyricTrackId = track.id;
     lyricsLines = [];
     lyricActiveIdx = -1;
+    lyricWords = [];
+    lyricProg = [];
+
+    lyrTitle.textContent = track.title || 'Unknown track';
+    lyrArtist.textContent = track.artist || '';
     if (track.thumbnail) lyricsPane.style.setProperty('--lyr-art', `url("${String(track.thumbnail).replace(/["\\]/g, '')}")`);
-    lyricsMount.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);">Loading lyrics...</div>`;
+    if (lyrArtImg) lyrArtImg.src = track.thumbnail || '';
+
+    const cached = lyricCache.get(track.id);
+    if (cached) {
+      if (cached.lines && cached.lines.length) {
+        lyricsLines = cached.lines;
+        renderLyricsDom();
+        syncLyrics(lyricClock());
+      } else {
+        lyricMessage(cached.empty || 'No lyrics found for this track.');
+      }
+      return;
+    }
+
+    lyricMessage('Finding the words&hellip;');
     try {
       const st = getState();
       const dur = st.track && st.duration > 20 ? Math.round(st.duration) : '';
@@ -204,15 +311,18 @@ export async function mount(container, ctx) {
       if (activeLyricTrackId !== track.id) return; // track changed while fetching
       if (j && j.ok && Array.isArray(j.lines) && j.lines.length) {
         lyricsLines = j.lines;
+        lyricCache.set(track.id, { lines: j.lines });
         renderLyricsDom();
-        syncLyrics(getState().currentTime || 0);
+        syncLyrics(lyricClock());
       } else if (j && j.plainLyrics) {
-        lyricsMount.innerHTML = `<div style="font-size:13px;white-space:pre-line;color:var(--text);">${ctx.escapeHtml(j.plainLyrics)}</div>`;
+        lyricCache.set(track.id, { empty: 'No timed lyrics for this track.' });
+        lyricMessage('No timed lyrics for this track.');
       } else {
-        lyricsMount.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);">No lyrics found for this track.</div>`;
+        lyricCache.set(track.id, { empty: 'No lyrics found for this track.' });
+        lyricMessage('No lyrics found for this track.');
       }
     } catch {
-      if (activeLyricTrackId === track.id) lyricsMount.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);">Could not fetch lyrics.</div>`;
+      if (activeLyricTrackId === track.id) lyricMessage('Could not fetch lyrics. Try again in a moment.');
     }
   }
 
@@ -313,21 +423,23 @@ export async function mount(container, ctx) {
   function renderQueuePane(st) {
     if (drawerMode !== 'queue') return;
     const q = Array.isArray(st.queue) ? st.queue : [];
-    if (drawerTitle) drawerTitle.textContent = `Up Next (${q.length})`;
+    lyricsPane.classList.add('queue-mode');
+    lyrTitle.textContent = 'Up Next';
+    lyrArtist.textContent = `${q.length} track${q.length === 1 ? '' : 's'}`;
     if (!q.length) {
-      lyricsMount.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);">Queue is empty. Pick a song to start playing.</div>`;
+      lyricMessage('Nothing queued. Pick a song and it lands here.');
       return;
     }
     lyricsMount.innerHTML = q.map((s, idx) => {
       const isCur = idx === st.queueIndex;
       return `
-        <button type="button" class="music-pl-row ${isCur ? 'active' : ''}" data-q-idx="${idx}" style="width:100%;text-align:left;">
+        <button type="button" class="music-pl-row ${isCur ? 'active' : ''}" data-q-idx="${idx}">
           <img class="music-pl-thumb" src="${ctx.escapeHtml(s.thumbnail || '/assets/astra-logo.png')}" alt="" />
           <div style="min-width:0;flex:1;">
             <div class="music-pl-name">${ctx.escapeHtml(s.title || '')}</div>
             <div class="music-pl-count">${ctx.escapeHtml(s.artist || '')}</div>
           </div>
-          <span style="font-size:11px;color:var(--accent);">${isCur ? 'Playing' : ''}</span>
+          ${isCur ? '<span class="music-eq"><i></i><i></i><i></i><i></i></span>' : ''}
         </button>
       `;
     }).join('');
@@ -741,7 +853,7 @@ export async function mount(container, ctx) {
       if (drawerMode === 'queue') {
         renderQueuePane(st);
       } else if (st.track) {
-        if (drawerTitle) drawerTitle.textContent = 'Lyrics';
+        lyricsPane.classList.remove('queue-mode');
         loadLyricsFor(st.track);
         syncLyrics(st.currentTime || 0);
         ensureLyricTicker();
@@ -819,23 +931,26 @@ export async function mount(container, ctx) {
     lyricsPane.classList.add('open');
     renderQueuePane(getState());
   };
+  container.querySelector('#lyrOffsetDown')?.addEventListener('click', () => setLyricOffset(lyricOffset - 0.25));
+  container.querySelector('#lyrOffsetUp')?.addEventListener('click', () => setLyricOffset(lyricOffset + 0.25));
   container.querySelector('#mpLyricsBtn').onclick = () => {
     if (lyricsPane.classList.contains('open') && drawerMode === 'lyrics') {
       lyricsPane.classList.remove('open');
       return;
     }
     drawerMode = 'lyrics';
-    if (drawerTitle) drawerTitle.textContent = 'Lyrics';
+    lyricsPane.classList.remove('queue-mode');
     lyricsPane.classList.add('open');
     const tr = getState().track;
     if (tr?.thumbnail) lyricsPane.style.setProperty('--lyr-art', `url("${String(tr.thumbnail).replace(/["\\]/g, '')}")`);
+    if (lyrArtImg) lyrArtImg.src = tr?.thumbnail || '';
     if (tr) {
       activeLyricTrackId = '';
       loadLyricsFor(tr);
-      syncLyrics(getState().currentTime || 0);
+      syncLyrics(lyricClock());
       ensureLyricTicker();
     } else {
-      lyricsMount.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);">Play a song to view synced lyrics.</div>`;
+      lyricMessage('Play a song to see the words here.');
     }
   };
   container.querySelector('#mpBoostBtn')?.addEventListener('click', () => {

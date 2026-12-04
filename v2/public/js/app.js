@@ -1,9 +1,9 @@
-﻿// Astra v2 Core Shell & Lazy Route Orchestrator
+// Astra v2 Core Shell & Lazy Route Orchestrator
 
 /* One cache-bust number for every lazily loaded view module and its CSS. Bump
  * this when those files change; the shell HTML carries the matching ?v= for
  * app.js itself. */
-const ASSET_V = '17';
+const ASSET_V = '33';
 
 import { applyRailIcons } from '/js/icons.js';
 import { startSnowfall, setSnowPaused } from '/js/snow.js';
@@ -78,6 +78,7 @@ const ROUTE_TITLES = {
   '/roblox': 'Roblox',
   '/pc': 'PC Viewer',
   '/plans': 'Plans & TOS',
+  '/byod': 'The Basement',
   '/ai': 'AI',
   '/s': 'Settings',
   '/admin': 'Admin'
@@ -288,10 +289,10 @@ function openWorkspacesModal() {
         <div class="ws-card ${isAct ? 'active' : ''}" data-ws-id="${escapeHtml(w.id)}">
           <div>
             <div style="font-size:13.5px;font-weight:700;color:var(--bright-text);">${escapeHtml(w.name)}</div>
-            <div style="font-size:11.5px;color:var(--text-muted);">${count} tab${count === 1 ? '' : 's'} ${isAct ? 'â€¢ Active' : ''}</div>
+            <div style="font-size:11.5px;color:var(--text-muted);">${count} tab${count === 1 ? '' : 's'} ${isAct ? '� Active' : ''}</div>
           </div>
           <div style="display:flex;align-items:center;gap:6px;">
-            ${appState.workspaces.length > 1 ? `<button type="button" class="tb-icon-btn" data-ws-del="${escapeHtml(w.id)}" title="Delete workspace">âœ•</button>` : ''}
+            ${appState.workspaces.length > 1 ? `<button type="button" class="tb-icon-btn" data-ws-del="${escapeHtml(w.id)}" title="Delete workspace">?</button>` : ''}
           </div>
         </div>
       `;
@@ -315,7 +316,7 @@ function openWorkspacesModal() {
     });
   };
   openModal(`
-    <div class="modal-head"><span>Tab Workspaces</span><button type="button" class="tb-icon-btn" id="wsCloseBtn">âœ•</button></div>
+    <div class="modal-head"><span>Tab Workspaces</span><button type="button" class="tb-icon-btn" id="wsCloseBtn">?</button></div>
     <div style="font-size:12px;color:var(--text-muted);">Group and switch tab sets (e.g. School, Gaming, Music) synced across devices.</div>
     <div class="ws-list" id="wsList"></div>
     <form id="wsAddForm" style="display:flex;gap:8px;margin-top:4px;">
@@ -561,6 +562,7 @@ export function openExternalUrl(rawInput, opts = {}) {
   if (lower === 'chat') return navigateRoute('/chat');
   if (lower === 'games') return navigateRoute('/g');
   if (lower === 'anime') return navigateRoute('/a');
+  if (lower === 'byod') return navigateRoute('/byod');
 
   if (!/^https?:\/\//i.test(clean)) {
     if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(clean) && !clean.includes(' ')) {
@@ -635,6 +637,7 @@ export async function syncActiveTabView(forceReload = false) {
     '/roblox': 'roblox',
     '/pc': 'pc',
     '/plans': 'plans',
+    '/byod': 'byod',
     '/ai': 'ai',
     '/s': 'settings',
     '/admin': 'admin'
@@ -882,8 +885,8 @@ subscribeMusic((st) => {
   if (!pill || !label || !playBtn) return;
   pill.classList.toggle('loaded', !!st.track);
   pill.classList.toggle('playing', !!st.track && !st.paused);
-  label.textContent = st.track ? `${st.track.title} Â· ${st.track.artist}` : 'Nothing playing';
-  playBtn.textContent = (!st.track || st.paused) ? 'â–¶' : 'â¸';
+  label.textContent = st.track ? `${st.track.title} � ${st.track.artist}` : 'Nothing playing';
+  playBtn.textContent = (!st.track || st.paused) ? '?' : '?';
 });
 document.getElementById('miniMusicJumpBtn')?.addEventListener('click', () => navigateRoute('/music'));
 document.getElementById('miniPrevBtn')?.addEventListener('click', () => prevTrack());
@@ -1188,9 +1191,9 @@ async function onAuthenticated(userData, srvCfg) {
         sessionStorage.setItem('astra.ads.noted', '1');
         setTimeout(() => {
           openModal(`
-            <div class="modal-head"><span>A quick note about ads</span><button type="button" class="tb-icon-btn" id="adNoteClose">âœ•</button></div>
+            <div class="modal-head"><span>A quick note about ads</span><button type="button" class="tb-icon-btn" id="adNoteClose">?</button></div>
             <div style="font-size:13.5px;line-height:1.58;color:var(--text);">
-              Ads help keep Astra fast, online, and unblocked â€” you can browse, play games, stream music, and do whatever you want here for free.
+              Ads help keep Astra fast, online, and unblocked � you can browse, play games, stream music, and do whatever you want here for free.
             </div>
             <div style="margin-top:4px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,var(--bg-2-base));border:1px solid color-mix(in srgb,var(--accent) 32%,transparent);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
               <div>
@@ -1265,17 +1268,22 @@ window.addEventListener('popstate', (e) => {
     const sp = document.getElementById('astraBootSplash');
     if (sp) sp.classList.add('done');
   };
+  // The splash covers the whole app, so it must never outlive the auth check.
+  // Hydration below can take seconds on a cold start; it fills the shell in,
+  // it does not gate the paint.
+  const splashCap = setTimeout(hideSplash, 4000);
   try {
     const r = await fetch('/api/auth/me', { credentials: 'same-origin' });
     if (r.ok) {
       const j = await r.json();
       if (j && j.authenticated && j.user) {
-        await onAuthenticated(j.user, j.serverConfig);
         hideSplash();
+        await onAuthenticated(j.user, j.serverConfig);
         return;
       }
     }
   } catch {}
+  clearTimeout(splashCap);
   authGate?.classList.remove('hidden');
   hideSplash();
 })();

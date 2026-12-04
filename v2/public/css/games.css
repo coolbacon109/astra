@@ -1,0 +1,633 @@
+/* Astra v2 — Games hub
+ * One grid, six libraries. Covers carry the weight; the chrome stays out of
+ * the way so the wall of boxes reads like a shelf, not a settings page.
+ */
+
+.gm-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-bottom: 28px;
+}
+
+/* ---------------------------------------------------------------- */
+/* Header                                                           */
+/* ---------------------------------------------------------------- */
+
+.gm-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.gm-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  color: var(--bright-text);
+}
+
+.gm-sub {
+  margin: 7px 0 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gm-tools { display: flex; align-items: center; gap: 8px; }
+
+.gm-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-3);
+  background: color-mix(in srgb, var(--bg-2-base) 55%, transparent);
+  color: var(--text-muted);
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.gm-search:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--bg-2-base) 78%, transparent);
+}
+.gm-search input {
+  width: 240px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--bright-text);
+  font-family: inherit;
+  font-size: 13px;
+}
+.gm-search input::placeholder { color: var(--text-muted); opacity: 0.75; }
+.gm-clear {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 5px;
+}
+.gm-clear:hover { color: var(--bright-text); background: var(--bg-3); }
+
+.gm-random {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-3);
+  background: color-mix(in srgb, var(--bg-2-base) 55%, transparent);
+  color: var(--bright-text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.14s ease;
+}
+.gm-random:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  transform: translateY(-1px);
+}
+
+/* ---------------------------------------------------------------- */
+/* Library chips                                                    */
+/* ---------------------------------------------------------------- */
+
+.gm-libs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+.gm-libs::-webkit-scrollbar { display: none; }
+
+.gm-lib {
+  appearance: none;
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  padding: 9px 14px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--border-4);
+  background: color-mix(in srgb, var(--bg-2-base) 42%, transparent);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.gm-lib:hover { border-color: var(--border-2); background: color-mix(in srgb, var(--bg-2-base) 68%, transparent); }
+.gm-lib.active {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+
+.gm-lib-name {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--bright-text);
+  white-space: nowrap;
+}
+.gm-lib-hint {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.gm-lib-count {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  font-size: 9.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--accent) 85%, #fff);
+}
+.gm-lib-count:empty { display: none; }
+
+/* ---------------------------------------------------------------- */
+/* Grid                                                             */
+/* ---------------------------------------------------------------- */
+
+.gm-grid-wrap { min-height: 240px; }
+
+.gm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 18px 14px;
+}
+
+.gm-card {
+  appearance: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.gm-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 11px;
+  overflow: hidden;
+  background: linear-gradient(155deg, var(--bg-2-base), var(--bg-base));
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34), inset 0 0 0 1px var(--border-4);
+  transition: transform 0.18s var(--ease-ui, ease), box-shadow 0.18s var(--ease-ui, ease);
+}
+.gm-card:hover .gm-art {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.46), inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.gm-cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.32s var(--ease-ui, ease);
+}
+.gm-card:hover .gm-cover { transform: scale(1.05); }
+
+.gm-cover-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: color-mix(in srgb, var(--bright-text) 42%, transparent);
+  background:
+    radial-gradient(120% 90% at 30% 10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    linear-gradient(160deg, var(--bg-2-base), var(--bg-base));
+}
+
+.gm-name {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-strong, var(--bright-text));
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.gm-tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #0d0d10;
+  background: color-mix(in srgb, var(--accent) 88%, #fff);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.gm-more {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 4px;
+}
+.gm-more-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 1px solid var(--border-3);
+  background: color-mix(in srgb, var(--bg-2-base) 60%, transparent);
+  color: var(--bright-text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.gm-more-btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.gm-more-btn span { color: var(--text-muted); font-weight: 500; }
+
+.gm-empty {
+  padding: 48px 20px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* ---------------------------------------------------------------- */
+/* Featured hero                                                    */
+/* ---------------------------------------------------------------- */
+
+.gm-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 20px 24px;
+  border-radius: 18px;
+  border: 1px solid var(--border-3);
+  background: color-mix(in srgb, var(--bg-2-base) 66%, transparent);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.38);
+}
+/* The cover, blown up and blurred behind the card, so the strip takes on the
+ * colours of whatever is featured instead of sitting on a flat panel. */
+.gm-hero::before {
+  content: '';
+  position: absolute;
+  inset: -56px;
+  background-image: var(--hero-art, none);
+  background-size: cover;
+  background-position: center;
+  filter: blur(54px) saturate(1.6);
+  opacity: 0.34;
+  pointer-events: none;
+}
+.gm-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bg-base) 76%, transparent) 6%, color-mix(in srgb, var(--bg-base) 38%, transparent) 62%, transparent);
+  pointer-events: none;
+}
+
+.gm-hero-art-wrap {
+  position: relative;
+  z-index: 1;
+  width: 104px;
+  height: 104px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: linear-gradient(155deg, var(--bg-3-base), var(--bg-base));
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.gm-hero-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.gm-hero-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: color-mix(in srgb, var(--bright-text) 45%, transparent);
+}
+
+.gm-hero-meta {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gm-hero-kicker {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+.gm-hero-kicker b { font-weight: 800; color: color-mix(in srgb, var(--accent) 80%, #fff); }
+.gm-hero-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.028em;
+  line-height: 1.15;
+  color: var(--bright-text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.gm-hero-sub {
+  margin: 0;
+  font-size: 12.5px;
+  color: color-mix(in srgb, var(--text) 70%, transparent);
+}
+.gm-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.gm-hero-actions .btn {
+  height: 32px;
+  padding: 0 16px;
+  font-size: 12.5px;
+  border-radius: 999px;
+}
+
+/* ---------------------------------------------------------------- */
+/* Recent shelf                                                     */
+/* ---------------------------------------------------------------- */
+
+.gm-shelf { display: flex; flex-direction: column; gap: 10px; }
+.gm-shelf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gm-shelf-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--bright-text);
+}
+.gm-shelf-clear {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  padding: 3px 7px;
+  border-radius: 6px;
+  transition: color 0.12s ease, background-color 0.12s ease;
+}
+.gm-shelf-clear:hover { color: var(--bright-text); background: var(--bg-3-base); }
+
+.gm-carousel {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.gm-carousel::-webkit-scrollbar { display: none; }
+
+.gm-mini {
+  appearance: none;
+  flex: 0 0 108px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  scroll-snap-align: start;
+}
+.gm-mini-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: linear-gradient(155deg, var(--bg-2-base), var(--bg-base));
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.32), inset 0 0 0 1px var(--border-4);
+  transition: transform 0.18s var(--ease-ui, ease), box-shadow 0.18s var(--ease-ui, ease);
+}
+.gm-mini:hover .gm-mini-art {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.44), inset 0 0 0 1px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+.gm-mini-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.gm-mini-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.gm-mini:hover .gm-mini-name { color: var(--bright-text); }
+
+/* ---------------------------------------------------------------- */
+/* Card extras                                                      */
+/* ---------------------------------------------------------------- */
+
+.gm-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(to top, rgba(4, 4, 8, 0.78), rgba(4, 4, 8, 0.12) 46%, transparent 70%);
+  transition: opacity 0.18s ease;
+}
+.gm-card:hover .gm-scrim,
+.gm-card:focus-visible .gm-scrim { opacity: 1; }
+
+.gm-play {
+  position: absolute;
+  right: 9px;
+  bottom: 9px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--accent) 94%, #fff);
+  color: var(--accent-contrast);
+  opacity: 0;
+  transform: translateY(6px) scale(0.9);
+  transition: opacity 0.18s ease, transform 0.22s var(--ease-spring, ease);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.gm-play svg { margin-left: 2px; }
+.gm-card:hover .gm-play,
+.gm-card:focus-visible .gm-play {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.gm-card:focus-visible { outline: none; }
+.gm-card:focus-visible .gm-art {
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.46), inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- */
+/* Skeletons                                                        */
+/* ---------------------------------------------------------------- */
+
+.gm-skeleton { cursor: default; pointer-events: none; }
+.gm-skeleton-art,
+.gm-skeleton-line {
+  display: block;
+  border-radius: 11px;
+  background: linear-gradient(100deg, var(--bg-2-base) 30%, color-mix(in srgb, var(--bg-3-base) 70%, transparent) 50%, var(--bg-2-base) 70%);
+  background-size: 220% 100%;
+  animation: gmShimmer 1.25s ease-in-out infinite;
+}
+.gm-skeleton-art { width: 100%; aspect-ratio: 1 / 1; }
+.gm-skeleton-line { width: 72%; height: 10px; border-radius: 5px; margin-top: 8px; }
+
+@keyframes gmShimmer {
+  0% { background-position: 120% 0; }
+  100% { background-position: -60% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gm-skeleton-art,
+  .gm-skeleton-line { animation: none; }
+  .gm-card:hover .gm-art,
+  .gm-card:hover .gm-cover,
+  .gm-mini:hover .gm-mini-art { transform: none; }
+}
+
+/* ---------------------------------------------------------------- */
+/* Player — fills the workspace, chrome stays put                   */
+/* ---------------------------------------------------------------- */
+
+/* The card leaves the centred backdrop and pins itself to the workspace: rail
+ * on the left, tab strip and toolbar on top, everything else is game. */
+#modalHost > .modal-card.gm-player-card {
+  position: fixed;
+  left: var(--gm-left, 52px);
+  top: var(--gm-top, 90px);
+  right: 0;
+  bottom: 0;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #000;
+  overflow: hidden;
+  gap: 0;
+  animation: none;
+}
+
+/* The dimmed, blurred backdrop is for dialogs. A player needs the rail and tabs
+ * readable behind it, so the backdrop goes clear while this card is inside. */
+#modalHost:has(> .gm-player-card) {
+  padding: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  animation: none;
+}
+
+.gm-player-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px 0 14px;
+  background: var(--bg-1-base);
+  border-bottom: 1px solid var(--border-3);
+}
+.gm-player-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--bright-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 46%;
+}
+.gm-player-spacer { flex: 1 1 auto; }
+.gm-player-btn {
+  height: 28px;
+  padding: 0 12px;
+  font-size: 11.5px;
+  border-radius: 8px;
+}
+.gm-player-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #000;
+}
+
+@media (max-width: 760px) {
+  .gm-search input { width: 150px; }
+  .gm-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+  .gm-title { font-size: 22px; }
+}

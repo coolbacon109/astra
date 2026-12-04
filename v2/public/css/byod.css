@@ -1,0 +1,389 @@
+/* The Basement (/byod) — boxes, rules, why, how. Info only. */
+
+.byod-wrap { gap: 22px; }
+
+.byod-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.byod-bar {
+  width: 10px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  box-shadow: 0 0 16px var(--accent-glow);
+  flex-shrink: 0;
+}
+
+.byod-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-3);
+  background: var(--bg-1-base);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* sections */
+.byod-section { display: flex; flex-direction: column; gap: 10px; }
+.byod-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.byod-section-head h2 {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--bright-text);
+}
+.byod-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+/* boxes */
+.byod-boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+  gap: 10px;
+}
+.byod-box {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-1-base);
+  border: 1px solid var(--border-3);
+  transition: border-color 0.16s ease, transform 0.2s var(--ease-morph);
+}
+.byod-box:hover {
+  border-color: var(--border-2);
+  transform: translateY(-2px);
+}
+.byod-box-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.byod-box-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.byod-box-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--bright-text);
+}
+.byod-box-rows { display: flex; flex-direction: column; gap: 5px; }
+.byod-box-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.byod-tag {
+  flex-shrink: 0;
+  min-width: 46px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--bg-3-base);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  text-align: center;
+}
+.byod-box-row code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--bright-text);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.12s ease;
+}
+.byod-box-row code:hover { color: var(--accent); }
+.byod-box-note {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* panels */
+.byod-panel {
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-1-base);
+  border: 1px solid var(--border-3);
+}
+.byod-text {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text);
+  max-width: 78ch;
+}
+
+.byod-rules,
+.byod-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 20px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text);
+  max-width: 82ch;
+}
+.byod-rules b,
+.byod-steps b { color: var(--bright-text); }
+.byod-rules code,
+.byod-steps code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-base);
+  color: var(--bright-text);
+  word-break: break-all;
+}
+
+/* links */
+.byod-links-section { gap: 12px; }
+
+.byod-filter {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-1-base);
+  border: 1px solid var(--border-3);
+  color: var(--text-muted);
+  transition: border-color 0.16s ease;
+}
+.byod-filter:focus-within { border-color: var(--border-2); }
+.byod-filter input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--bright-text);
+  font-size: 12.5px;
+  font-family: inherit;
+  outline: none;
+}
+.byod-filter input::placeholder { color: var(--text-muted); }
+.byod-filter-count {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.byod-groups { display: flex; flex-direction: column; gap: 18px; }
+
+.byod-group { display: flex; flex-direction: column; gap: 8px; }
+.byod-group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.byod-group-head h3 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--bright-text);
+}
+.byod-group-count {
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-3-base);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+.byod-group-note {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.byod-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(318px, 1fr));
+  gap: 6px;
+}
+
+.byod-link {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-md);
+  background: var(--bg-1-base);
+  border: 1px solid var(--border-3);
+  overflow: hidden;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.byod-link:hover { border-color: var(--border-2); }
+
+.byod-link-top {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.byod-link-main {
+  appearance: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+.byod-link-main:hover .byod-link-name { color: var(--accent); }
+.byod-link-main:hover .byod-link-go { opacity: 1; transform: translateX(0); }
+
+.byod-link-mark {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--bg-3-base);
+  border: 1px solid var(--border-3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.byod-link-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.byod-link-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--bright-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.13s ease;
+}
+.byod-link-host {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.byod-link-go {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--accent);
+  opacity: 0;
+  transform: translateX(-3px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.byod-link-copy {
+  appearance: none;
+  flex-shrink: 0;
+  width: 34px;
+  border: 0;
+  border-left: 1px solid var(--border-3);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.byod-link-copy:hover {
+  background: var(--bg-3-base);
+  color: var(--bright-text);
+}
+
+.byod-mirrors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 10px 8px 46px;
+}
+.byod-mirror {
+  appearance: none;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border-3);
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.13s ease, border-color 0.13s ease;
+}
+.byod-mirror:hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-3));
+}
+
+.byod-empty {
+  padding: 18px;
+  border-radius: var(--radius-lg);
+  border: 1px dashed var(--border-3);
+  font-size: 12.5px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.byod-foot {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 720px) {
+  .byod-boxes { grid-template-columns: 1fr; }
+  .byod-rows { grid-template-columns: 1fr; }
+  .byod-mirrors { padding-left: 10px; }
+}

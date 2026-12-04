@@ -1,0 +1,350 @@
+/* Inline player — anime and movies.
+ *
+ * The pane covers the workspace only. Rail and tabs stay visible and clickable,
+ * which is the whole point: a 16:9 frame inside a card is never big enough to
+ * actually watch something.
+ */
+
+.pl-pane {
+  position: fixed;
+  left: var(--pl-left, 52px);
+  top: var(--pl-top, 90px);
+  right: 0;
+  bottom: 0;
+  z-index: 64;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #08080b;
+  border-left: 1px solid var(--border-3);
+  animation: plFadeIn 0.18s ease-out both;
+}
+
+@keyframes plFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-pane { animation: none; }
+}
+
+/* ---------------------------------------------------------------- */
+/* Top bar                                                           */
+/* ---------------------------------------------------------------- */
+
+.pl-top {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 46px;
+  padding: 0 10px 0 8px;
+  background: var(--bg-1-base);
+  border-bottom: 1px solid var(--border-3);
+}
+
+.pl-back {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-3);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.pl-back:hover {
+  background: color-mix(in srgb, var(--bg-3-base) 70%, transparent);
+  color: var(--bright-text);
+  border-color: var(--border-2);
+}
+
+.pl-titles {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.pl-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--bright-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pl-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pl-actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pl-audio {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  border: 1px solid var(--border-3);
+  background: color-mix(in srgb, var(--bg-base) 70%, transparent);
+}
+.pl-audio-btn {
+  appearance: none;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pl-audio-btn.is-on {
+  background: var(--bg-4-base);
+  color: var(--bright-text);
+}
+
+.pl-icon {
+  appearance: none;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+.pl-icon:hover {
+  background: color-mix(in srgb, var(--bg-3-base) 70%, transparent);
+  color: var(--bright-text);
+}
+
+/* ---------------------------------------------------------------- */
+/* Stage                                                             */
+/* ---------------------------------------------------------------- */
+
+.pl-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #000;
+}
+
+.pl-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+}
+
+.pl-veil {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 40%, rgba(18, 18, 24, 0.94), rgba(6, 6, 9, 0.98));
+  transition: opacity 0.22s ease;
+}
+.pl-veil.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pl-spinner {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2.5px solid color-mix(in srgb, var(--bright-text) 18%, transparent);
+  border-top-color: var(--accent);
+  animation: plSpin 0.9s linear infinite;
+}
+@keyframes plSpin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-spinner { animation-duration: 2.4s; }
+}
+
+.pl-veil-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-align: center;
+  max-width: 42ch;
+}
+
+.pl-veil-actions {
+  display: inline-flex;
+  gap: 8px;
+}
+.pl-veil-btn {
+  appearance: none;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--border-2);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pl-veil-btn:hover {
+  color: var(--bright-text);
+  background: color-mix(in srgb, var(--bg-3-base) 70%, transparent);
+}
+.pl-veil-btn-accent {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.pl-veil-btn-accent:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+/* ---------------------------------------------------------------- */
+/* Source + episode bars                                             */
+/* ---------------------------------------------------------------- */
+
+.pl-bottom {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  background: var(--bg-1-base);
+  border-top: 1px solid var(--border-3);
+}
+
+.pl-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  min-width: 0;
+}
+.pl-bar-eps {
+  border-top: 1px solid color-mix(in srgb, var(--border-3) 55%, transparent);
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
+.pl-bar-label {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.pl-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+  scrollbar-width: none;
+}
+.pl-chips::-webkit-scrollbar { display: none; }
+
+.pl-chip {
+  appearance: none;
+  flex: 0 0 auto;
+  height: 27px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-3);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.pl-chip:hover {
+  color: var(--bright-text);
+  border-color: var(--border-2);
+  background: color-mix(in srgb, var(--bg-3-base) 60%, transparent);
+}
+.pl-chip.is-on {
+  color: var(--bright-text);
+  border-color: color-mix(in srgb, var(--accent) 65%, var(--border-2));
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.pl-chip.is-dead {
+  opacity: 0.42;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.pl-chip.is-dead:hover {
+  opacity: 0.75;
+}
+.pl-chip-ep {
+  min-width: 34px;
+  padding: 0 8px;
+}
+
+.pl-step {
+  appearance: none;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 27px;
+  border-radius: 8px;
+  border: 1px solid var(--border-3);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pl-step:hover:not(:disabled) {
+  color: var(--bright-text);
+  border-color: var(--border-2);
+}
+.pl-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.pl-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 720px) {
+  .pl-title { font-size: 12.5px; }
+  .pl-back span { display: none; }
+  .pl-back { padding: 0 8px; }
+  .pl-bar-label { display: none; }
+}

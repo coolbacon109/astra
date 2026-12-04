@@ -1,21 +1,20 @@
-// Lazy-loaded Netflix-Style Movies Hub (/m) - Built-in Catalog + Multi-Source Player + External Sites
-const BUILTIN_PROVIDERS = [
-  { id: 'cineby', name: 'Cineby', url: 'https://cineby.gd', description: 'Clean, fast HD movies & series streaming.', order: 1, enabled: true, hue: 255 },
-  { id: 'rivestream', name: 'Rive Stream', url: 'https://rive.stream', description: 'Modern multi-source movie & TV player.', order: 2, enabled: true, hue: 195 },
-  { id: 'braflix', name: 'Braflix', url: 'https://braflix.to', description: 'Popular movie & show catalog with subtitles.', order: 3, enabled: true, hue: 345 },
-  { id: 'vidbinge', name: 'VidBinge', url: 'https://vidbinge.com', description: 'Sleek 4K/HD movie & series streaming.', order: 4, enabled: true, hue: 220 },
-  { id: 'flicky', name: 'Flicky', url: 'https://flicky.host', description: 'Fast movies & shows with minimal clutter.', order: 5, enabled: true, hue: 35 },
-  { id: 'filmbaze', name: 'FilmBaze', url: 'https://filmbaze.com', description: 'Curated movies & trending TV releases.', order: 6, enabled: true, hue: 285 },
-  { id: 'autoembed', name: 'AutoEmbed', url: 'https://watch.autoembed.cc', description: 'Direct multi-server movie & show player.', order: 7, enabled: true, hue: 165 },
-  { id: 'hydrahd', name: 'HydraHD', url: 'https://hydrahd.me', description: 'HD movies & series with fast playback.', order: 8, enabled: true, hue: 12 },
-  { id: 'literaryhub', name: 'LiteraryHub', url: 'https://s3.amazonaws.com/angelfern/index.html?route=%2Fsearch%3Fquery%3DaHR0cHM6Ly9tLmZlcm4uYmVzdA%253D%253D%26v%3D%25221%2522', description: 'Opens the fern search with movies ready to browse.', order: 9, enabled: true, hue: 205 },
-  { id: 'youshows', name: 'YouShows', url: 'https://youshows.org', description: 'Movies and shows, found inside the ACH site.', order: 10, enabled: true, hue: 24 }
-];
+// Lazy-loaded Netflix-style Movies hub (/m) — same shape as the anime page,
+// retinted red. Catalog from Cinemeta, playback through the inline player.
 
-const BRAND_ART = {
-  'literaryhub': `<img class="prov-art" src="/assets/movies/literaryhub-ref.jpg" alt="LiteraryHub" draggable="false" />`,
-  'youshows': `<img class="prov-art" src="/assets/movies/youshows-ref.jpg" alt="YouShows" draggable="false" />`
-};
+import { createPlayer, slugify } from '/js/player.js?v=2';
+
+const BUILTIN_PROVIDERS = [
+  { id: 'cineby', name: 'Cineby', url: 'https://cineby.gd', description: 'Clean, fast HD movies & series streaming.', hue: 255 },
+  { id: 'rivestream', name: 'Rive Stream', url: 'https://rive.stream', description: 'Modern multi-source movie & TV player.', hue: 195 },
+  { id: 'braflix', name: 'Braflix', url: 'https://braflix.to', description: 'Popular movie & show catalog with subtitles.', hue: 345 },
+  { id: 'vidbinge', name: 'VidBinge', url: 'https://vidbinge.com', description: 'Sleek 4K/HD movie & series streaming.', hue: 220 },
+  { id: 'flicky', name: 'Flicky', url: 'https://flicky.host', description: 'Fast movies & shows with minimal clutter.', hue: 35 },
+  { id: 'filmbaze', name: 'FilmBaze', url: 'https://filmbaze.com', description: 'Curated movies & trending TV releases.', hue: 285 },
+  { id: 'autoembed', name: 'AutoEmbed', url: 'https://watch.autoembed.cc', description: 'Direct multi-server movie & show player.', hue: 165 },
+  { id: 'hydrahd', name: 'HydraHD', url: 'https://hydrahd.me', description: 'HD movies & series with fast playback.', hue: 12 },
+  { id: 'literaryhub', name: 'LiteraryHub', url: 'https://s3.amazonaws.com/angelfern/index.html?route=%2Fsearch%3Fquery%3DaHR0cHM6Ly9tLmZlcm4uYmVzdA%253D%253D%26v%3D%25221%2522', description: 'Opens the fern search with movies ready to browse.', hue: 205 },
+  { id: 'youshows', name: 'YouShows', url: 'https://youshows.org', description: 'Movies and shows, found inside the ACH site.', hue: 24 }
+];
 
 const initialsFor = (name) => {
   const words = String(name || '?').trim().split(/\s+/).filter(Boolean);
@@ -24,200 +23,319 @@ const initialsFor = (name) => {
   return (one.slice(0, 2) || '?').toUpperCase();
 };
 
+const BRAND_MARK = `
+  <svg class="an-logo" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+    <defs>
+      <linearGradient id="mvMarkGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#ff5a63" />
+        <stop offset="0.55" stop-color="#e50914" />
+        <stop offset="1" stop-color="#a3060d" />
+      </linearGradient>
+    </defs>
+    <rect x="0" y="0" width="32" height="32" rx="9.5" fill="url(#mvMarkGrad)" />
+    <path d="M9 9.5h3.4l3.6 6 3.6-6H23v13h-3.2v-7.6L16 20.6l-3.8-5.7v7.6H9z" fill="#fff" />
+  </svg>
+`;
+
 export async function mount(container, ctx) {
   ctx.ensureCssLoaded('/css/views.css');
+  ctx.ensureCssLoaded('/css/anime.css');
+
   let catalog = { trending: [], action: [], scifi: [] };
+  let animeFilms = [];
   let searchResults = null;
 
   container.innerHTML = `
-    <div class="page-wrap" style="gap:20px;">
-      <div class="page-header" style="margin-bottom:0;">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <span style="width:10px;height:28px;border-radius:999px;background:#e50914;display:inline-block;"></span>
-          <div>
-            <h1 class="page-title" style="display:flex;align-items:center;gap:8px;">Movies <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(229,9,20,0.16);color:#f87171;border:1px solid rgba(229,9,20,0.35);">Netflix Mode</span></h1>
-            <div class="page-sub">Watch movies right inside Astra across multiple servers or open external sites</div>
+    <div class="an-page mv-page">
+      <header class="an-top">
+        <div class="an-brand">
+          ${BRAND_MARK}
+          <span>Movies<em>.</em></span>
+        </div>
+
+        <form class="an-search" id="movieSearchForm">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="movieSearchInput" placeholder="Search movies & shows..." autocomplete="off" />
+          <button type="button" class="an-clear" id="movieClearSearchBtn" hidden>Clear</button>
+        </form>
+
+        <div class="an-corner">
+          <button type="button" class="an-sites-btn" id="mvSitesBtn" aria-expanded="false">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 2.5 15 0 18M12 3c-2.5 2.5-2.5 15 0 18"/></svg>
+            <span>External sites</span>
+            <span class="an-sites-count" id="mvSitesCount">${BUILTIN_PROVIDERS.length}</span>
+            <svg class="an-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+
+          <div class="an-pop" id="mvSitesPop" hidden>
+            <div class="an-pop-head">
+              <input id="mvPopFilter" placeholder="Filter sites..." autocomplete="off" />
+              <span id="mvPopCount"></span>
+            </div>
+            <div class="an-pop-list" id="mvPopList"></div>
           </div>
         </div>
-        <form id="movieSearchForm" style="display:flex;gap:8px;align-items:center;">
-          <input class="field-input" id="movieSearchInput" style="width:230px;height:36px;border-radius:999px;" placeholder="Search movies & shows..." />
-          <button type="submit" class="btn btn-accent" style="height:36px;background:#e50914;border-color:#e50914;color:#fff;">Search</button>
-          <button type="button" class="btn" id="movieClearSearchBtn" style="display:none;height:36px;">Clear</button>
-        </form>
-      </div>
+      </header>
 
       <div id="movieHeroMount"></div>
-      <div id="movieRowsMount"><div style="color:var(--text-muted);font-size:13px;">Loading movies catalog...</div></div>
-
-      <div style="margin-top:8px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-          <h2 style="margin:0;font-size:16px;font-weight:800;color:var(--bright-text);">External Movie Sites</h2>
-          <span style="font-size:12px;color:var(--text-muted);">Opens inside Astra proxy</span>
-        </div>
-        <div class="cards-grid prov-grid" id="movieProvidersGrid">
-          ${BUILTIN_PROVIDERS.map((p) => {
-            const hue = Number.isFinite(p.hue) ? p.hue : 350;
-            const art = BRAND_ART[String(p.id || '')] || null;
-            return `
-              <div class="prov-card spot">
-                <div class="prov-banner ${art ? 'has-art' : ''}" style="--h:${hue};">
-                  ${art || `<span class="prov-banner-glyph">${ctx.escapeHtml(initialsFor(p.name))}</span>`}
-                </div>
-                <div class="prov-body">
-                  <div class="prov-name">${ctx.escapeHtml(p.name)}</div>
-                  <div class="prov-desc">${ctx.escapeHtml(p.description || '')}</div>
-                  <div class="prov-actions">
-                    <button type="button" class="btn btn-accent prov-open" data-open-url="${ctx.escapeHtml(p.url)}" data-open-name="${ctx.escapeHtml(p.name)}" style="flex:1;">Open &rarr;</button>
-                  </div>
-                </div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      </div>
+      <div class="an-rows" id="movieRowsMount"><div class="an-empty">Loading movies catalog...</div></div>
     </div>
   `;
 
-  container.querySelectorAll('[data-open-url]').forEach((b) => {
-    b.onclick = () => ctx.openExternalUrl(b.dataset.openUrl, { title: b.dataset.openName, engineOverride: 'scramjet' });
-  });
+  const heroMount = container.querySelector('#movieHeroMount');
+  const rowsMount = container.querySelector('#movieRowsMount');
+  const sitesBtn = container.querySelector('#mvSitesBtn');
+  const sitesPop = container.querySelector('#mvSitesPop');
+  const popList = container.querySelector('#mvPopList');
+  const popFilter = container.querySelector('#mvPopFilter');
+  const popCount = container.querySelector('#mvPopCount');
+  const searchInput = container.querySelector('#movieSearchInput');
+  const clearBtn = container.querySelector('#movieClearSearchBtn');
 
-  function openMoviePlayer(item) {
-    let curServerIdx = 0;
-    const servers = [
-      { name: 'VidSrc.icu', url: `https://vidsrc.icu/embed/movie/${item.imdbId}` },
-      { name: 'VidSrc.cc', url: `https://vidsrc.cc/v2/embed/movie/${item.imdbId}` },
-      { name: 'AutoEmbed', url: `https://player.autoembed.cc/embed/movie/${item.imdbId}` },
-      { name: '2Embed', url: `https://www.2embed.cc/embed/${item.imdbId}` }
-    ];
-    ctx.openModal(`
-      <div class="modal-head">
-        <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(item.title)} ${item.year ? `(${ctx.escapeHtml(item.year)})` : ''}</span>
-        <button type="button" class="tb-icon-btn" id="mpClose">✕</button>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <select id="mpServerSel" class="astra-select" style="height:30px;font-size:12px;padding:0 10px;">
-          ${servers.map((s, i) => `<option value="${i}">${ctx.escapeHtml(s.name)}</option>`).join('')}
-        </select>
-        <button type="button" class="btn" id="mpOpenExt" style="height:30px;font-size:12px;margin-left:auto;">Open on Cineby &rarr;</button>
-      </div>
-      <div style="position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;border:1px solid var(--border-3);">
-        <iframe id="mpFrame" src="${servers[0].url}" allowfullscreen referrerpolicy="no-referrer" style="width:100%;height:100%;border:none;"></iframe>
-      </div>
-      ${item.actors ? `<div style="font-size:12px;color:var(--text-muted);">Cast: ${ctx.escapeHtml(item.actors)}</div>` : ''}
-    `, (card) => {
-      card.style.maxWidth = '780px';
-      const frame = card.querySelector('#mpFrame');
-      card.querySelector('#mpServerSel').onchange = (e) => {
-        curServerIdx = Number(e.target.value) || 0;
-        frame.src = (servers[curServerIdx] || servers[0]).url;
+  /* ---------------------------------------------------------------- */
+  /* External sites popover                                            */
+  /* ---------------------------------------------------------------- */
+
+  const renderSites = () => {
+    const q = (popFilter.value || '').trim().toLowerCase();
+    const list = BUILTIN_PROVIDERS.filter((p) => !q || p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q));
+    popCount.textContent = `${list.length} site${list.length === 1 ? '' : 's'}`;
+    popList.innerHTML = list.length
+      ? list.map((p) => `
+        <button type="button" class="an-pop-item" data-open-url="${ctx.escapeHtml(p.url)}" data-open-name="${ctx.escapeHtml(p.name)}">
+          <span class="an-pop-mark" style="--h:${p.hue};">${ctx.escapeHtml(initialsFor(p.name))}</span>
+          <span class="an-pop-copy">
+            <span class="an-pop-name">${ctx.escapeHtml(p.name)}</span>
+            <span class="an-pop-desc">${ctx.escapeHtml(p.description)}</span>
+          </span>
+        </button>
+      `).join('')
+      : '<div class="an-pop-empty">Nothing matches that.</div>';
+
+    popList.querySelectorAll('[data-open-url]').forEach((b) => {
+      b.onclick = () => {
+        closeSites();
+        ctx.openExternalUrl(b.dataset.openUrl, { title: b.dataset.openName, engineOverride: 'scramjet' });
       };
-      card.querySelector('#mpClose').onclick = ctx.closeModal;
-      card.querySelector('#mpOpenExt').onclick = () => {
-        ctx.closeModal();
-        ctx.openExternalUrl(`https://cineby.gd/search?q=${encodeURIComponent(item.title)}`, { title: item.title, engineOverride: 'scramjet' });
-      };
+    });
+  };
+
+  const openSites = () => {
+    sitesPop.hidden = false;
+    sitesBtn.setAttribute('aria-expanded', 'true');
+    sitesBtn.classList.add('open');
+    popFilter.value = '';
+    renderSites();
+    popFilter.focus();
+  };
+
+  const closeSites = () => {
+    sitesPop.hidden = true;
+    sitesBtn.setAttribute('aria-expanded', 'false');
+    sitesBtn.classList.remove('open');
+  };
+
+  sitesBtn.onclick = (e) => {
+    e.stopPropagation();
+    if (sitesPop.hidden) openSites();
+    else closeSites();
+  };
+  sitesPop.onclick = (e) => e.stopPropagation();
+  popFilter.oninput = renderSites;
+
+  const onDocClick = () => { if (!sitesPop.hidden) closeSites(); };
+  const onKey = (e) => { if (e.key === 'Escape' && !sitesPop.hidden) closeSites(); };
+  document.addEventListener('click', onDocClick);
+  document.addEventListener('keydown', onKey);
+
+  /* ---------------------------------------------------------------- */
+  /* Inline player                                                     */
+  /* ---------------------------------------------------------------- */
+
+  let player = null;
+
+  const startPlayer = (opts) => {
+    if (player) { player.destroy(); player = null; }
+    ctx.ensureCssLoaded('/css/player.css');
+    player = createPlayer(ctx, { ...opts, onClose: () => { player = null; } });
+  };
+
+  // Anime films carry AniList ids, so they resolve against the anime providers.
+  function openAnimeFilm(item) {
+    startPlayer({
+      kind: 'anime',
+      id: item.id,
+      title: item.title || 'Anime',
+      slug: slugify(item.romaji || item.title),
+      episodes: item.episodes,
+      ep: 1
     });
   }
 
-  function renderCatalog() {
-    const heroMount = container.querySelector('#movieHeroMount');
-    const rowsMount = container.querySelector('#movieRowsMount');
+  function openMoviePlayer(item) {
+    const isSeries = item.kind === 'series';
+    startPlayer({
+      kind: isSeries ? 'tv' : 'movie',
+      id: item.imdbId || item.id,
+      title: item.title || 'Movie',
+      year: item.year,
+      ep: 1,
+      season: 1
+    });
+  }
 
-    if (searchResults) {
-      if (heroMount) heroMount.innerHTML = '';
-      rowsMount.innerHTML = `
-        <h2 style="margin:0 0 10px;font-size:16px;font-weight:800;color:var(--bright-text);">Search Results (${searchResults.length})</h2>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:14px;">
-          ${searchResults.map((it, idx) => `
-            <div class="surface-card spot" data-mov-pick="s:${idx}" style="padding:8px;cursor:pointer;">
-              <img src="${ctx.escapeHtml(it.poster)}" alt="" loading="lazy" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;background:#111;" />
-              <div style="font-size:13px;font-weight:700;color:var(--bright-text);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(it.title)}</div>
-              <div style="font-size:11px;color:#f87171;">${it.year || ''}</div>
-            </div>
-          `).join('')}
+  /* ---------------------------------------------------------------- */
+  /* Cards + rows                                                      */
+  /* ---------------------------------------------------------------- */
+
+  const card = (it, key, idx) => {
+    const meta = [it.year ? String(it.year) : '', it.score ? `\u2605 ${it.score}` : ''].filter(Boolean).join(' \u00b7 ');
+    const kind = it.kind === 'series' ? 'Series' : (key === 'animeFilms' ? 'Anime film' : 'Film');
+    return `
+      <div class="an-card" data-row="${key}" data-idx="${idx}">
+        <div class="an-card-art">
+          <img src="${ctx.escapeHtml(it.poster || '')}" alt="" loading="lazy" />
+          <span class="an-kind">${ctx.escapeHtml(kind)}</span>
+          <span class="an-card-play"><span>&#9654;</span></span>
         </div>
-      `;
-      rowsMount.querySelectorAll('[data-mov-pick]').forEach((el) => {
-        el.onclick = () => {
-          const [, i] = el.dataset.movPick.split(':');
-          openMoviePlayer(searchResults[Number(i)]);
-        };
-      });
+        <div class="an-card-title">${ctx.escapeHtml(it.title || 'Untitled')}</div>
+        <div class="an-card-sub"><span>${ctx.escapeHtml(meta)}</span></div>
+      </div>
+    `;
+  };
+
+  const bindCards = (root) => {
+    root.querySelectorAll('[data-row]').forEach((el) => {
+      el.onclick = () => {
+        const key = el.dataset.row;
+        const list = key === 'animeFilms' ? animeFilms : (key === 'results' ? (searchResults || []) : (catalog[key] || []));
+        const item = list[Number(el.dataset.idx)];
+        if (!item) return;
+        if (key === 'animeFilms') openAnimeFilm(item);
+        else openMoviePlayer(item);
+      };
+    });
+  };
+
+  /* ---------------------------------------------------------------- */
+  /* Render                                                            */
+  /* ---------------------------------------------------------------- */
+
+  function renderCatalog() {
+    if (searchResults) {
+      heroMount.innerHTML = '';
+      rowsMount.innerHTML = searchResults.length
+        ? `
+          <div class="an-row">
+            <div class="an-row-head">
+              <h2 class="an-row-title">Results for "${ctx.escapeHtml(searchInput.value.trim())}"</h2>
+              <span class="an-row-sub">${searchResults.length} titles</span>
+            </div>
+            <div class="an-rail an-rail-wrap">
+              ${searchResults.map((it, i) => card(it, 'results', i)).join('')}
+            </div>
+          </div>
+        `
+        : '<div class="an-empty">Nothing matched that. Try a shorter title.</div>';
+      bindCards(rowsMount);
       return;
     }
 
     const hero = catalog.trending[0];
-    if (hero && heroMount) {
+    if (hero) {
+      const meta = [
+        hero.score ? `<span class="an-score">&#9733; ${ctx.escapeHtml(hero.score)}</span>` : '',
+        hero.year ? `<span>${ctx.escapeHtml(hero.year)}</span>` : '',
+        (hero.genres || []).length ? `<span>${ctx.escapeHtml((hero.genres || []).join(' \u00b7 '))}</span>` : ''
+      ].filter(Boolean).join('');
       heroMount.innerHTML = `
-        <div style="position:relative;border-radius:18px;overflow:hidden;min-height:220px;display:flex;align-items:flex-end;padding:22px;background:#0e0e14;border:1px solid rgba(229,9,20,0.3);">
-          <img src="${ctx.escapeHtml(hero.poster)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.35;filter:blur(2px);" />
-          <div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,8,12,0.96) 25%,rgba(8,8,12,0.6) 70%,rgba(8,8,12,0.25) 100%);"></div>
-          <div style="position:relative;z-index:1;max-width:540px;display:flex;flex-direction:column;gap:8px;">
-            <span style="font-size:11px;font-weight:800;color:#f87171;letter-spacing:0.06em;text-transform:uppercase;">Featured Movie</span>
-            <h2 style="margin:0;font-size:26px;font-weight:900;color:#fff;letter-spacing:-0.02em;">${ctx.escapeHtml(hero.title)}</h2>
-            <div style="font-size:12.5px;color:#cbd5e1;">${hero.year ? `${hero.year} • ` : ''}${ctx.escapeHtml(hero.actors || '')}</div>
-            <div style="display:flex;gap:8px;margin-top:4px;">
-              <button type="button" class="btn btn-accent" id="movieHeroPlay" style="background:#e50914;border-color:#e50914;color:#fff;font-weight:700;">▶ Play</button>
+        <div class="an-hero">
+          <img class="an-hero-art" src="${ctx.escapeHtml(hero.banner || hero.poster || '')}" alt="" />
+          <div class="an-hero-scrim"></div>
+          <div class="an-hero-body">
+            <span class="an-hero-kicker">Featured movie</span>
+            <h1 class="an-hero-title">${ctx.escapeHtml(hero.title || '')}</h1>
+            <div class="an-hero-meta">${meta}</div>
+            <div class="an-hero-desc">${ctx.escapeHtml(hero.desc || '')}</div>
+            <div class="an-hero-actions">
+              <button type="button" class="an-btn-primary" id="movieHeroPlay">&#9654; Play</button>
+              <button type="button" class="an-btn-ghost" id="movieHeroSites">External sites</button>
             </div>
           </div>
         </div>
       `;
       heroMount.querySelector('#movieHeroPlay').onclick = () => openMoviePlayer(hero);
+      heroMount.querySelector('#movieHeroSites').onclick = openSites;
+    } else {
+      heroMount.innerHTML = '';
     }
 
     const rows = [
-      { key: 'trending', title: 'Trending Movies', items: catalog.trending },
-      { key: 'action', title: 'Action & Adventure', items: catalog.action },
-      { key: 'scifi', title: 'Sci-Fi & Thrillers', items: catalog.scifi }
-    ];
-    rowsMount.innerHTML = rows.filter((r) => r.items?.length).map((row) => `
-      <div style="margin-bottom:18px;">
-        <h3 style="margin:0 0 10px;font-size:15.5px;font-weight:800;color:var(--bright-text);">${row.title}</h3>
-        <div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;">
-          ${row.items.map((it, idx) => `
-            <div class="surface-card spot" data-row="${row.key}" data-idx="${idx}" style="width:152px;flex-shrink:0;padding:8px;cursor:pointer;">
-              <img src="${ctx.escapeHtml(it.poster)}" alt="" loading="lazy" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;background:#111;" />
-              <div style="font-size:12.5px;font-weight:700;color:var(--bright-text);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(it.title)}</div>
-              <div style="font-size:11px;color:#f87171;">${it.year || ''}</div>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    `).join('');
+      { key: 'trending', title: 'Trending movies', sub: 'What everyone is watching', items: catalog.trending },
+      { key: 'action', title: 'Action & adventure', sub: 'Loud ones', items: catalog.action },
+      { key: 'scifi', title: 'Sci-fi & thrillers', sub: 'Quiet ones', items: catalog.scifi },
+      { key: 'animeFilms', title: 'Anime films', sub: 'From the anime catalogue', items: animeFilms }
+    ].filter((r) => (r.items || []).length);
 
-    rowsMount.querySelectorAll('[data-row]').forEach((el) => {
-      el.onclick = () => {
-        const list = catalog[el.dataset.row] || [];
-        const item = list[Number(el.dataset.idx)];
-        if (item) openMoviePlayer(item);
-      };
-    });
+    rowsMount.innerHTML = rows.length
+      ? rows.map((row) => `
+        <div class="an-row">
+          <div class="an-row-head">
+            <h2 class="an-row-title">${row.title}</h2>
+            <span class="an-row-sub">${row.sub}</span>
+          </div>
+          <div class="an-rail">
+            ${row.items.map((it, i) => card(it, row.key, i)).join('')}
+          </div>
+        </div>
+      `).join('')
+      : '<div class="an-empty">Nothing to show right now.</div>';
+
+    bindCards(rowsMount);
   }
 
-  container.querySelector('#movieSearchForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const q = container.querySelector('#movieSearchInput')?.value.trim();
+  /* ---------------------------------------------------------------- */
+  /* Data                                                              */
+  /* ---------------------------------------------------------------- */
+
+  const runSearch = async () => {
+    const q = (searchInput.value || '').trim();
     if (!q) return;
-    container.querySelector('#movieClearSearchBtn').style.display = 'inline-flex';
+    clearBtn.hidden = false;
+    rowsMount.innerHTML = '<div class="an-empty">Searching...</div>';
+    heroMount.innerHTML = '';
     const r = await fetch(`/api/catalog/movies?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' }).then((x) => x.json()).catch(() => null);
     searchResults = Array.isArray(r?.results) ? r.results : [];
     renderCatalog();
-  });
-  container.querySelector('#movieClearSearchBtn')?.addEventListener('click', () => {
-    searchResults = null;
-    container.querySelector('#movieSearchInput').value = '';
-    container.querySelector('#movieClearSearchBtn').style.display = 'none';
-    renderCatalog();
+  };
+
+  container.querySelector('#movieSearchForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    runSearch();
   });
 
+  clearBtn.onclick = () => {
+    searchInput.value = '';
+    clearBtn.hidden = true;
+    searchResults = null;
+    renderCatalog();
+  };
+
   try {
-    const r = await fetch('/api/catalog/movies', { credentials: 'same-origin' }).then((x) => x.json());
+    const [r, a] = await Promise.all([
+      fetch('/api/catalog/movies', { credentials: 'same-origin' }).then((x) => x.json()).catch(() => null),
+      fetch('/api/catalog/anime', { credentials: 'same-origin' }).then((x) => x.json()).catch(() => null)
+    ]);
     if (r && r.ok) {
-      catalog = { trending: r.trending || [], action: r.action || [], scifi: r.scifi || [] };
-      renderCatalog();
+      catalog = { trending: r.trending || [], action: r.action || r.topRated || [], scifi: r.scifi || r.fresh || [] };
     }
-  } catch {
-    container.querySelector('#movieRowsMount').innerHTML = '';
-  }
+    if (a && a.ok && Array.isArray(a.movies)) animeFilms = a.movies;
+  } catch {}
+  renderCatalog();
+
+  return () => {
+    document.removeEventListener('click', onDocClick);
+    document.removeEventListener('keydown', onKey);
+    if (player) { player.destroy(); player = null; }
+  };
 }

@@ -17,6 +17,7 @@ const PATHS = {
   settings: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
   apps: '<rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/>',
+  link: '<path d="M10.6 13.4a4.2 4.2 0 0 0 6 0l2.5-2.5a4.24 4.24 0 0 0-6-6l-1.2 1.2"/><path d="M13.4 10.6a4.2 4.2 0 0 0-6 0l-2.5 2.5a4.24 4.24 0 0 0 6 6l1.2-1.2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>'
 };
@@ -33,7 +34,7 @@ export const ICONS = Object.fromEntries([...Object.keys(PATHS), 'anime'].map((k)
 
 const RAIL_MAP = {
   '/h': 'home', '/b': 'globe', '/g': 'games', '/music': 'music', '/chat': 'chat',
-  '/ai': 'ai', '/a': 'anime', '/m': 'movies', '/roblox': 'roblox', '/pc': 'pc', '/plans': 'plans', '/admin': 'admin', '/s': 'settings'
+  '/ai': 'ai', '/a': 'anime', '/m': 'movies', '/byod': 'link', '/roblox': 'roblox', '/pc': 'pc', '/plans': 'plans', '/admin': 'admin', '/s': 'settings'
 };
 
 // Swap the static rail glyphs for the shared set (single source of truth).

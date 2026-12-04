@@ -121,6 +121,10 @@ let chatStoreCache = null;
 let chatReadStatesCache = null;
 
 const musicStreamCache = new Map();
+/* Lyrics lookups fan out to five providers; the answer for a given track does
+ * not change minute to minute, so repeated opens are served from here. */
+const lyricsCache = new Map();
+const LYRICS_TTL_MS = 6 * 60 * 60 * 1000;
 let ytdlInstancePromise = null;
 let cachedSoundCloudClientId = { id: '', expiresAt: 0 };
 let cachedInvidiousHosts = { hosts: [], expiresAt: 0 };
@@ -6314,27 +6318,55 @@ const server = http.createServer(async (req, res) => {
         return res.end();
       }
 
-      const streamFromUpstream = (targetUrl, retried = false) => {
-        const parsedUp = new URL(targetUrl);
+      /* googlevideo hands back a 302 whenever the signature on the cached URL
+       * goes stale mid-track. The old code copied that status straight onto our
+       * response with no Location header, so <audio> saw an empty 302 and died.
+       * Follow the hop instead, and re-resolve once if the CDN refuses entirely. */
+      const streamFromUpstream = (targetUrl, state = { retried: false, hops: 0 }) => {
+        let parsedUp;
+        try {
+          parsedUp = new URL(targetUrl);
+        } catch {
+          if (!res.headersSent) sendJson(res, 502, { ok: false, error: 'Bad upstream audio url' });
+          return;
+        }
         const upHeaders = {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
           Accept: '*/*',
           'Accept-Encoding': 'identity'
         };
-        if (req.headers.range) {
-          upHeaders.Range = req.headers.range;
-        }
-        const upReq = (parsedUp.protocol === 'https:' ? https : http).get(targetUrl, { headers: upHeaders, timeout: 7000 }, async (upRes) => {
-          if ((upRes.statusCode === 403 || upRes.statusCode === 410) && !retried) {
+        if (req.headers.range) upHeaders.Range = req.headers.range;
+
+        const upReq = (parsedUp.protocol === 'https:' ? https : http).get(targetUrl, { headers: upHeaders, timeout: 9000 }, async (upRes) => {
+          const status = upRes.statusCode || 200;
+          const loc = upRes.headers.location;
+
+          if (status >= 300 && status < 400 && loc && state.hops < 4) {
+            upRes.resume();
+            let next = null;
+            try { next = new URL(loc, targetUrl).href; } catch {}
+            if (next) return streamFromUpstream(next, { ...state, hops: state.hops + 1 });
+            if (!res.headersSent) return sendJson(res, 502, { ok: false, error: 'Upstream redirect with no target' });
+            return res.end();
+          }
+
+          if ((status === 403 || status === 410 || (status >= 300 && status < 400)) && !state.retried) {
             upRes.resume();
             try {
-              const fresh = await resolveMusicAudioStreamUrl(trackId, true, { ...meta, prefer: 'sc' });
-              return streamFromUpstream(fresh.url, true);
+              const fresh = await resolveMusicAudioStreamUrl(trackId, true, { ...meta, prefer: meta.prefer || 'sc' });
+              return streamFromUpstream(fresh.url, { retried: true, hops: 0 });
             } catch (err) {
-              if (!res.headersSent) return sendJson(res, 502, { ok: false, error: err.message });
+              if (!res.headersSent) return sendJson(res, 502, { ok: false, error: err.message || 'Audio unavailable' });
               return res.end();
             }
           }
+
+          if (status >= 400) {
+            upRes.resume();
+            if (!res.headersSent) return sendJson(res, 502, { ok: false, error: `Upstream audio ${status}` });
+            return res.end();
+          }
+
           const outHeaders = {
             'Content-Type': upRes.headers['content-type'] || resolved.mime || 'audio/mp4',
             'Accept-Ranges': 'bytes',
@@ -6343,7 +6375,7 @@ const server = http.createServer(async (req, res) => {
           };
           if (upRes.headers['content-length']) outHeaders['Content-Length'] = upRes.headers['content-length'];
           if (upRes.headers['content-range']) outHeaders['Content-Range'] = upRes.headers['content-range'];
-          res.writeHead(upRes.statusCode || 200, outHeaders);
+          res.writeHead(status, outHeaders);
           upRes.pipe(res);
         });
         upReq.on('timeout', () => {
@@ -6358,7 +6390,7 @@ const server = http.createServer(async (req, res) => {
         });
       };
 
-      return streamFromUpstream(resolved.url, false);
+      return streamFromUpstream(resolved.url);
     } catch (e) {
       return sendJson(res, 502, { ok: false, error: e.message || 'Failed to resolve audio stream' });
     }
@@ -6389,22 +6421,33 @@ const server = http.createServer(async (req, res) => {
       : (reqUrl.searchParams.get('id') || '');
     try {
       const resolved = await resolveWallpaperVideoStreamUrl(vid, false);
-      const streamFromUpstream = (targetUrl, retried = false) => {
-        const parsedUp = new URL(targetUrl);
+      const streamFromUpstream = (targetUrl, state = { retried: false, hops: 0 }) => {
+        let parsedUp;
+        try { parsedUp = new URL(targetUrl); } catch { if (!res.headersSent) sendJson(res, 502, { ok: false, error: 'Bad upstream video url' }); return; }
         const upHeaders = {
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
           Accept: '*/*',
           'Accept-Encoding': 'identity'
         };
-        if (req.headers.range) {
-          upHeaders.Range = req.headers.range;
-        }
-        const upReq = (parsedUp.protocol === 'https:' ? https : http).get(targetUrl, { headers: upHeaders }, async (upRes) => {
-          if ((upRes.statusCode === 403 || upRes.statusCode === 410) && !retried) {
+        if (req.headers.range) upHeaders.Range = req.headers.range;
+        const upReq = (parsedUp.protocol === 'https:' ? https : http).get(targetUrl, { headers: upHeaders, timeout: 9000 }, async (upRes) => {
+          const status = upRes.statusCode || 200;
+          const loc = upRes.headers.location;
+          // Same signature-refresh 302 as the audio proxy; follow it rather than
+          // forwarding an empty redirect to the <video> element.
+          if (status >= 300 && status < 400 && loc && state.hops < 4) {
+            upRes.resume();
+            let next = null;
+            try { next = new URL(loc, targetUrl).href; } catch {}
+            if (next) return streamFromUpstream(next, { ...state, hops: state.hops + 1 });
+            if (!res.headersSent) return sendJson(res, 502, { ok: false, error: 'Upstream redirect with no target' });
+            return res.end();
+          }
+          if ((status === 403 || status === 410 || (status >= 300 && status < 400)) && !state.retried) {
             upRes.resume();
             try {
               const fresh = await resolveWallpaperVideoStreamUrl(vid, true);
-              return streamFromUpstream(fresh.url, true);
+              return streamFromUpstream(fresh.url, { retried: true, hops: 0 });
             } catch (err) {
               if (!res.headersSent) return sendJson(res, 502, { ok: false, error: err.message });
               return res.end();
@@ -6418,7 +6461,7 @@ const server = http.createServer(async (req, res) => {
           };
           if (upRes.headers['content-length']) outHeaders['Content-Length'] = upRes.headers['content-length'];
           if (upRes.headers['content-range']) outHeaders['Content-Range'] = upRes.headers['content-range'];
-          res.writeHead(upRes.statusCode || 200, outHeaders);
+          res.writeHead(status, outHeaders);
           upRes.pipe(res);
         });
         upReq.on('error', (err) => {
@@ -6429,7 +6472,7 @@ const server = http.createServer(async (req, res) => {
           try { upReq.destroy(); } catch {}
         });
       };
-      return streamFromUpstream(resolved.url, false);
+      return streamFromUpstream(resolved.url);
     } catch (e) {
       return sendJson(res, 502, { ok: false, error: e.message || 'Failed to resolve wallpaper video' });
     }
@@ -6559,69 +6602,82 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/catalog/anime') {
     if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
     const q = (reqUrl.searchParams.get('q') || '').trim();
-    const cacheKey = q ? `q:${q.toLowerCase()}` : 'home';
+    const genre = (reqUrl.searchParams.get('genre') || '').trim();
+    const cacheKey = q ? `q:${q.toLowerCase()}` : (genre ? `g:${genre.toLowerCase()}` : 'home');
     global.__astraAnimeCatalogCache = global.__astraAnimeCatalogCache || new Map();
     const hit = global.__astraAnimeCatalogCache.get(cacheKey);
     if (hit && Date.now() - hit.ts < 15 * 60 * 1000) {
       return sendJson(res, 200, hit.data);
     }
     try {
-      const gql = q
-        ? `query ($search: String) {
-            Page(page: 1, perPage: 24) {
-              media(search: $search, type: ANIME, sort: POPULARITY_DESC, isAdult: false) {
-                id idMal title { romaji english } description(asHtml: false)
-                coverImage { large extraLarge } bannerImage averageScore episodes seasonYear genres
+      const mediaFields = `
+        id idMal title { romaji english } description(asHtml: false)
+        coverImage { large extraLarge } bannerImage averageScore episodes seasonYear genres
+        status format`;
+      // Declare only the variables the query actually uses. AniList rejects the
+      // whole request with "Variable $genre is never used" otherwise, which came
+      // back as a 400 and an empty result list.
+      const gql = (q || genre)
+        ? `query (${q ? '$search: String' : '$genre: String'}) {
+            Page(page: 1, perPage: 30) {
+              media(${q ? 'search: $search,' : ''}${genre ? 'genre: $genre,' : ''} type: ANIME, sort: POPULARITY_DESC, isAdult: false) {
+                ${mediaFields}
               }
             }
           }`
         : `query {
-            trending: Page(page: 1, perPage: 16) {
-              media(type: ANIME, sort: TRENDING_DESC, isAdult: false) {
-                id idMal title { romaji english } description(asHtml: false)
-                coverImage { large extraLarge } bannerImage averageScore episodes seasonYear genres
-              }
+            trending: Page(page: 1, perPage: 20) {
+              media(type: ANIME, sort: TRENDING_DESC, isAdult: false) { ${mediaFields} }
             }
-            popular: Page(page: 1, perPage: 16) {
-              media(type: ANIME, sort: POPULARITY_DESC, isAdult: false) {
-                id idMal title { romaji english } description(asHtml: false)
-                coverImage { large extraLarge } bannerImage averageScore episodes seasonYear genres
-              }
+            popular: Page(page: 1, perPage: 20) {
+              media(type: ANIME, sort: POPULARITY_DESC, isAdult: false) { ${mediaFields} }
             }
-            topRated: Page(page: 1, perPage: 16) {
-              media(type: ANIME, sort: SCORE_DESC, isAdult: false) {
-                id idMal title { romaji english } description(asHtml: false)
-                coverImage { large extraLarge } bannerImage averageScore episodes seasonYear genres
-              }
+            topRated: Page(page: 1, perPage: 20) {
+              media(type: ANIME, sort: SCORE_DESC, isAdult: false) { ${mediaFields} }
+            }
+            airing: Page(page: 1, perPage: 20) {
+              media(type: ANIME, status: RELEASING, sort: TRENDING_DESC, isAdult: false) { ${mediaFields} }
+            }
+            upcoming: Page(page: 1, perPage: 20) {
+              media(type: ANIME, status: NOT_YET_RELEASED, sort: POPULARITY_DESC, isAdult: false) { ${mediaFields} }
+            }
+            movies: Page(page: 1, perPage: 20) {
+              media(type: ANIME, format: MOVIE, sort: POPULARITY_DESC, isAdult: false) { ${mediaFields} }
             }
           }`;
       const ar = await fetch('https://graphql.anilist.co', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ query: gql, variables: q ? { search: q } : {} }),
-        signal: AbortSignal.timeout(7000)
+        body: JSON.stringify({ query: gql, variables: { search: q || null, genre: genre || null } }),
+        signal: AbortSignal.timeout(8000)
       });
       const aj = await ar.json();
       const mapItem = (m) => ({
         id: m.id,
         malId: m.idMal || null,
+        kind: 'anime',
         title: m.title?.english || m.title?.romaji || 'Anime',
         romaji: m.title?.romaji || '',
         desc: String(m.description || '').replace(/<[^>]+>/g, '').slice(0, 260),
         poster: m.coverImage?.extraLarge || m.coverImage?.large || '',
         banner: m.bannerImage || m.coverImage?.extraLarge || '',
         score: m.averageScore ? (m.averageScore / 10).toFixed(1) : null,
-        episodes: m.episodes || 12,
+        episodes: m.episodes || 0,
         year: m.seasonYear || '',
+        format: m.format || '',
+        status: m.status || '',
         genres: Array.isArray(m.genres) ? m.genres.slice(0, 3) : []
       });
-      const payload = q
-        ? { ok: true, query: q, results: (aj?.data?.Page?.media || []).map(mapItem) }
+      const payload = (q || genre)
+        ? { ok: true, query: q, genre, results: (aj?.data?.Page?.media || []).map(mapItem) }
         : {
             ok: true,
             trending: (aj?.data?.trending?.media || []).map(mapItem),
             popular: (aj?.data?.popular?.media || []).map(mapItem),
-            topRated: (aj?.data?.topRated?.media || []).map(mapItem)
+            topRated: (aj?.data?.topRated?.media || []).map(mapItem),
+            airing: (aj?.data?.airing?.media || []).map(mapItem),
+            upcoming: (aj?.data?.upcoming?.media || []).map(mapItem),
+            movies: (aj?.data?.movies?.media || []).map(mapItem)
           };
       global.__astraAnimeCatalogCache.set(cacheKey, { ts: Date.now(), data: payload });
       return sendJson(res, 200, payload);
@@ -6640,38 +6696,72 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, hit.data);
     }
     try {
-      const fetchImdbSearch = async (term) => {
-        const r = await fetch(`https://imdb.iamidiotareyoutoo.com/search?q=${encodeURIComponent(term)}`, { signal: AbortSignal.timeout(6000) });
+      // Stremio's public Cinemeta addon: IMDb ids plus metahub artwork, no key.
+      // The old IMDb mirror started answering SERVER_FAILURE_25 and took every
+      // shelf down with it.
+      const cinemeta = async (path) => {
+        const r = await fetch(`https://v3-cinemeta.strem.io/${path}`, { signal: AbortSignal.timeout(8000) });
         const j = await r.json().catch(() => null);
-        const list = Array.isArray(j?.description) ? j.description : [];
-        return list.filter((x) => x && x['#IMDB_ID'] && x['#IMG_POSTER']).map((x) => ({
-          id: x['#IMDB_ID'],
-          imdbId: x['#IMDB_ID'],
-          title: x['#TITLE'] || 'Movie',
-          year: x['#YEAR'] || '',
-          actors: x['#ACTORS'] || '',
-          poster: x['#IMG_POSTER'] || '',
-          banner: x['#IMG_POSTER'] || '',
-          rank: x['#RANK'] || null
+        const metas = Array.isArray(j?.metas) ? j.metas : [];
+        return metas.map((m) => ({
+          id: m.imdb_id || m.id,
+          imdbId: m.imdb_id || m.id,
+          kind: m.type === 'series' ? 'series' : 'movie',
+          title: m.name || 'Untitled',
+          year: m.releaseInfo || m.year || '',
+          desc: String(m.description || '').slice(0, 260),
+          poster: String(m.poster || '').replace('/small/', '/medium/'),
+          banner: String(m.background || m.poster || '').replace('/small/', '/medium/'),
+          score: m.imdbRating ? Number(m.imdbRating).toFixed(1) : null,
+          genres: Array.isArray(m.genres) ? m.genres.slice(0, 3) : []
         }));
       };
+
       if (q) {
-        const results = await fetchImdbSearch(q);
+        const results = await cinemeta(`catalog/movie/top/search=${encodeURIComponent(q)}.json`);
         const payload = { ok: true, query: q, results };
         global.__astraMoviesCatalogCache.set(cacheKey, { ts: Date.now(), data: payload });
         return sendJson(res, 200, payload);
       }
-      const [trending, action, scifi] = await Promise.all([
-        fetchImdbSearch('2025'),
-        fetchImdbSearch('spider man'),
-        fetchImdbSearch('interstellar')
+
+      const [trending, topRated, fresh, series] = await Promise.all([
+        cinemeta('catalog/movie/top.json').catch(() => []),
+        cinemeta('catalog/movie/imdbRating.json').catch(() => []),
+        cinemeta('catalog/movie/year.json').catch(() => []),
+        cinemeta('catalog/series/top.json').catch(() => [])
       ]);
-      const payload = { ok: true, trending, action, scifi };
+      const payload = { ok: true, trending, topRated, fresh, series };
       global.__astraMoviesCatalogCache.set(cacheKey, { ts: Date.now(), data: payload });
       return sendJson(res, 200, payload);
     } catch (e) {
       return sendJson(res, 502, { ok: false, error: e.message || 'Movies catalog failed' });
     }
+  }
+
+  // ── BYOD ─────────────────────────────────────────────────────────────────
+  // A custom domain only needs one thing from this box: proof that the host
+  // really lands here. Point the DNS, then open https://<your-host>/api/byod/ping
+  // in any browser and this answers.
+  if (pathname === '/api/byod/ping') {
+    // Public and CORS-open on purpose: the test fires from the Astra origin at
+    // the user's brand new domain, where no Astra cookie exists yet.
+    const cors = {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'content-type',
+      'Cache-Control': 'no-store'
+    };
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, cors);
+      return res.end();
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      app: 'astra',
+      version: 'v2.0.0',
+      host: String(req.headers['x-forwarded-host'] || req.headers.host || ''),
+      time: Date.now()
+    }, cors);
   }
 
   if (pathname === '/api/music/lyrics') {
@@ -6775,9 +6865,9 @@ const server = http.createServer(async (req, res) => {
       return buildWordTimings(pseudo, totalDur);
     };
 
-    const fetchWithTimeout = async (url) => {
+    const fetchWithTimeout = async (url, ms = 3500) => {
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 5000);
+      const t = setTimeout(() => ctrl.abort(), ms);
       try {
         const r = await fetch(url, { headers: { 'User-Agent': 'AstraMusic/1.0' }, signal: ctrl.signal });
         if (!r.ok) return null;
@@ -6818,58 +6908,102 @@ const server = http.createServer(async (req, res) => {
       if (sepMatch) addCand(sepMatch[2], sepMatch[1]);
       if (artist && title) addCand('', `${artist} ${title}`);
 
+      // Every provider goes out at once and the first *synced* hit wins. Before
+      // this the chain was sequential, so a slow or dead provider ahead of a good
+      // one cost the visitor seconds of "Finding the words…".
+      const cacheKey = `${title.toLowerCase()}|${artist.toLowerCase()}|${durationSec}`;
+      const memo = lyricsCache.get(cacheKey);
+      if (memo && Date.now() - memo.at < LYRICS_TTL_MS) {
+        return sendJson(res, 200, memo.payload);
+      }
+
+      const tasks = [];
+      const addTask = (weight, fn) => { tasks.push((async () => {
+        try {
+          const r = await fn();
+          return r ? { ...r, weight } : null;
+        } catch { return null; }
+      })()); };
+
+      const lrclibLines = (payload) => {
+        const synced = !!payload.syncedLyrics;
+        const lines = synced ? parseLrc(payload.syncedLyrics, durationSec) : parsePlain(payload.plainLyrics, durationSec);
+        return lines.length ? { ok: true, synced, lines } : null;
+      };
+
       for (const c of candidates) {
         if (c.artist) {
-          const p1 = await fetchWithTimeout(`https://lrclib.net/api/get?artist_name=${encodeURIComponent(c.artist)}&track_name=${encodeURIComponent(c.title)}`);
-          if (p1 && (p1.syncedLyrics || p1.plainLyrics)) {
-            const synced = !!p1.syncedLyrics;
-            const lines = synced ? parseLrc(p1.syncedLyrics, durationSec) : parsePlain(p1.plainLyrics, durationSec);
-            if (lines.length) return sendJson(res, 200, { ok: true, provider: 'lrclib', synced, lines });
-          }
+          addTask(100, async () => {
+            const p = await fetchWithTimeout(`https://lrclib.net/api/get?artist_name=${encodeURIComponent(c.artist)}&track_name=${encodeURIComponent(c.title)}`);
+            if (!p || (!p.syncedLyrics && !p.plainLyrics)) return null;
+            const r = lrclibLines(p);
+            return r ? { ...r, provider: 'lrclib' } : null;
+          });
         }
-        const qStr = `${c.artist} ${c.title}`.trim();
-        const p2 = await fetchWithTimeout(`https://lrclib.net/api/search?q=${encodeURIComponent(qStr)}`);
-        const best = pickBestLrclibMatch(p2);
-        if (best) {
-          const synced = !!best.syncedLyrics;
-          const lines = synced ? parseLrc(best.syncedLyrics, durationSec) : parsePlain(best.plainLyrics, durationSec);
-          if (lines.length) return sendJson(res, 200, { ok: true, provider: 'lrclib-search', synced, lines });
-        }
+        addTask(90, async () => {
+          const qStr = `${c.artist} ${c.title}`.trim();
+          const p = await fetchWithTimeout(`https://lrclib.net/api/search?q=${encodeURIComponent(qStr)}`);
+          const best = pickBestLrclibMatch(p);
+          if (!best) return null;
+          const r = lrclibLines(best);
+          return r ? { ...r, provider: 'lrclib-search' } : null;
+        });
       }
 
-      // Broad title-only fallback on LRCLib
       if (title) {
-        const pBroad = await fetchWithTimeout(`https://lrclib.net/api/search?track_name=${encodeURIComponent(title)}`);
-        const bestBroad = pickBestLrclibMatch(pBroad);
-        if (bestBroad) {
-          const synced = !!bestBroad.syncedLyrics;
-          const lines = synced ? parseLrc(bestBroad.syncedLyrics, durationSec) : parsePlain(bestBroad.plainLyrics, durationSec);
-          if (lines.length) return sendJson(res, 200, { ok: true, provider: 'lrclib-title', synced, lines });
-        }
+        addTask(70, async () => {
+          const p = await fetchWithTimeout(`https://lrclib.net/api/search?track_name=${encodeURIComponent(title)}`);
+          const best = pickBestLrclibMatch(p);
+          if (!best) return null;
+          const r = lrclibLines(best);
+          return r ? { ...r, provider: 'lrclib-title' } : null;
+        });
       }
 
-      // Provider 3: Textyl (synced timestamps)
-      const p3 = await fetchWithTimeout(`https://api.textyl.co/api/lyrics?q=${encodeURIComponent(`${artist} ${title}`.trim())}`);
-      if (Array.isArray(p3) && p3.length) {
-        const raw = p3.filter(x => x && x.lyrics).map(x => ({ time: Number(x.seconds || 0), text: String(x.lyrics).trim() }));
+      addTask(60, async () => {
+        const p = await fetchWithTimeout(`https://api.textyl.co/api/lyrics?q=${encodeURIComponent(`${artist} ${title}`.trim())}`);
+        if (!Array.isArray(p) || !p.length) return null;
+        const raw = p.filter((x) => x && x.lyrics).map((x) => ({ time: Number(x.seconds || 0), text: String(x.lyrics).trim() }));
         const lines = buildWordTimings(raw, durationSec);
-        if (lines.length) return sendJson(res, 200, { ok: true, provider: 'textyl', synced: true, lines });
-      }
+        return lines.length ? { ok: true, provider: 'textyl', synced: true, lines } : null;
+      });
 
-      // Provider 4: Lyrist
-      const p4 = await fetchWithTimeout(`https://lyrist.vercel.app/api/${encodeURIComponent(title)}/${encodeURIComponent(stripFeatArtist(artist) || artist)}`);
-      if (p4 && p4.lyrics) {
-        const lines = parsePlain(p4.lyrics, durationSec);
-        if (lines.length) return sendJson(res, 200, { ok: true, provider: 'lyrist', synced: false, lines });
-      }
+      addTask(40, async () => {
+        const p = await fetchWithTimeout(`https://lyrist.vercel.app/api/${encodeURIComponent(title)}/${encodeURIComponent(stripFeatArtist(artist) || artist)}`);
+        if (!p || !p.lyrics) return null;
+        const lines = parsePlain(p.lyrics, durationSec);
+        return lines.length ? { ok: true, provider: 'lyrist', synced: false, lines } : null;
+      });
 
-      // Provider 5: Lyrics.ovh
       if (artist && title) {
-        const p5 = await fetchWithTimeout(`https://api.lyrics.ovh/v1/${encodeURIComponent(stripFeatArtist(artist) || artist)}/${encodeURIComponent(title)}`);
-        if (p5 && p5.lyrics) {
-          const lines = parsePlain(p5.lyrics, durationSec);
-          if (lines.length) return sendJson(res, 200, { ok: true, provider: 'lyrics.ovh', synced: false, lines });
+        addTask(20, async () => {
+          const p = await fetchWithTimeout(`https://api.lyrics.ovh/v1/${encodeURIComponent(stripFeatArtist(artist) || artist)}/${encodeURIComponent(title)}`);
+          if (!p || !p.lyrics) return null;
+          const lines = parsePlain(p.lyrics, durationSec);
+          return lines.length ? { ok: true, provider: 'lyrics.ovh', synced: false, lines } : null;
+        });
+      }
+
+      const best = await new Promise((resolve) => {
+        let pending = tasks.length;
+        let firstAny = null;
+        if (!pending) return resolve(null);
+        const finish = () => { if (--pending === 0) resolve(firstAny); };
+        for (const t of tasks) {
+          t.then((r) => {
+            if (!r) return finish();
+            if (r.synced) return resolve(r);      // timed lyrics beat pretty ones
+            if (!firstAny) firstAny = r;
+            finish();
+          });
         }
+      });
+
+      if (best) {
+        const payload = { ok: true, provider: best.provider, synced: !!best.synced, lines: best.lines };
+        lyricsCache.set(cacheKey, { at: Date.now(), payload });
+        if (lyricsCache.size > 400) lyricsCache.clear();
+        return sendJson(res, 200, payload);
       }
 
       return sendJson(res, 404, { ok: false, error: 'No lyrics found across 5 providers', lines: [] });
@@ -8025,6 +8159,70 @@ const server = http.createServer(async (req, res) => {
     return true;
   };
 
+  // ── Play sources ─────────────────────────────────────────────────────────
+  // Every provider below carries a stable id in its URL, so nothing is scraped:
+  // build the candidate list, probe them in parallel, return the ones that
+  // answer. The client plays them inline through the proxy, so a source only
+  // has to be reachable from this box.
+  if (pathname === '/api/play/sources') {
+    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
+
+    const kind = String(reqUrl.searchParams.get('kind') || 'anime').toLowerCase();
+    const id = String(reqUrl.searchParams.get('id') || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 24);
+    const ep = Math.max(1, Math.min(9999, Number(reqUrl.searchParams.get('ep') || 1) || 1));
+    const dub = reqUrl.searchParams.get('dub') === '1';
+    const season = Math.max(0, Math.min(99, Number(reqUrl.searchParams.get('season') || 1) || 1));
+    const slug = String(reqUrl.searchParams.get('slug') || '')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 90);
+    if (!id) return sendJson(res, 400, { ok: false, error: 'id required' });
+
+    const candidates = kind === 'movie' || kind === 'tv'
+      ? [
+          { id: 'vidsrcsh', name: 'HD', url: kind === 'tv' ? `https://vidsrc.sh/embed/tv?imdb=${id}&s=${season}&e=${ep}` : `https://vidsrc.sh/embed/movie?imdb=${id}` },
+          { id: 'vidsrcto', name: 'HD 2', url: kind === 'tv' ? `https://vidsrc.to/embed/tv/${id}/${season}/${ep}` : `https://vidsrc.to/embed/movie/${id}` },
+          { id: 'vidfast', name: 'HD 3', url: kind === 'tv' ? `https://vidfast.pro/tv/${id}/${season}/${ep}` : `https://vidfast.pro/movie/${id}` },
+          { id: 'vidlink', name: 'Server 1', url: kind === 'tv' ? `https://vidlink.pro/tv/${id}/${season}/${ep}` : `https://vidlink.pro/movie/${id}` },
+          { id: '2embed', name: 'Server 2', url: kind === 'tv' ? `https://www.2embed.cc/embedtv/${id}&s=${season}&e=${ep}` : `https://www.2embed.cc/embed/${id}` },
+          { id: 'multiembed', name: 'Server 3', url: `https://multiembed.mov/?video_id=${id}&tmdb=1${kind === 'tv' ? `&s=${season}&e=${ep}` : ''}` }
+        ]
+      : [
+          // VidNest documents this exact shape: AniList id, episode, sub/dub.
+          // megaplay.buzz used to sit here but it is a reel-sharing site now,
+          // not a provider — every id returned its own error page.
+          { id: 'vidnest', name: 'HD', url: `https://vidnest.fun/anime/${id}/${ep}/${dub ? 'dub' : 'sub'}` },
+          { id: 'vidnestpahe', name: 'HD 2', url: `https://vidnest.fun/animepahe/${id}/${ep}/${dub ? 'dub' : 'sub'}` },
+          ...(slug ? [{ id: '2anime', name: 'HD 3', url: `https://2anime.xyz/embed/${slug}-episode-${ep}` }] : []),
+          ...(slug ? [{ id: 'anizone', name: 'Server 1', url: `https://anizone.to/anime/${slug}?ep=${ep}` }] : [])
+        ];
+
+    const cacheKey = `${kind}:${id}:${ep}:${dub ? 'd' : 's'}:${season}:${slug}`;
+    global.__astraPlayCache = global.__astraPlayCache || new Map();
+    const hit = global.__astraPlayCache.get(cacheKey);
+    if (hit && Date.now() - hit.ts < 10 * 60 * 1000) return sendJson(res, 200, hit.data);
+
+    // A provider that refuses HEAD still serves a page, so probe with GET and
+    // hang up the moment the headers land. 3s is enough for all of them; a slow
+    // one must not hold the whole bar hostage.
+    const probe = async (url) => {
+      try {
+        const r = await fetch(url, {
+          redirect: 'follow',
+          signal: AbortSignal.timeout(3000),
+          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36', Accept: 'text/html,*/*' }
+        });
+        try { await r.body?.cancel(); } catch {}
+        return r.status < 400;
+      } catch {
+        return false;
+      }
+    };
+
+    const sources = await Promise.all(candidates.map(async (c) => ({ ...c, reachable: await probe(c.url) })));
+    const payload = { ok: true, kind, id, ep, dub, sources };
+    global.__astraPlayCache.set(cacheKey, { ts: Date.now(), data: payload });
+    return sendJson(res, 200, payload);
+  }
+
   if (pathname === '/api/anime/check' && req.method === 'GET') {
     if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
     const rawUrl = String(reqUrl.searchParams.get('url') || '').trim();
@@ -8334,13 +8532,23 @@ const server = http.createServer(async (req, res) => {
         messages.push({ role: 'user', content: prompt });
       }
 
-      const callOpenRouter = async (targetModel) => {
+      /* One request, a whole chain of models. OpenRouter walks the list itself
+       * when a provider 502s or rate-limits, which is far faster than this box
+       * retrying one model at a time — that serial retry is what surfaced as a
+       * bare "Provider returned error" while it burned through the list. */
+      const fallbackList = rawImg
+        ? ['nvidia/nemotron-3.5-super-vl:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free']
+        : ['nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3-ultra-550b-a55b:free', 'nvidia/nemotron-3.5-lightning:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free'];
+      const modelChain = [model, ...fallbackList.filter((m) => m !== model)];
+
+      const callOpenRouter = async (targetModel, chain, timeoutMs = 12000) => {
         try {
           const bodyPayload = {
             model: targetModel,
             messages,
             max_tokens: 1024
           };
+          if (Array.isArray(chain) && chain.length > 1) bodyPayload.models = chain;
           if (mode !== 'step-by-step' && !/^openrouter\/free$/i.test(targetModel)) {
             bodyPayload.reasoning = { effort: 'low' };
           }
@@ -8353,7 +8561,7 @@ const server = http.createServer(async (req, res) => {
               'X-Title': 'Astra'
             },
             body: JSON.stringify(bodyPayload),
-            signal: AbortSignal.timeout(10000)
+            signal: AbortSignal.timeout(timeoutMs)
           });
           const d = await up.json().catch(() => null);
           return { upstream: up, data: d };
@@ -8369,7 +8577,7 @@ const server = http.createServer(async (req, res) => {
       };
 
       let usedModel = model;
-      let { upstream, data } = await callOpenRouter(model);
+      let { upstream, data } = await callOpenRouter(model, modelChain, 20000);
       if (!hasUsableReply(upstream, data)) {
         const fallbacks = rawImg
           ? ['nvidia/nemotron-3.5-super-vl:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'openrouter/free']
@@ -8386,10 +8594,11 @@ const server = http.createServer(async (req, res) => {
         }
       }
       if (!hasUsableReply(upstream, data)) {
-        return sendJson(res, upstream.status >= 400 ? upstream.status : 502, {
-          ok: false,
-          error: data?.error?.message || data?.message || 'All AI models were busy. Please try again.'
-        });
+        const raw = String(data?.error?.message || data?.message || '').trim();
+        const friendly = /provider returned error|no endpoints|rate.?limit|overload|busy|capacity/i.test(raw) || !raw
+          ? 'Every free model is busy right now. Try again in a few seconds.'
+          : raw;
+        return sendJson(res, upstream.status >= 400 ? upstream.status : 502, { ok: false, error: friendly });
       }
       const msg = data?.choices?.[0]?.message || {};
       const reply = String(msg.content || msg.reasoning || '').trim() || 'No response generated.';
@@ -8632,6 +8841,124 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  /* ---- Game libraries -------------------------------------------------------
+   * Each library publishes one JSON index, but no two agree on shape or on how
+   * urls are written: GN Math uses {HTML_URL}/{COVER_URL} tokens, the gmshelf
+   * repos use repo-relative paths, ckv wraps its list in {games:[...]}. Every
+   * source therefore carries its own base + shape and is normalised here, so
+   * the client only ever sees {name, url, cover, source}.
+   */
+  const GAME_SOURCES = {
+    gn: {
+      label: 'GN Math',
+      summary: 'The original zones list',
+      json: [
+        'https://raw.githubusercontent.com/gn-math/assets/main/zones.json',
+        'https://raw.githack.com/gn-math/assets/main/zones.json'
+      ],
+      htmlBase: 'https://gn-math.github.io/html',
+      coverBase: 'https://raw.githubusercontent.com/gn-math/covers/main',
+      base: '',
+      shape: 'gn'
+    },
+    seraph: {
+      label: 'Seraph',
+      summary: '500+ games, flash and emulators',
+      json: ['https://cdn.jsdelivr.net/gh/gmshelf/seraph/seraph.json', 'https://raw.githubusercontent.com/gmshelf/seraph/main/seraph.json'],
+      base: 'https://cdn.jsdelivr.net/gh/gmshelf/seraph',
+      shape: 'gmshelf'
+    },
+    ckv: {
+      label: 'CKV',
+      summary: 'Big catalog with real cover art',
+      json: ['https://cdn.jsdelivr.net/gh/gmshelf/ckv/ckv.json', 'https://raw.githubusercontent.com/gmshelf/ckv/main/ckv.json'],
+      base: 'https://cdn.jsdelivr.net/gh/gmshelf/ckv',
+      shape: 'games'
+    },
+    truffled: {
+      label: 'Truffled',
+      summary: 'Curated shelf, fast loads',
+      json: ['https://cdn.jsdelivr.net/gh/gmshelf/truffled/truffled.json', 'https://raw.githubusercontent.com/gmshelf/truffled/main/truffled.json'],
+      base: 'https://cdn.jsdelivr.net/gh/gmshelf/truffled',
+      shape: 'gmshelf'
+    },
+    ugs: {
+      label: 'UGS',
+      summary: 'The largest index of the four',
+      json: ['https://cdn.jsdelivr.net/gh/gmshelf/ugs/ugs.json', 'https://raw.githubusercontent.com/gmshelf/ugs/main/ugs.json'],
+      base: 'https://cdn.jsdelivr.net/gh/gmshelf/ugs',
+      shape: 'gmshelf'
+    }
+  };
+
+  const absGamePath = (base, path) => {
+    const p = String(path || '').trim();
+    if (!p) return '';
+    if (/^https?:\/\//i.test(p)) return p;
+    return `${base}${p.startsWith('/') ? '' : '/'}${p}`;
+  };
+
+  const normalizeGameSource = async (key) => {
+    const src = GAME_SOURCES[key];
+    if (!src) return [];
+    global.__astraGameLibCache = global.__astraGameLibCache || {};
+    const memo = global.__astraGameLibCache[key];
+    if (memo && Date.now() - memo.ts < 10 * 60 * 1000) return memo.games;
+
+    let json = null;
+    for (const url of src.json) {
+      try {
+        const j = await fetchJsonWithTimeout(url, 6000);
+        if (j) { json = j; break; }
+      } catch {}
+    }
+    if (!json) return memo ? memo.games : [];
+
+    const list = Array.isArray(json) ? json : (Array.isArray(json.games) ? json.games : []);
+    const games = [];
+    for (const g of list) {
+      if (!g) continue;
+      const name = String(g.name || g.title || '').trim();
+      if (!name) continue;
+      let url = '';
+      let cover = '';
+      if (src.shape === 'gn') {
+        url = String(g.url || '');
+        url = url.includes('{HTML_URL}')
+          ? url.replace(/\{HTML_URL\}/g, src.htmlBase)
+          : absGamePath(src.htmlBase, url);
+        cover = String(g.cover || g.img || '').replace(/\{COVER_URL\}/g, src.coverBase);
+        if (cover && !/^https?:\/\//i.test(cover)) cover = absGamePath(src.coverBase, cover);
+      } else {
+        url = absGamePath(src.base, g.url || g.link);
+        const rawCover = String(g.img || g.cover || '');
+        cover = /placeholder/i.test(rawCover) ? '' : absGamePath(src.base, rawCover);
+      }
+      if (!/^https?:\/\//i.test(url)) continue;
+      // Index files from these libraries carry a tail of placeholder rows
+      // ("-3", "1", a stray discord invite). They render as blank boxes, so
+      // they never reach the grid.
+      const bare = name.replace(/[^a-z0-9]/gi, '');
+      if (bare.length < 2) continue;
+      if (/discord\.gg|suggest|^comments$/i.test(name)) continue;
+      games.push({ name, url, cover, source: key });
+    }
+
+    global.__astraGameLibCache[key] = { ts: Date.now(), games };
+    return games;
+  };
+
+  if (pathname === '/api/games/sources') {
+    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
+    return sendJson(res, 200, {
+      ok: true,
+      sources: [
+        ...Object.entries(GAME_SOURCES).map(([key, v]) => ({ key, label: v.label, summary: v.summary || '' })),
+        { key: 'gmshelf', label: 'GMShelf', summary: 'Seraph + CKV + Truffled + UGS in one grid' }
+      ]
+    });
+  }
+
   if (pathname === '/api/games') {
     if (!sessionUser) {
       return sendJson(res, 401, { ok: false, error: 'login required' });
@@ -8639,42 +8966,32 @@ const server = http.createServer(async (req, res) => {
     if (serverConfig.maintenanceMode && sessionUser.role !== 'admin') {
       return sendJson(res, 503, { ok: false, error: 'maintenance mode enabled by admin' });
     }
-    if (global.__astraGamesCache && Date.now() - global.__astraGamesCache.ts < 10 * 60 * 1000) {
+    const wanted = String(reqUrl.searchParams.get('src') || 'gn').toLowerCase();
+    const keys = wanted === 'gmshelf'
+      ? ['seraph', 'ckv', 'truffled', 'ugs']
+      : (GAME_SOURCES[wanted] ? [wanted] : ['gn']);
+    try {
+      const lists = await Promise.all(keys.map((k) => normalizeGameSource(k).catch(() => [])));
+      let games = lists.flat();
+      if (keys.length > 1) {
+        const seen = new Set();
+        games = games.filter((g) => {
+          const id = `${g.name.toLowerCase()}|${g.url}`;
+          if (seen.has(id)) return false;
+          seen.add(id);
+          return true;
+        });
+      }
+      games.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
       res.writeHead(200, {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'private, max-age=300',
         'Access-Control-Allow-Origin': '*'
       });
-      return res.end(global.__astraGamesCache.body);
+      return res.end(JSON.stringify(games));
+    } catch (e) {
+      return sendJson(res, 502, { ok: false, error: e.message || 'Game library failed' });
     }
-    const mirrors = [
-      'https://raw.githubusercontent.com/gn-math/assets/main/zones.json',
-      'https://raw.githack.com/gn-math/assets/main/zones.json'
-    ];
-    for (const mirror of mirrors) {
-      try {
-        const json = await fetchJsonWithTimeout(mirror, 4500);
-        if (Array.isArray(json) && json.length > 0) {
-          const payload = JSON.stringify(json);
-          global.__astraGamesCache = { ts: Date.now(), body: payload };
-          res.writeHead(200, {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Cache-Control': 'private, max-age=300',
-            'Access-Control-Allow-Origin': '*'
-          });
-          return res.end(payload);
-        }
-      } catch {}
-    }
-    if (global.__astraGamesCache) {
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
-      return res.end(global.__astraGamesCache.body);
-    }
-    res.writeHead(502, {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Access-Control-Allow-Origin': '*'
-    });
-    return res.end('[]');
   }
 
   if (pathname === '/proxy' || pathname.startsWith('/scramjet/') || pathname.startsWith('/uv/service/')) {
@@ -8911,7 +9228,7 @@ while ($ws.State -eq [System.Net.WebSockets.WebSocketState]::Open) {
     return res.end(ps1);
   }
 
-  const SPA_APP_ROUTES = new Set(['/', '/index.html', '/h', '/b', '/g', '/m', '/a', '/music', '/chat', '/roblox', '/pc', '/ai', '/plans', '/s', '/admin', '/login']);
+  const SPA_APP_ROUTES = new Set(['/', '/index.html', '/h', '/b', '/g', '/m', '/a', '/music', '/chat', '/roblox', '/pc', '/ai', '/plans', '/byod', '/s', '/admin', '/login']);
   // deep links like /v2a (ai) or /v2b (browse) open the same app shell
   if (SPA_APP_ROUTES.has(pathname) || pathname === '/v2' || /^\/v2[a-z0-9]*$/i.test(pathname)) {
     const isProtectedAppRoute =

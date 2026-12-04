@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" data-theme="void">
 <head>
   <meta charset="UTF-8" />
@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/tokens.css?v=11" />
   <link rel="stylesheet" href="/css/shell.css?v=17" />
-  <link rel="modulepreload" href="/js/app.js?v=17" />
+  <link rel="modulepreload" href="/js/app.js?v=33" />
   <link rel="modulepreload" href="/js/views/home.js" />
   <script src="/baremux/index.js" defer></script>
   <script src="/scram/scramjet.all.js" defer></script>
@@ -20,7 +20,7 @@
   <div id="astraBootSplash" class="astra-boot-splash">
     <div class="astra-boot-inner">
       <svg width="46" height="46" viewBox="0 0 24 24" fill="currentColor" style="color:#fff;filter:drop-shadow(0 0 18px rgba(129,140,248,0.65));"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>
-      <div style="font-size:15px;font-weight:700;letter-spacing:-0.01em;color:#fff;">Connecting to Astraâ€¦</div>
+      <div style="font-size:15px;font-weight:700;letter-spacing:-0.01em;color:#fff;">Connecting to Astra...</div>
       <div class="astra-boot-bar"><span></span></div>
     </div>
   </div>
@@ -81,6 +81,9 @@
         </button>
         <button type="button" class="rail-btn" data-route="/m" title="Movies">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M17 4v16"/></svg>
+        </button>
+        <button type="button" class="rail-btn" data-route="/byod" title="The Basement">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 13.4a4.2 4.2 0 0 0 6 0l2.5-2.5a4.24 4.24 0 0 0-6-6l-1.2 1.2"/><path d="M13.4 10.6a4.2 4.2 0 0 0-6 0l-2.5 2.5a4.24 4.24 0 0 0 6 6l1.2-1.2"/></svg>
         </button>
         <button type="button" class="rail-btn" data-route="/roblox" title="Roblox">
           <svg viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M18.926 23.998 0 18.892 5.075.002 24 5.108ZM15.348 10.09l-5.282-1.453-1.414 5.273 5.282 1.453z"/></svg>
@@ -211,7 +214,7 @@
             <form class="split-url-form" id="splitUrlForm">
               <input type="text" class="split-url-input" id="splitUrlInput" placeholder="Open URL or site..." autocomplete="off" />
             </form>
-            <button type="button" class="tb-icon-btn" id="splitCloseBtn" title="Close Split Screen">âœ•</button>
+            <button type="button" class="tb-icon-btn" id="splitCloseBtn" title="Close Split Screen">?</button>
           </div>
           <iframe id="splitFrame" class="split-frame" allow="display-capture *; camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *; autoplay *" allowfullscreen></iframe>
         </aside>
@@ -222,7 +225,7 @@
   <div class="modal-backdrop" id="modalHost"></div>
   <div class="toast-host" id="toastHost"></div>
 
-  <script type="module" src="/js/app.js?v=17"></script>
+  <script type="module" src="/js/app.js?v=33"></script>
 </body>
 </html>
 
