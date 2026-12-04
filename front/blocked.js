@@ -178,7 +178,7 @@ function page(opts) {
     if(!v) return;
     go.disabled=true; note.className='infoText'; note.textContent='Checking...';
     fetch('/__entry',{method:'POST',credentials:'same-origin',
-      headers:{'Content-Type':'application/json'},body:JSON.stringify({code:v})})
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({code:v,next:location.pathname+location.search})})
       .then(function(r){return r.ok?r.json().then(function(j){return {ok:true,j:j};})
                                   :r.json().catch(function(){return {};}).then(function(j){return {ok:false,j:j};});})
       .then(function(res){

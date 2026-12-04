@@ -197,11 +197,18 @@ function cookieValue(req, name) {
   return m ? m[1] : '';
 }
 
-/* The password buys a browser-session cookie, and that cookie is the only
- * thing that opens the app. No session exception, no "document vs fetch"
- * carve-out — a script, a service worker or a typed /h all see the same block
- * page until the code has been entered in this browser. Closing the browser
- * clears the cookie, so the next arrival is asked again. */
+/* The password buys a cookie, and that cookie is the only thing that opens the
+ * app. No session exception, no "document vs fetch" carve-out — a script, a
+ * service worker or a typed /h all see the same block page until the code has
+ * been entered in this browser.
+ *
+ * The cookie used to be session-scoped, so closing the browser logged you out
+ * and the next deep link — a /scramjet/ URL from a tab you had open — came back
+ * as the decoy block page. That reads as "the domain got blocked" when nothing
+ * was blocked at all, so it now survives a restart for 30 days. Enter the code
+ * once per browser, not once per launch. */
+const ENTRY_COOKIE_AGE = 60 * 60 * 24 * 30;
+
 function hasGate(req) {
   return cookieValue(req, ENTRY_COOKIE) === ENTRY_TOKEN;
 }
@@ -211,6 +218,7 @@ function entryCookie(req) {
   return [
     ENTRY_COOKIE + '=' + ENTRY_TOKEN,
     'Path=/',
+    'Max-Age=' + ENTRY_COOKIE_AGE,
     'HttpOnly',
     'SameSite=Lax',
     secure ? 'Secure' : ''
@@ -431,13 +439,21 @@ const server = http.createServer((req, res) => {
     req.on('end', () => {
       if (tooBig || res.writableEnded) return;
       let code = '';
+      let next = '';
       try {
         const parsed = JSON.parse(body || '{}');
         code = String(parsed.code || '').trim();
+        next = String(parsed.next || '').trim();
       } catch (e) {
         const m = /(?:^|&)code=([^&]*)/.exec(body);
         code = m ? decodeURIComponent(m[1].replace(/\+/g, ' ')).trim() : '';
+        const n = /(?:^|&)next=([^&]*)/.exec(body);
+        next = n ? decodeURIComponent(n[1].replace(/\+/g, ' ')).trim() : '';
       }
+      // Only a same-site absolute path resumes. "//evil.com" or anything with a
+      // scheme would turn the gate into an open redirect.
+      if (!/^\/[^/]/.test(next) || next.length > 512) next = '';
+      const destination = next || '/v2';
       const given = code.toUpperCase();
       const a = Buffer.from(given.padEnd(64, '\0').slice(0, 64));
       const b = Buffer.from(ENTRY_CODE.padEnd(64, '\0').slice(0, 64));
@@ -448,7 +464,7 @@ const server = http.createServer((req, res) => {
           'cache-control': 'no-store',
           'set-cookie': entryCookie(req)
         });
-        return res.end(JSON.stringify({ ok: true, next: '/v2' }));
+        return res.end(JSON.stringify({ ok: true, next: destination }));
       }
       const account = accountForPassword(code);
       if (!account) {
@@ -469,7 +485,7 @@ const server = http.createServer((req, res) => {
           'cache-control': 'no-store',
           'set-cookie': cookies
         });
-        res.end(JSON.stringify({ ok: true, next: sessionCookie ? '/h' : '/v2' }));
+        res.end(JSON.stringify({ ok: true, next: sessionCookie ? destination : '/v2' }));
       });
     });
     return;
