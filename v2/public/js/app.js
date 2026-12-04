@@ -1,4 +1,10 @@
-// Astra v2 Core Shell & Lazy Route Orchestrator
+﻿// Astra v2 Core Shell & Lazy Route Orchestrator
+
+/* One cache-bust number for every lazily loaded view module and its CSS. Bump
+ * this when those files change; the shell HTML carries the matching ?v= for
+ * app.js itself. */
+const ASSET_V = '17';
+
 import { applyRailIcons } from '/js/icons.js';
 import { startSnowfall, setSnowPaused } from '/js/snow.js';
 import {
@@ -116,7 +122,7 @@ export function ensureCssLoaded(href) {
   if (document.querySelector(`link[data-lazy-css="${href}"]`)) return;
   const l = document.createElement('link');
   l.rel = 'stylesheet';
-  l.href = href;
+  l.href = `${href}${href.includes('?') ? '&' : '?'}v=${ASSET_V}`;
   l.dataset.lazyCss = href;
   document.head.appendChild(l);
 }
@@ -282,10 +288,10 @@ function openWorkspacesModal() {
         <div class="ws-card ${isAct ? 'active' : ''}" data-ws-id="${escapeHtml(w.id)}">
           <div>
             <div style="font-size:13.5px;font-weight:700;color:var(--bright-text);">${escapeHtml(w.name)}</div>
-            <div style="font-size:11.5px;color:var(--text-muted);">${count} tab${count === 1 ? '' : 's'} ${isAct ? '• Active' : ''}</div>
+            <div style="font-size:11.5px;color:var(--text-muted);">${count} tab${count === 1 ? '' : 's'} ${isAct ? 'â€¢ Active' : ''}</div>
           </div>
           <div style="display:flex;align-items:center;gap:6px;">
-            ${appState.workspaces.length > 1 ? `<button type="button" class="tb-icon-btn" data-ws-del="${escapeHtml(w.id)}" title="Delete workspace">✕</button>` : ''}
+            ${appState.workspaces.length > 1 ? `<button type="button" class="tb-icon-btn" data-ws-del="${escapeHtml(w.id)}" title="Delete workspace">âœ•</button>` : ''}
           </div>
         </div>
       `;
@@ -309,7 +315,7 @@ function openWorkspacesModal() {
     });
   };
   openModal(`
-    <div class="modal-head"><span>Tab Workspaces</span><button type="button" class="tb-icon-btn" id="wsCloseBtn">✕</button></div>
+    <div class="modal-head"><span>Tab Workspaces</span><button type="button" class="tb-icon-btn" id="wsCloseBtn">âœ•</button></div>
     <div style="font-size:12px;color:var(--text-muted);">Group and switch tab sets (e.g. School, Gaming, Music) synced across devices.</div>
     <div class="ws-list" id="wsList"></div>
     <form id="wsAddForm" style="display:flex;gap:8px;margin-top:4px;">
@@ -580,7 +586,7 @@ export function openExternalUrl(rawInput, opts = {}) {
 const loadedModules = new Map();
 async function loadRouteModule(routeKey) {
   if (!loadedModules.has(routeKey)) {
-    loadedModules.set(routeKey, import(`/js/views/${routeKey}.js?v=13`));
+    loadedModules.set(routeKey, import(`/js/views/${routeKey}.js?v=${ASSET_V}`));
   }
   return await loadedModules.get(routeKey);
 }
@@ -876,8 +882,8 @@ subscribeMusic((st) => {
   if (!pill || !label || !playBtn) return;
   pill.classList.toggle('loaded', !!st.track);
   pill.classList.toggle('playing', !!st.track && !st.paused);
-  label.textContent = st.track ? `${st.track.title} · ${st.track.artist}` : 'Nothing playing';
-  playBtn.textContent = (!st.track || st.paused) ? '▶' : '⏸';
+  label.textContent = st.track ? `${st.track.title} Â· ${st.track.artist}` : 'Nothing playing';
+  playBtn.textContent = (!st.track || st.paused) ? 'â–¶' : 'â¸';
 });
 document.getElementById('miniMusicJumpBtn')?.addEventListener('click', () => navigateRoute('/music'));
 document.getElementById('miniPrevBtn')?.addEventListener('click', () => prevTrack());
@@ -1182,9 +1188,9 @@ async function onAuthenticated(userData, srvCfg) {
         sessionStorage.setItem('astra.ads.noted', '1');
         setTimeout(() => {
           openModal(`
-            <div class="modal-head"><span>A quick note about ads</span><button type="button" class="tb-icon-btn" id="adNoteClose">✕</button></div>
+            <div class="modal-head"><span>A quick note about ads</span><button type="button" class="tb-icon-btn" id="adNoteClose">âœ•</button></div>
             <div style="font-size:13.5px;line-height:1.58;color:var(--text);">
-              Ads help keep Astra fast, online, and unblocked — you can browse, play games, stream music, and do whatever you want here for free.
+              Ads help keep Astra fast, online, and unblocked â€” you can browse, play games, stream music, and do whatever you want here for free.
             </div>
             <div style="margin-top:4px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,var(--bg-2-base));border:1px solid color-mix(in srgb,var(--accent) 32%,transparent);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
               <div>

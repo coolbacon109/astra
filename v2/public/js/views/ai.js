@@ -574,7 +574,7 @@ export async function mount(container, ctx) {
         <div style="flex:1;min-width:0;">
           ${thoughtSec ? `<div style="display:inline-flex;align-items:center;gap:6px;margin-bottom:6px;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid var(--border-4);font-size:11px;color:var(--text-muted);"><span>${thoughtSec}</span></div>` : ''}
           ${reasoningTxt ? `<details style="margin-bottom:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-4);font-size:12px;color:var(--text-muted);"><summary style="cursor:pointer;font-weight:600;color:var(--text);">Thinking process</summary><div style="margin-top:6px;white-space:pre-wrap;line-height:1.45;">${ctx.escapeHtml(reasoningTxt)}</div></details>` : ''}
-          <div style="white-space:pre-wrap;">${formatAiText(m.text)}</div>
+          <div class="astra-ai-answer" style="white-space:pre-wrap;">${formatAiText(m.text)}</div>
           <div style="display:flex;align-items:center;gap:6px;margin-top:8px;">
             <button type="button" class="btn" data-copy-msg="${idx}" style="height:24px;padding:0 8px;font-size:11px;gap:4px;opacity:0.8;">${COPY_SVG}<span>Copy</span></button>
             ${isLast && !busy ? `<button type="button" class="btn" data-regen-last style="height:24px;padding:0 8px;font-size:11px;gap:4px;opacity:0.8;">${REGEN_SVG}<span>Regenerate</span></button>` : ''}
@@ -1107,7 +1107,7 @@ export async function mount(container, ctx) {
               <div style="margin-top:3px;flex-shrink:0;">${av}</div>
               <div style="flex:1;min-width:0;">
                 ${sec ? `<div style="display:inline-block;margin-bottom:4px;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);font-size:10.5px;color:#9ca3af;">${sec}</div>` : ''}
-                <div style="white-space:pre-wrap;word-break:break-word;">${formatAiText(m.text)}</div>
+                <div style="padding:8px 12px;border-radius:14px;background:rgba(56,189,248,0.07);border:1px solid rgba(56,189,248,0.28);box-shadow:0 0 18px rgba(56,189,248,0.18);text-shadow:0 0 10px rgba(56,189,248,0.3);white-space:pre-wrap;word-break:break-word;">${formatAiText(m.text)}</div>
               </div>
             </div>`;
           }).join('') + (thinking ? `<div style="color:#9ca3af;font-size:12.5px;">Thinking...</div>` : '');
