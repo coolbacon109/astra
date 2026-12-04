@@ -408,6 +408,16 @@ function proxyTo(req, res, targetPath, attempt = 0) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Entry challenge                                                     */
+/*                                                                     */
+/* Lives in front/challenge.js so it can be tested without booting a   */
+/* server. A wrong code and a failed bot check are indistinguishable   */
+/* from the outside: both answer 401 {"ok":false}.                     */
+/* ------------------------------------------------------------------ */
+
+const entryChallenge = require('./front/challenge');
+
+/* ------------------------------------------------------------------ */
 /* Front server                                                        */
 /* ------------------------------------------------------------------ */
 
@@ -441,7 +451,20 @@ const server = http.createServer((req, res) => {
     return res.end('astra front ok');
   }
 
-  /* the only way in: a password (or the master code) buys the entry cookie */
+  /* the only way in: a password (or the master code) buys the entry cookie.
+   * A code is not proof of a browser, though - a script that finds the code
+   * posts it the same way a student does. So entry also needs a solved
+   * challenge and a set of signals only a real rendering engine produces. */
+  if (p === '/__challenge') {
+    if (req.method !== 'GET') return sendSimple(res, 405, 'Method not allowed');
+    const challenge = entryChallenge.issue();
+    res.writeHead(200, {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store'
+    });
+    return res.end(JSON.stringify(challenge));
+  }
+
   if (p === '/__entry') {
     if (req.method !== 'POST') return sendSimple(res, 405, 'Method not allowed');
     const ip = String(req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || 'unknown')
@@ -460,10 +483,14 @@ const server = http.createServer((req, res) => {
       if (tooBig || res.writableEnded) return;
       let code = '';
       let next = '';
+      let pow = null;
+      let signals = null;
       try {
         const parsed = JSON.parse(body || '{}');
         code = String(parsed.code || '').trim();
         next = String(parsed.next || '').trim();
+        pow = parsed.pow || null;
+        signals = parsed.signals || null;
       } catch (e) {
         const m = /(?:^|&)code=([^&]*)/.exec(body);
         code = m ? decodeURIComponent(m[1].replace(/\+/g, ' ')).trim() : '';
@@ -474,6 +501,14 @@ const server = http.createServer((req, res) => {
       // scheme would turn the gate into an open redirect.
       if (!/^\/[^/]/.test(next) || next.length > 512) next = '';
       const destination = next || '/v2';
+
+      /* A solved challenge and a plausible browser, or nothing. Checked before
+       * the code so a script cannot learn anything by probing the code path. */
+      if (!entryChallenge.verifyPow(pow) || !entryChallenge.signalsOk(signals)) {
+        noteEntryFailure(ip);
+        res.writeHead(401, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+        return res.end(JSON.stringify({ ok: false }));
+      }
       const given = code.toUpperCase();
       const a = Buffer.from(given.padEnd(64, '\0').slice(0, 64));
       const b = Buffer.from(ENTRY_CODE.padEnd(64, '\0').slice(0, 64));

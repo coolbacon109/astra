@@ -173,12 +173,83 @@ function page(opts) {
     input.focus();
   });
 
+  /* Signals the gate checks before it looks at the code. Everything here is
+   * something a real engine produces just by rendering the page: a canvas
+   * that paints, a GPU renderer that is not a software rasteriser, a screen,
+   * languages, and at least one key or pointer event from the person typing. */
+  var human={moves:0,keys:0};
+  document.addEventListener('pointermove',function(){human.moves++;},{passive:true});
+  document.addEventListener('touchstart',function(){human.moves++;},{passive:true});
+  document.addEventListener('touchmove',function(){human.moves++;},{passive:true});
+  document.addEventListener('keydown',function(){human.keys++;},{passive:true});
+
+  function canvasSig(){
+    try{
+      var c=document.createElement('canvas');c.width=120;c.height=40;
+      var x=c.getContext('2d');
+      x.textBaseline='top';x.font='14px sans-serif';x.fillStyle='#123';x.fillRect(0,0,120,40);
+      x.fillStyle='#fff';x.fillText('ClassNotes',4,10);
+      var d=c.toDataURL();
+      return d && d.length>100 ? d.length : 0;
+    }catch(e){return 0}
+  }
+  function glSig(){
+    try{
+      var c=document.createElement('canvas');
+      var g=c.getContext('webgl')||c.getContext('experimental-webgl');
+      if(!g) return '';
+      var dbg=g.getExtension('WEBGL_debug_renderer_info');
+      return String((dbg?g.getParameter(dbg.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER))||'');
+    }catch(e){return ''}
+  }
+  function hash32(s){
+    var h=5381;
+    for(var i=0;i<s.length;i++){h=((h<<5)+h+s.charCodeAt(i))>>>0;}
+    h^=h>>>16; h=Math.imul(h,0x85ebca6b)>>>0;
+    h^=h>>>13; h=Math.imul(h,0xc2b2ae35)>>>0;
+    h^=h>>>16;
+    return h>>>0;
+  }
+  function solve(nonce,bits){
+    var limit=Math.pow(2,32-bits);
+    for(var i=0;i<50000000;i++){ if(hash32(nonce+':'+i)<limit) return i; }
+    return -1;
+  }
+  function collect(){
+    return {
+      webdriver: navigator.webdriver===true,
+      canvas: canvasSig(),
+      gl: glSig(),
+      langs: (navigator.languages||[]).length || (navigator.language?1:0),
+      screen: Math.max(screen.width||0,screen.height||0),
+      keys: human.keys,
+      moves: human.moves,
+      hc: navigator.hardwareConcurrency||0,
+      ms: Date.now()-started,
+      chrome: typeof window.chrome==='object'
+    };
+  }
+
+  var started=Date.now();
+
   function submit(){
     var v=String(input.value||'').trim();
     if(!v) return;
     go.disabled=true; note.className='infoText'; note.textContent='Checking...';
-    fetch('/__entry',{method:'POST',credentials:'same-origin',
-      headers:{'Content-Type':'application/json'},body:JSON.stringify({code:v,next:location.pathname+location.search})})
+    fetch('/__challenge',{credentials:'same-origin',cache:'no-store'})
+      .then(function(r){return r.json();})
+      .then(function(ch){
+        var solution=solve(ch.nonce,ch.bits);
+        if(solution<0) throw new Error('challenge');
+        return fetch('/__entry',{method:'POST',credentials:'same-origin',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({
+            code:v,
+            next:location.pathname+location.search,
+            pow:{nonce:ch.nonce,sig:ch.sig,solution:solution},
+            signals:collect()
+          })});
+      })
       .then(function(r){return r.ok?r.json().then(function(j){return {ok:true,j:j};})
                                   :r.json().catch(function(){return {};}).then(function(j){return {ok:false,j:j};});})
       .then(function(res){
