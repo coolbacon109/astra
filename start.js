@@ -214,10 +214,18 @@ function hasGate(req) {
   return cookieValue(req, ENTRY_COOKIE) === ENTRY_TOKEN;
 }
 
+function isOsHost(req) {
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().split(':')[0].toLowerCase();
+  return host === 'os.classnotes.space' || host === 'os.syllabusdesk.space';
+}
+
 function entryCookie(req) {
   const secure = req.headers['x-forwarded-proto'] === 'https' || Boolean(req.socket && req.socket.encrypted);
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().split(':')[0].toLowerCase();
+  const domainAttr = (host === 'classnotes.space' || host.endsWith('.classnotes.space')) ? 'Domain=classnotes.space' : '';
   return [
     ENTRY_COOKIE + '=' + ENTRY_TOKEN,
+    domainAttr,
     'Path=/',
     'Max-Age=' + ENTRY_COOKIE_AGE,
     'HttpOnly',
@@ -512,7 +520,7 @@ const server = http.createServer((req, res) => {
       // Only a same-site absolute path resumes. "//evil.com" or anything with a
       // scheme would turn the gate into an open redirect.
       if (!/^\/[^/]/.test(next) || next.length > 512) next = '';
-      const destination = next || '/choose';
+      const destination = next || (isOsHost(req) ? '/' : '/choose');
 
       /* A solved challenge and a plausible browser, or nothing. Checked before
        * the code so a script cannot learn anything by probing the code path. */
@@ -579,6 +587,12 @@ const server = http.createServer((req, res) => {
     if (p.startsWith('/static/fonts/')) {
       return serveFrontFile(path.join(FRONT_DIR, 'static', 'fonts', path.basename(p)), res);
     }
+  }
+
+  /* Dedicated AstraOS subdomain (once gate is unlocked) */
+  if (isOsHost(req) && hasGate(req) && p !== '/front-health' && !p.startsWith('/.well-known/')) {
+    ensureOs();
+    return proxyTo(req, res, p + search, 0, OS_PORT);
   }
 
   /* Post-unlock chooser: Astra v2 vs AstraOS */
@@ -726,7 +740,11 @@ server.on('upgrade', (req, clientSocket, head) => {
   lines.push('Connection: Upgrade');
   lines.push(`Upgrade: ${req.headers.upgrade || 'websocket'}`);
 
-  const targetPort = isOsSession(req) ? OS_PORT : V2_PORT;
+  if (isOsHost(req) && !hasGate(req)) {
+    try { clientSocket.destroy(); } catch (e) {}
+    return;
+  }
+  const targetPort = (isOsHost(req) || isOsSession(req)) ? OS_PORT : V2_PORT;
   const upstream = net.connect(targetPort, '127.0.0.1', () => {
     upstream.write(lines.join('\r\n') + '\r\n\r\n');
     if (head && head.length) upstream.write(head);
