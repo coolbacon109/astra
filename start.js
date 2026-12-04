@@ -520,7 +520,7 @@ const server = http.createServer((req, res) => {
       // Only a same-site absolute path resumes. "//evil.com" or anything with a
       // scheme would turn the gate into an open redirect.
       if (!/^\/[^/]/.test(next) || next.length > 512) next = '';
-      const destination = next || (isOsHost(req) ? '/' : '/choose');
+      const destination = next || (isOsHost(req) ? '/' : '/launch');
 
       /* A solved challenge and a plausible browser, or nothing. Checked before
        * the code so a script cannot learn anything by probing the code path. */
@@ -595,75 +595,54 @@ const server = http.createServer((req, res) => {
     return proxyTo(req, res, p + search, 0, OS_PORT);
   }
 
-  /* Post-unlock chooser: Astra v2 vs AstraOS */
   if (p === '/choose' || p === '/choose/') {
+    res.writeHead(302, { Location: '/launch' });
+    return res.end();
+  }
+
+  /* Post-unlock chooser (/launch): AstraOS splash design */
+  if (p === '/launch' || p === '/launch/') {
     const html = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Choose Workspace</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>What do you want to launch?</title>
   <style>
-    :root { color-scheme: dark; }
+    :root { color-scheme: dark; --disp: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     * { box-sizing: border-box; }
-    body {
-      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-      padding: 24px; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: radial-gradient(circle at 20% 20%, rgba(124,92,255,0.18), transparent 45%),
-                  radial-gradient(circle at 80% 80%, rgba(56,189,248,0.14), transparent 45%),
-                  #090a0f;
-      color: #f4f4f7;
-    }
-    .wrap { width: 100%; max-width: 720px; text-align: center; }
-    h1 { margin: 0 0 8px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
-    p.sub { margin: 0 0 28px; color: rgba(244,244,247,0.65); font-size: 14px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-    a.card {
-      display: flex; flex-direction: column; align-items: flex-start; text-align: left;
-      padding: 24px; border-radius: 18px; text-decoration: none; color: inherit;
-      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
-      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
-    }
-    a.card:hover {
-      transform: translateY(-2px);
-      background: rgba(255,255,255,0.07);
-      border-color: rgba(255,255,255,0.28);
-    }
-    .badge {
-      font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
-      padding: 4px 10px; border-radius: 999px; margin-bottom: 14px;
-      background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.85);
-    }
-    .card h2 { margin: 0 0 6px; font-size: 20px; font-weight: 700; }
-    .card p { margin: 0; font-size: 13.5px; line-height: 1.5; color: rgba(244,244,247,0.65); }
-    .go { margin-top: 18px; font-size: 13px; font-weight: 600; color: #fff; opacity: 0.9; }
+    html, body { margin: 0; height: 100%; background: #09090b; color: #f2f2f5; font-family: var(--disp); }
+    #splash { position: fixed; inset: 0; z-index: 5000; display: grid; place-items: center; padding: 20px; background: #09090b; }
+    #splash .sp-in { display: grid; justify-items: center; gap: 22px; animation: sp-in .9s cubic-bezier(.2,.8,.2,1) both; }
+    #splash svg { width: 46px; height: 46px; fill: #f2f2f5; animation: sp-spin 8s linear infinite; }
+    #splash h1 { margin: 0; font: 600 clamp(22px,3.4vw,30px)/1.1 var(--disp,inherit); letter-spacing: -.03em; color: #f2f2f5; text-transform: none; text-align: center; }
+    #splash .sp-pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+    #splash .sp-pick a { display: grid; gap: 8px; align-content: start; width: min(290px,86vw); padding: 22px; border-radius: 22px; background: #17171b; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); text-align: left; text-decoration: none; color: #f2f2f5; cursor: pointer; transition: background .2s, scale .25s, box-shadow .2s; }
+    #splash .sp-pick a b { font: 600 24px/1 var(--disp,inherit); letter-spacing: -.03em; text-transform: none; }
+    #splash .sp-pick a span { font-size: 13px; line-height: 1.5; color: #a4a4ad; text-transform: none; }
+    #splash .sp-pick a:hover, #splash .sp-pick a:focus-visible { background: #202026; scale: 1.03; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.5); outline: 0; }
+    @keyframes sp-in { from { opacity: 0; transform: translateY(8px) scale(.97); } }
+    @keyframes sp-spin { to { rotate: 360deg; } }
   </style>
 </head>
 <body>
-  <main class="wrap">
-    <h1>Where do you want to go?</h1>
-    <p class="sub">Pick a workspace to launch.</p>
-    <div class="grid">
-      <a class="card" href="/v2">
-        <span class="badge">Classic</span>
-        <h2>Astra v2</h2>
-        <p>Games, proxy browser, music, chat, and AI tools.</p>
-        <span class="go">Open Astra v2 &rarr;</span>
-      </a>
-      <a class="card" id="os-link" href="/os">
-        <span class="badge">Desktop</span>
-        <h2>AstraOS</h2>
-        <p>Full desktop OS with Scramjet 2 browser, apps, and AI.</p>
-        <span class="go">Open AstraOS &rarr;</span>
-      </a>
+  <div id="splash" role="dialog" aria-label="Choose what to launch">
+    <div class="sp-in">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.6 7.9L22.5 12l-7.9 2.6L12 22.5l-2.6-7.9L1.5 12l7.9-2.6z"/></svg>
+      <h1>What do you want to launch?</h1>
+      <div class="sp-pick">
+        <a id="launchOs" href="/os"><b>AstraOS</b><span>The full desktop: browser, music, movies, games and more.</span></a>
+        <a id="launchV2" href="/v2"><b>Astra v2</b><span>Games, proxy browser, music, chat, and AI tools.</span></a>
+      </div>
     </div>
-  </main>
+  </div>
   <script>
     (function () {
       var h = (location.hostname || '').replace(/^www\\./i, '');
       if (h && h !== 'localhost' && !/^\\d+\\.\\d+\\.\\d+\\.\\d+$/.test(h)) {
-        document.getElementById('os-link').href = 'https://os.classnotes.space';
+        document.getElementById('launchOs').href = 'https://os.classnotes.space';
       }
+      document.getElementById('launchOs').focus();
     })();
   </script>
 </body>
