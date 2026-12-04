@@ -213,6 +213,9 @@ setInterval(() => {
   const now = Date.now();
   for (const [k, v] of buckets) if (!v.some((t) => now - t < 600000)) buckets.delete(k);
   for (const [k, s] of Object.entries(db.sessions)) if (s.exp < now) { delete db.sessions[k]; save(); }
+  // Drop guest identities whose browser hasn't been back in a month.
+  const alive = new Set(Object.values(db.sessions).map((x) => x.user));
+  for (const [k, u] of Object.entries(db.users)) if (u.guest && !alive.has(k)) { delete db.users[k]; save(); }
 }, 600000).unref();
 
 /* ---------- sessions ---------- */
@@ -227,6 +230,26 @@ function auth(req) {
   const s = has(db.sessions, key) ? db.sessions[key] : null;
   if (!s || s.exp < Date.now()) return null;
   return has(db.users, s.user) ? { ...db.users[s.user], key: s.user, session: key } : null;
+}
+/* ---------- who is who ----------
+   Sign-in is off. identify() is the one place that decides who a request is from.
+   Right now every browser gets its own guest identity, kept in the "astra" cookie, so chat names, notes,
+   playlists and message counts stay per browser. To add a real system later (a code, a link, a login
+   from another site), change this function and nothing else. Set OPEN_ACCESS=0 in .env to go back to
+   requiring accounts. Unknown requests only get a guest if the IP hasn't made too many lately. */
+const OPEN_ACCESS = process.env.OPEN_ACCESS !== "0";
+function identify(req, res) {
+  const me = auth(req);
+  if (me || !OPEN_ACCESS) return me;
+  limit("guest:" + clientIp(req), 30, 3600000);
+  let id;
+  do id = "guest_" + crypto.randomBytes(3).toString("hex"); while (has(db.users, id));
+  db.users[id] = { name: "Guest-" + id.slice(6), guest: true, created: Date.now() };
+  const token = crypto.randomBytes(32).toString("hex");
+  db.sessions[sha(token)] = { user: id, exp: Date.now() + SESSION_MS };
+  save();
+  res.setHeader("Set-Cookie", cookie(req, token, SESSION_MS / 1000));
+  return { ...db.users[id], key: id, session: sha(token) };
 }
 function cookie(req, value, maxAge) {
   const secure = process.env.SECURE_COOKIE === "1" ||
@@ -249,7 +272,7 @@ function emit(type, data) {
 }
 function presence() {
   const online = new Set([...streams].map((s) => s.user));
-  emit("presence", Object.entries(db.users).map(([k, u]) => ({ ...publicUser(u), online: online.has(k) })));
+  emit("presence", Object.entries(db.users).filter(([k, u]) => !u.guest || online.has(k)).map(([k, u]) => ({ ...publicUser(u), online: online.has(k) })));
 }
 setInterval(() => { for (const s of streams) s.res.write(": ping\n\n"); }, 25000).unref();
 
@@ -419,13 +442,13 @@ async function api(req, res, url) {
 
     const u = has(db.users, key) ? db.users[key] : null;
     // Hash even for unknown names so timing doesn't reveal which accounts exist.
-    const hash = await scrypt(pass.slice(0, 128), u ? u.salt : "no-such-user", 64);
-    if (!u || !crypto.timingSafeEqual(hash, Buffer.from(u.hash, "hex")))
+    const hash = await scrypt(pass.slice(0, 128), u?.salt || "no-such-user", 64);
+    if (!u || !u.hash || !crypto.timingSafeEqual(hash, Buffer.from(u.hash, "hex")))
       throw new HttpError(401, "Wrong username or password.");
     return startSession(req, res, key);
   }
 
-  const me = auth(req);
+  const me = identify(req, res);
   if (!me) throw new HttpError(401, "Sign in first.");
 
   if (route === "GET /api/me") return send(res, 200, { user: publicUser(me) });
