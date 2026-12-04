@@ -648,7 +648,7 @@ const server = http.createServer((req, res) => {
     (function () {
       var h = (location.hostname || '').replace(/^www\\./i, '');
       if (h && h !== 'localhost' && !/^\\d+\\.\\d+\\.\\d+\\.\\d+$/.test(h)) {
-        document.getElementById('os-link').href = location.protocol + '//os.' + h;
+        document.getElementById('os-link').href = 'https://os.syllabusdesk.space';
       }
     })();
   </script>
