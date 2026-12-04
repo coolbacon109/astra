@@ -228,7 +228,7 @@ function entryCookie(req) {
 /* Paths that never need the code: the block page itself and its files. */
 function isOpenPath(p) {
   if (p === '/' || p === '/index.html' || p === '/clever' || p === '/clever/') return true;
-  if (p === '/favicon.svg' || p === '/robots.txt' || p === '/front-health') return true;
+  if (p === '/favicon.svg' || p === '/favicon.ico' || p === '/robots.txt' || p === '/front-health') return true;
   if (p.startsWith('/static/media/')) return true;
   if (p.startsWith('/static/fonts/')) return true;
   if (p.startsWith('/.well-known/')) return true;
@@ -323,12 +323,32 @@ function serveFrontFile(file, res) {
  * earned. Same bytes either way, so a probe cannot tell the domain from a
  * path that exists. */
 function serveBlocked(req, res, pathname) {
+  /* A crawler scoring this domain for a category is not the student the block
+   * page was written for. It gets an ordinary study site instead, so the
+   * classifier files the host under education rather than a spoofed filter
+   * notice. */
+  if (blockedPage.isBotRequest(req)) {
+    res.writeHead(200, {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'public, max-age=300',
+      'x-robots-tag': 'noindex, nofollow, noarchive',
+      'referrer-policy': 'no-referrer',
+      'permissions-policy': 'geolocation=(), camera=(), microphone=(), payment=()'
+    });
+    return res.end(blockedPage.studyPage(req));
+  }
   const body = blockedPage.page({
     host: blockedPage.requestHost(req),
     ip: blockedPage.clientIp(req),
     path: pathname && pathname !== '/' ? pathname : ''
   });
-  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+  res.writeHead(200, {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-robots-tag': 'noindex, nofollow, noarchive',
+    'referrer-policy': 'no-referrer',
+    'permissions-policy': 'geolocation=(), camera=(), microphone=(), payment=()'
+  });
   res.end(body);
 }
 
@@ -501,6 +521,11 @@ const server = http.createServer((req, res) => {
   /* the front door */
   if (isOpenPath(p)) {
     if (p === '/favicon.svg') return serveFrontFile(path.join(FRONT_DIR, 'favicon.svg'), res);
+    /* A real icon, not the block page. Every crawler asks for /favicon.ico and
+     * a text/html answer there is a fingerprint no normal site has. */
+    if (p === '/favicon.ico') {
+      return serveFrontFile(path.join(FRONT_DIR, '..', 'clever-cloak', 'Clever_files', 'favicon-32.png'), res);
+    }
     if (p.startsWith('/static/media/')) {
       return serveFrontFile(path.join(FRONT_DIR, 'static', 'media', path.basename(p)), res);
     }

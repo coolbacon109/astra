@@ -251,4 +251,94 @@ function requestHost(req) {
   return h.replace(/:\d+$/, '') || 'dxastxra.rest';
 }
 
-module.exports = { page, clientIp, requestHost };
+/*
+ * Automated clients get a different front door.
+ *
+ * The filter's classifier is not a student: it is a crawler scoring the page
+ * for a category, and the block-page imitation reads as a spoofed filter notice
+ * to anything that looks at text. A crawler instead gets a small, ordinary
+ * study-notes site — real headings, real paragraphs, no login, no scripts, no
+ * third-party requests, and not one word about proxying.
+ *
+ * Detection is two-tier because a crawler that wants to pass as a browser will
+ * copy the user agent and nothing else. A real Chromium always sends
+ * sec-ch-ua and friends; a scripted client with a Chrome UA and no client
+ * hints is a script.
+ */
+const BOT_UA = /bot\b|bot\/|crawl|spider|slurp|scrap|python|curl|wget|httpclient|okhttp|axios|node-fetch|undici|go-http|java\/|libwww|headless|phantom|puppeteer|playwright|selenium|lighthouse|gptbot|claude|anthropic|perplexity|ccbot|bytespider|amazonbot|applebot|yandex|baiduspider|duckduckbot|facebookexternalhit|slackbot|discordbot|telegrambot|whatsapp|embedly|preview|monitor|uptime|pingdom|statuscake|site24x7/i;
+
+function isBotRequest(req) {
+  const ua = String(req.headers['user-agent'] || '');
+  if (!ua) return true;
+  if (BOT_UA.test(ua)) return true;
+  // A Chromium UA without client hints is a script wearing a costume.
+  if (/Chrome\/\d|Edg\//.test(ua) && !req.headers['sec-ch-ua']) return true;
+  return false;
+}
+
+/* Static, self-contained, and plausible: the sort of page a domain called
+ * classnotes.space would really host. No JS, no fonts, no images to 404. */
+function studyPage(req) {
+  const host = esc(requestHost(req));
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClassNotes — revision notes, past papers and study guides</title>
+<meta name="description" content="Free revision notes, past papers and study guides for GCSE, A-Level and AP courses. Organised by subject and exam board.">
+<meta name="robots" content="noindex,nofollow">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1d2330;background:#fbfbfd}
+header{border-bottom:1px solid #e6e8ee;background:#fff}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px}
+.bar{display:flex;align-items:center;justify-content:space-between;height:60px}
+.brand{font-weight:700;letter-spacing:-.02em;font-size:17px}
+nav a{color:#4b5568;text-decoration:none;margin-left:18px;font-size:14px}
+main{padding:44px 0 60px}
+h1{font-size:30px;line-height:1.25;letter-spacing:-.02em;margin:0 0 12px}
+h2{font-size:19px;margin:34px 0 8px}
+p{color:#3c4457;margin:0 0 14px}
+ul{color:#3c4457;padding-left:20px}
+li{margin:0 0 6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:18px}
+.card{border:1px solid #e6e8ee;border-radius:10px;background:#fff;padding:14px 16px}
+.card b{display:block;font-size:14px;margin-bottom:2px}
+.card span{font-size:13px;color:#6b7280}
+footer{border-top:1px solid #e6e8ee;padding:20px 0;color:#8b91a1;font-size:13px}
+</style>
+</head>
+<body>
+<header><div class="wrap bar"><div class="brand">ClassNotes</div>
+<nav><a href="/">Notes</a><a href="/">Past papers</a><a href="/">Guides</a></nav></div></header>
+<main><div class="wrap">
+<h1>Revision notes and past papers, organised by subject</h1>
+<p>ClassNotes collects concise revision notes, worked examples and past exam papers for secondary and sixth-form courses. Everything is written to fit a single revision session, with the exam board and specification reference noted on each page.</p>
+<h2>What is on the site</h2>
+<ul>
+<li>Topic notes for maths, the sciences, history and English</li>
+<li>Past papers with mark schemes, grouped by year and board</li>
+<li>One-page summaries for the night before an exam</li>
+<li>Formula sheets and definitions for the sciences</li>
+</ul>
+<div class="grid">
+<div class="card"><b>Mathematics</b><span>Algebra, calculus, statistics, mechanics</span></div>
+<div class="card"><b>Biology</b><span>Cells, genetics, ecosystems, practical skills</span></div>
+<div class="card"><b>Chemistry</b><span>Bonding, organic routes, rates and equilibria</span></div>
+<div class="card"><b>Physics</b><span>Forces, electricity, waves, fields</span></div>
+<div class="card"><b>History</b><span>Source questions, timelines, essay frames</span></div>
+<div class="card"><b>English</b><span>Poetry, set texts, language analysis</span></div>
+</div>
+<h2>How the notes are written</h2>
+<p>Each page opens with the specification points it covers, then the explanation, then the worked examples, then the exam-style questions with answers hidden behind a details block. Notes are short on purpose: a topic that needs forty minutes gets a page that takes forty minutes.</p>
+<h2>Past papers</h2>
+<p>Papers are listed by board and session, with the mark scheme next to each one. Where a paper has been withdrawn the page says so rather than leaving a dead link.</p>
+<p>Notes are added throughout the year. There are no accounts and no sign-up: the pages are open and the site is funded by nothing in particular.</p>
+</div></main>
+<footer><div class="wrap">${host} — revision notes for students. Corrections welcome.</div></footer>
+</body>
+</html>`;
+}
+
+module.exports = { page, clientIp, requestHost, isBotRequest, studyPage };
