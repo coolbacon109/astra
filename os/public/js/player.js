@@ -98,9 +98,10 @@ audio.addEventListener("error", () => {
   failed("Couldn't play that track.");
 });
 function audioEngine() {
+  const toProxy = (u) => (/^https?:\/\//i.test(String(u || "")) ? "/api/music/proxy?url=" + encodeURIComponent(u) : u);
   const self = {
     kind: "audio",
-    load(t) { audio.src = t.url; audio.volume = music.volume; audio.play().catch(() => {}); },
+    load(t) { audio.src = toProxy(t.url); audio.volume = music.volume; audio.play().catch(() => {}); },
     play: () => audio.play().catch(() => {}), pause: () => audio.pause(),
     seek: (s) => (audio.currentTime = s), time: () => audio.currentTime,
     duration: () => (Number.isFinite(audio.duration) ? audio.duration : 0),

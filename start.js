@@ -893,10 +893,11 @@ function startChild(tag, cwd, port) {
     try { fs.mkdirSync(childData, { recursive: true }); } catch (e) {}
     env.ASTRA_DATA_DIR = childData;
     env.DATA_DIR = childData;
-    if (tag === 'os' && !env.OPENROUTER_API_KEY) {
+    if (tag === 'os' && (!env.OPENROUTER_API_KEY || !env.OPENROUTER_API_KEYS)) {
       try {
         const v2Cfg = JSON.parse(fs.readFileSync(path.join(process.env.ASTRA_DATA_DIR, 'v2', 'astra-server-config.json'), 'utf8'));
-        if (v2Cfg && v2Cfg.openrouterApiKey) env.OPENROUTER_API_KEY = String(v2Cfg.openrouterApiKey);
+        if (v2Cfg && v2Cfg.openrouterApiKey && !env.OPENROUTER_API_KEY) env.OPENROUTER_API_KEY = String(v2Cfg.openrouterApiKey);
+        if (v2Cfg && v2Cfg.openrouterApiKeys && !env.OPENROUTER_API_KEYS) env.OPENROUTER_API_KEYS = String(v2Cfg.openrouterApiKeys);
       } catch (e) {}
     }
   }

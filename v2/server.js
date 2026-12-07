@@ -4971,7 +4971,7 @@ function getPublicServerConfig(user = null) {
       bannerHtml: String(rawSlots.bannerHtml || ''),
       socialBarScript: String(rawSlots.socialBarScript || '')
     },
-    hasOpenRouterKey: !!(process.env.OPENROUTER_API_KEY || serverConfig.openrouterApiKey),
+    hasOpenRouterKey: !!(process.env.OPENROUTER_API_KEYS || process.env.OPENROUTER_API_KEY || serverConfig.openrouterApiKeys || serverConfig.openrouterApiKey),
     openrouterModel: serverConfig.openrouterModel || 'nvidia/nemotron-3.5-super-vl:free',
     version: 'v2.0.0'
   };
@@ -8725,10 +8725,29 @@ const server = http.createServer(async (req, res) => {
           error: `Daily AI limit reached (${FREE_AI_DAILY_LIMIT}/${FREE_AI_DAILY_LIMIT}). Upgrade to Astra-Plus for unlimited Astra AI.`
         });
       }
-      const apiKey = String(body.apiKey || process.env.OPENROUTER_API_KEY || serverConfig.openrouterApiKey || '').trim();
-      if (!apiKey) {
+      const orCooldowns = global.__astraOrCooldowns || (global.__astraOrCooldowns = new Map());
+      const rawKeyPool = body.apiKey
+        ? [String(body.apiKey).trim()]
+        : [
+            process.env.OPENROUTER_API_KEYS || '',
+            serverConfig.openrouterApiKeys || '',
+            process.env.OPENROUTER_API_KEY || '',
+            serverConfig.openrouterApiKey || ''
+          ]
+            .join(',')
+            .split(/[\s,]+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+      const uniqueKeys = [...new Set(rawKeyPool)];
+      if (!uniqueKeys.length) {
         return sendJson(res, 400, { ok: false, error: 'No OpenRouter API key configured. Set OPENROUTER_API_KEY or click API Key in AI.' });
       }
+      const nowMs = Date.now();
+      const orderedKeys = [
+        ...uniqueKeys.filter((k) => (orCooldowns.get(k) || 0) <= nowMs),
+        ...uniqueKeys.filter((k) => (orCooldowns.get(k) || 0) > nowMs)
+      ];
+      let apiKey = orderedKeys[0];
       const requestedModel = String(body.model || serverConfig.openrouterModel || 'auto').trim();
       const MODEL_LABELS = {
         'auto': 'Auto (Best AI)',
@@ -8821,32 +8840,44 @@ const server = http.createServer(async (req, res) => {
       const modelChain = [model, ...fallbackList.filter((m) => m !== model)];
 
       const callOpenRouter = async (targetModel, chain, timeoutMs = 12000) => {
-        try {
-          const bodyPayload = {
-            model: targetModel,
-            messages,
-            max_tokens: 1024
-          };
-          if (Array.isArray(chain) && chain.length > 1) bodyPayload.models = chain;
-          if (mode !== 'step-by-step' && !/^openrouter\/free$/i.test(targetModel)) {
-            bodyPayload.reasoning = { effort: 'low' };
+        let lastRes = { upstream: { ok: false, status: 504 }, data: { error: { message: 'Upstream timeout' } } };
+        for (const candidateKey of orderedKeys) {
+          apiKey = candidateKey;
+          try {
+            const bodyPayload = {
+              model: targetModel,
+              messages,
+              max_tokens: 1024
+            };
+            if (Array.isArray(chain) && chain.length > 1) bodyPayload.models = chain;
+            if (mode !== 'step-by-step' && !/^openrouter\/free$/i.test(targetModel)) {
+              bodyPayload.reasoning = { effort: 'low' };
+            }
+            const up = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${apiKey}`,
+                'HTTP-Referer': 'https://astra.local',
+                'X-Title': 'Astra'
+              },
+              body: JSON.stringify(bodyPayload),
+              signal: AbortSignal.timeout(timeoutMs)
+            });
+            const d = await up.json().catch(() => null);
+            lastRes = { upstream: up, data: d };
+            if (up.ok && d && !d.error) return lastRes;
+            if (up.status === 401 || up.status === 402 || up.status === 403 || up.status === 429) {
+              orCooldowns.set(apiKey, Date.now() + (up.status === 429 ? 60000 : 900000));
+              continue;
+            }
+            return lastRes;
+          } catch (err) {
+            lastRes = { upstream: { ok: false, status: 504 }, data: { error: { message: err?.message || 'Upstream timeout' } } };
+            return lastRes;
           }
-          const up = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${apiKey}`,
-              'HTTP-Referer': 'https://astra.local',
-              'X-Title': 'Astra'
-            },
-            body: JSON.stringify(bodyPayload),
-            signal: AbortSignal.timeout(timeoutMs)
-          });
-          const d = await up.json().catch(() => null);
-          return { upstream: up, data: d };
-        } catch (err) {
-          return { upstream: { ok: false, status: 504 }, data: { error: { message: err?.message || 'Upstream timeout' } } };
         }
+        return lastRes;
       };
 
       const hasUsableReply = (resObj, jsonObj) => {

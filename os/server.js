@@ -897,6 +897,34 @@ async function api(req, res, url) {
     }
   }
 
+  // Proxy external audio streams (Audius, iTunes previews, Archive) same-origin so school filters don't block them.
+  if (route === "GET /api/music/proxy") {
+    const rawUrl = url.searchParams.get("url") || "";
+    let target;
+    try { target = new URL(rawUrl); } catch { throw new HttpError(400, "Bad audio url."); }
+    if (target.protocol !== "https:") throw new HttpError(400, "HTTPS only.");
+    if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.0\.0\.0|\[::1?\])/i.test(target.hostname)) {
+      throw new HttpError(403, "Blocked host.");
+    }
+    limit("mproxy:" + me.key, 120, 60000);
+    const hdrs = { "User-Agent": "AstraOS/4 (https://github.com/astraos)" };
+    if (req.headers.range) hdrs.Range = String(req.headers.range);
+    const up = await fetch(target.href, { headers: hdrs, redirect: "follow", signal: AbortSignal.timeout(20000) }).catch(() => null);
+    if (!up || (!up.ok && up.status !== 206)) throw new HttpError(502, "Couldn't reach audio stream.");
+    const outHdrs = { "Cache-Control": "private, max-age=300", "Accept-Ranges": up.headers.get("accept-ranges") || "bytes" };
+    for (const k of ["content-type", "content-length", "content-range"]) {
+      const v = up.headers.get(k);
+      if (v) outHdrs[k] = v;
+    }
+    res.writeHead(up.status, outHdrs);
+    if (!up.body) return res.end();
+    const { Readable } = await import("node:stream");
+    const nodeStream = Readable.fromWeb(up.body);
+    req.on("close", () => { try { nodeStream.destroy(); } catch {} });
+    nodeStream.on("error", () => { try { res.destroy(); } catch {} });
+    return nodeStream.pipe(res);
+  }
+
   // Open /api/music/diag in the browser to see which ways of reaching YouTube work from this computer.
   if (route === "GET /api/music/diag") {
     limit("diag:" + me.key, 6, 60000);
