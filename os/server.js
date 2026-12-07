@@ -91,9 +91,25 @@ const keyFor = (name) => process.env[SERVICE[name]] || db.settings?.[name] || ""
 const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
-// OpenRouter helpers: the model list, and Auto, where a small model picks the kind of model a message needs.
+// OpenRouter helpers: the model list, key rotation, and Auto, where a small model picks the kind of model a message needs.
 const FREE_FALLBACK = "openrouter/free";
 const OR_URL = () => process.env.OPENROUTER_URL || "https://openrouter.ai/api/v1/chat/completions";
+const orCooldowns = new Map();
+function orKeys() {
+  const raw = [process.env.OPENROUTER_API_KEYS || "", process.env.OPENROUTER_API_KEY || ""].join(",");
+  return [...new Set(raw.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean))];
+}
+function orderedOrKeys() {
+  const now = Date.now(), keys = orKeys();
+  const ready = keys.filter((k) => (orCooldowns.get(k) || 0) <= now);
+  const cooling = keys.filter((k) => (orCooldowns.get(k) || 0) > now);
+  return [...ready, ...cooling];
+}
+function coolOrKey(key, status) {
+  if (!key) return;
+  const ms = status === 401 || status === 402 || status === 403 ? 15 * 60 * 1000 : status === 429 ? 60 * 1000 : 0;
+  if (ms) orCooldowns.set(key, Date.now() + ms);
+}
 let modelCache = { t: 0, list: [] };
 async function freeModels() {
   if (Date.now() - modelCache.t < 3600000 && modelCache.list.length) return modelCache.list;
@@ -353,7 +369,7 @@ async function api(req, res, url) {
   if (req.method !== "GET" && !sameOrigin(req)) throw new HttpError(403, "Wrong origin.");
 
   if (route === "GET /api/config")
-    return send(res, 200, { proxy: proxy.ready, proxyNote: proxy.ready ? "" : proxy.note, invite: !!INVITE_CODE, tmdb: !!keyFor("tmdb"), youtube: !!keyFor("youtube"), ai: !!process.env.OPENROUTER_API_KEY });
+    return send(res, 200, { proxy: proxy.ready, proxyNote: proxy.ready ? "" : proxy.note, invite: !!INVITE_CODE, tmdb: !!keyFor("tmdb"), youtube: !!keyFor("youtube"), ai: orKeys().length > 0 });
 
   // A health check for the person running the server. It only answers requests that come from this same computer,
   // reports what works and what doesn't, and never includes any key or password.
@@ -670,8 +686,9 @@ async function api(req, res, url) {
   }
 
   if (route === "POST /api/ai") {
-    const apiKey = process.env.OPENROUTER_API_KEY;
-    if (!apiKey) throw new HttpError(503, "The assistant needs an OpenRouter key. Make one at openrouter.ai/keys, add OPENROUTER_API_KEY=... to a .env file next to server.js, then restart.");
+    const keys = orderedOrKeys();
+    if (!keys.length) throw new HttpError(503, "The assistant needs an OpenRouter key. Make one at openrouter.ai/keys, add OPENROUTER_API_KEY=... (or OPENROUTER_API_KEYS=...) to a .env file next to server.js, then restart.");
+    let apiKey = keys[0];
     limit("ai:" + me.key, 20, 60000);
     checkUsage(me);
     const body = await readBody(req, 6000000);
@@ -693,20 +710,29 @@ async function api(req, res, url) {
     const wire = msgs.map((m) => m === last && image ? { role: "user", content: [{ type: "text", text: m.content }, ...image.map((url) => ({ type: "image_url", image_url: { url } }))] } : m);
     const ctl = new AbortController();
     res.on("close", () => ctl.abort());
-    const ask = (id) => fetch(OR_URL(), {
+    const ask = (id, key) => fetch(OR_URL(), {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: "Bearer " + apiKey, "x-title": "AstraOS" },
+      headers: { "content-type": "application/json", authorization: "Bearer " + key, "x-title": "AstraOS" },
       body: JSON.stringify({ model: id, stream: true, max_tokens: 1200, temperature: 0.3,
         messages: [{ role: "system", content: "You are Astra, the assistant inside AstraOS. Answer straight away with the answer itself. No greeting, no preamble, no restating the question, no filler, no apologies, no sign-off, no offers of more help. Use the fewest words that fully answer. Plain sentences by default; a list or code block only when it is clearly better. Never use emojis. If a screenshot is attached it shows the user's screen: use it only when relevant. If you don't know, say so in one sentence." }, ...wire] }),
       signal: ctl.signal,
     }).catch(() => null);
-    let up = await ask(model);
+    let up = await ask(model, apiKey);
+    if (up && !up.ok && (up.status === 401 || up.status === 402 || up.status === 403 || up.status === 429)) {
+      coolOrKey(apiKey, up.status);
+      for (const k of keys.slice(1)) {
+        apiKey = k;
+        up = await ask(model, apiKey);
+        if (up?.ok) break;
+        if (up) coolOrKey(apiKey, up.status);
+      }
+    }
     // Free models get rate-limited now and then. If one is busy or down, the next one is tried, then OpenRouter's own free pick.
     if (!up || !up.ok) {
       const next = [...curated(list).map((m) => m.id), FREE_FALLBACK].filter((id) => id !== model && (kind !== "vision" || id === FREE_FALLBACK || list.find((m) => m.id === id)?.vision));
       for (const id of next.slice(0, 4)) {
         if (up?.status === 401) break;
-        model = id; up = await ask(id);
+        model = id; up = await ask(id, apiKey);
         if (up?.ok) break;
       }
     }
@@ -734,8 +760,8 @@ async function api(req, res, url) {
   }
 
   if (route === "POST /api/writing") {
-    const apiKey = process.env.OPENROUTER_API_KEY;
-    if (!apiKey) throw new HttpError(503, "Writing tools need an OpenRouter key. Make one at openrouter.ai/keys, add OPENROUTER_API_KEY=... to a .env file next to server.js, then restart.");
+    const keys = orderedOrKeys();
+    if (!keys.length) throw new HttpError(503, "Writing tools need an OpenRouter key. Make one at openrouter.ai/keys, add OPENROUTER_API_KEY=... (or OPENROUTER_API_KEYS=...) to a .env file next to server.js, then restart.");
     limit("writing:" + me.key, 12, 60000);
     checkUsage(me); spend(me);
     const body = await readBody(req, 40000);
@@ -748,13 +774,19 @@ async function api(req, res, url) {
       ? 'You estimate how likely a piece of writing was generated by an AI language model. Be honest that this is an estimate: no detector is reliable, and clear formal writing by people, or writing by non-native speakers, often looks "AI-like". Judge from concrete evidence in the text (uniform rhythm, generic phrasing, hedging boilerplate, empty transitions, lack of specifics or personal detail) and also note evidence of human writing (specific detail, uneven rhythm, errors, voice). Reply with ONLY a JSON object: {"score": integer 0-100 (likelihood AI-generated), "verdict": one of "likely human"|"mixed or unclear"|"likely AI", "summary": one or two plain sentences, "signals": [up to 5 short strings, each citing a specific pattern], "flagged": [up to 4 objects {"quote": exact short excerpt under 20 words from the text, "why": short reason}]}. No emojis.'
       : `You edit writing. Rewrite the user's text so it is ${tone}, keeping the meaning, facts and the author's voice. Do not add new claims. Reply with ONLY a JSON object: {"text": the rewritten text, "changes": [up to 4 short strings describing what changed]}. No emojis.`;
     const ask = async () => {
-      const r = await fetch(process.env.OPENROUTER_URL || "https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: "Bearer " + apiKey, "x-title": "AstraOS" },
-        body: JSON.stringify({ model: process.env.WRITING_MODEL || "openrouter/free", max_tokens: 2000, temperature: 0.2,
-          messages: [{ role: "system", content: system }, { role: "user", content: text }] }),
-        signal: AbortSignal.timeout(90000),
-      }).catch(() => null);
+      let r = null;
+      for (const key of keys) {
+        r = await fetch(process.env.OPENROUTER_URL || "https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: "Bearer " + key, "x-title": "AstraOS" },
+          body: JSON.stringify({ model: process.env.WRITING_MODEL || "openrouter/free", max_tokens: 2000, temperature: 0.2,
+            messages: [{ role: "system", content: system }, { role: "user", content: text }] }),
+          signal: AbortSignal.timeout(90000),
+        }).catch(() => null);
+        if (r && r.ok) break;
+        if (r && (r.status === 401 || r.status === 402 || r.status === 403 || r.status === 429)) coolOrKey(key, r.status);
+        else break;
+      }
       if (!r) throw new HttpError(502, "Could not reach OpenRouter from this server.");
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new HttpError(502, r.status === 401 ? "The OpenRouter key was rejected." : r.status === 429 ? "The models are busy. Try again in a minute." : (j.error?.message || "The model returned an error.").slice(0, 200));
