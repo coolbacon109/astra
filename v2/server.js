@@ -6754,6 +6754,84 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (pathname === '/api/music/backup') {
+    if (!sessionUser) {
+      return sendJson(res, 401, { ok: false, error: 'login required' });
+    }
+    const q = String(reqUrl.searchParams.get('q') || '').trim().slice(0, 100);
+    if (!q) return sendJson(res, 200, { ok: true, items: [] });
+    const items = [];
+    try {
+      const ar = await fetch(`https://api.audius.co/v1/tracks/search?app_name=Astra&query=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(6000) }).catch(() => null);
+      const aj = ar?.ok ? await ar.json().catch(() => null) : null;
+      for (const x of (aj?.data || []).slice(0, 12)) {
+        if (!x?.id || !x?.title) continue;
+        items.push({
+          id: 'au' + x.id,
+          title: String(x.title),
+          artist: String(x.user?.name || ''),
+          duration: Number(x.duration || 0),
+          art: x.artwork?.['480x480'] || x.artwork?.['150x150'] || '',
+          url: `https://api.audius.co/v1/tracks/${encodeURIComponent(x.id)}/stream?app_name=Astra`,
+          preview: false
+        });
+      }
+    } catch {}
+    if (!items.length) {
+      try {
+        const ir = await fetch(`https://itunes.apple.com/search?media=music&entity=song&limit=12&term=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(6000) }).catch(() => null);
+        const ij = ir?.ok ? await ir.json().catch(() => null) : null;
+        for (const x of (ij?.results || [])) {
+          if (!x?.trackId || !x?.previewUrl) continue;
+          items.push({
+            id: 'it' + x.trackId,
+            title: String(x.trackName || ''),
+            artist: String(x.artistName || ''),
+            duration: Math.round((Number(x.trackTimeMillis) || 30000) / 1000),
+            art: String(x.artworkUrl100 || '').replace('100x100bb', '480x480bb'),
+            url: x.previewUrl,
+            preview: true
+          });
+        }
+      } catch {}
+    }
+    return sendJson(res, 200, { ok: true, items });
+  }
+
+  if (pathname === '/api/music/proxy') {
+    if (!sessionUser) {
+      return sendJson(res, 401, { ok: false, error: 'login required' });
+    }
+    const rawUrl = String(reqUrl.searchParams.get('url') || '').trim();
+    let target;
+    try { target = new URL(rawUrl); } catch { return sendJson(res, 400, { ok: false, error: 'bad audio url' }); }
+    if (target.protocol !== 'https:') return sendJson(res, 400, { ok: false, error: 'https only' });
+    if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.0\.0\.0|\[::1?\])/i.test(target.hostname)) {
+      return sendJson(res, 403, { ok: false, error: 'blocked host' });
+    }
+    try {
+      const hdrs = { 'User-Agent': 'Astra/2' };
+      if (req.headers.range) hdrs.Range = String(req.headers.range);
+      const up = await fetch(target.href, { headers: hdrs, redirect: 'follow', signal: AbortSignal.timeout(20000) });
+      if (!up.ok && up.status !== 206) return sendJson(res, 502, { ok: false, error: 'audio stream unavailable' });
+      const outHdrs = { 'Cache-Control': 'private, max-age=300', 'Accept-Ranges': up.headers.get('accept-ranges') || 'bytes' };
+      for (const k of ['content-type', 'content-length', 'content-range']) {
+        const v = up.headers.get(k);
+        if (v) outHdrs[k] = v;
+      }
+      res.writeHead(up.status, outHdrs);
+      if (!up.body) return res.end();
+      const { Readable } = require('stream');
+      const nodeStream = Readable.fromWeb(up.body);
+      req.on('close', () => { try { nodeStream.destroy(); } catch {} });
+      nodeStream.on('error', () => { try { res.destroy(); } catch {} });
+      return nodeStream.pipe(res);
+    } catch {
+      if (!res.headersSent) return sendJson(res, 502, { ok: false, error: 'audio stream failed' });
+      return res.end();
+    }
+  }
+
   if (pathname === '/api/music/search') {
     if (!sessionUser) {
       return sendJson(res, 401, { ok: false, error: 'login required' });

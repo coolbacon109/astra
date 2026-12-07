@@ -218,24 +218,46 @@ audioEl.addEventListener('ended', () => {
   }
 });
 
-audioEl.addEventListener('error', () => {
+audioEl.addEventListener('error', async () => {
   if (!currentTrack || playbackStatus === 'stopped') return;
-  if (!currentTrack._retriedSc && (currentTrack.title || currentTrack.artist)) {
-    currentTrack._retriedSc = true;
+  const track = currentTrack;
+  if (!track._retriedSc && (track.title || track.artist)) {
+    track._retriedSc = true;
     playbackStatus = 'loading';
     const params = new URLSearchParams({
-      title: currentTrack.title || '',
-      artist: currentTrack.artist || '',
+      title: track.title || '',
+      artist: track.artist || '',
       force: '1',
       prefer: 'sc'
     });
-    audioEl.src = `/api/music/audio/${encodeURIComponent(currentTrack.id)}?${params.toString()}`;
+    audioEl.src = `/api/music/audio/${encodeURIComponent(track.id)}?${params.toString()}`;
     audioEl.play().catch(() => {});
     emit();
     return;
   }
-  playbackStatus = 'error';
-  emit();
+  if (!track._retriedBackup && (track.title || track.artist)) {
+    track._retriedBackup = true;
+    playbackStatus = 'loading';
+    emit();
+    try {
+      const q = `${track.title || ''} ${track.artist || ''}`.trim();
+      const r = await fetch(`/api/music/backup?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' });
+      if (r.ok && currentTrack === track && playbackStatus !== 'stopped') {
+        const j = await r.json();
+        const hit = (j.items || []).find((x) => x && x.url);
+        if (hit) {
+          audioEl.src = `/api/music/proxy?url=${encodeURIComponent(hit.url)}`;
+          audioEl.play().catch(() => {});
+          emit();
+          return;
+        }
+      }
+    } catch {}
+  }
+  if (currentTrack === track) {
+    playbackStatus = 'error';
+    emit();
+  }
 });
 
 export function getAudioElement() {
