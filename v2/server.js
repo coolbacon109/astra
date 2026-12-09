@@ -9331,15 +9331,27 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 403, { ok: false, error: 'host not allowed' });
     }
     try {
-      const gr = await fetch(parsed.href, {
+      let fetchUrl = parsed.href;
+      let gr = await fetch(fetchUrl, {
         headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
         signal: AbortSignal.timeout(8000)
       });
+      if (!gr.ok && /^cdn\.jsdelivr\.net$/i.test(parsed.hostname)) {
+        const gh = parsed.pathname.match(/^\/gh\/([^/]+)\/([^/@]+)(?:@([^/]+))?\/(.+)$/);
+        if (gh) {
+          const rawFallback = `https://raw.githubusercontent.com/${gh[1]}/${gh[2]}/${gh[3] || 'main'}/${gh[4]}`;
+          const gr2 = await fetch(rawFallback, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+            signal: AbortSignal.timeout(8000)
+          }).catch(() => null);
+          if (gr2 && gr2.ok) { gr = gr2; fetchUrl = rawFallback; }
+        }
+      }
       if (!gr.ok) return sendJson(res, 502, { ok: false, error: `Upstream ${gr.status}` });
       let html = await gr.text();
       html = html.replace(/<script[^>]*googletagmanager\.com\/gtag\/js[^>]*><\/script>\s*<script>[\s\S]*?gtag\([\s\S]*?<\/script>/gi, '');
       if (!/<base\s/i.test(html)) {
-        const baseDir = parsed.href.replace(/[^/]*$/, '');
+        const baseDir = fetchUrl.replace(/[^/]*$/, '');
         html = html.replace(/<head([^>]*)>/i, `<head$1><base href="${baseDir}">`);
       }
       res.writeHead(200, {
@@ -9397,7 +9409,7 @@ const server = http.createServer(async (req, res) => {
       label: 'UGS',
       summary: 'The largest index of the four',
       json: ['https://cdn.jsdelivr.net/gh/gmshelf/ugs/ugs.json', 'https://raw.githubusercontent.com/gmshelf/ugs/main/ugs.json'],
-      base: 'https://cdn.jsdelivr.net/gh/gmshelf/ugs',
+      base: 'https://raw.githubusercontent.com/gmshelf/ugs/main',
       shape: 'gmshelf'
     }
   };

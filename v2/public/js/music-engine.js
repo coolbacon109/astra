@@ -218,28 +218,32 @@ audioEl.addEventListener('ended', () => {
   }
 });
 
+async function tryBackupTrack(track) {
+  if (!track || track._retriedBackup || (!track.title && !track.artist)) return false;
+  track._retriedBackup = true;
+  playbackStatus = 'loading';
+  emit();
+  try {
+    const q = `${track.title || ''} ${track.artist || ''}`.trim();
+    const r = await fetch(`/api/music/backup?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' });
+    if (r.ok && currentTrack === track && playbackStatus !== 'stopped') {
+      const j = await r.json();
+      const hit = (j.items || []).find((x) => x && x.url);
+      if (hit) {
+        audioEl.src = `/api/music/proxy?url=${encodeURIComponent(hit.url)}`;
+        audioEl.play().catch(() => {});
+        emit();
+        return true;
+      }
+    }
+  } catch {}
+  return false;
+}
+
 audioEl.addEventListener('error', async () => {
   if (!currentTrack || playbackStatus === 'stopped') return;
   const track = currentTrack;
-  if (!track._retriedBackup && (track.title || track.artist)) {
-    track._retriedBackup = true;
-    playbackStatus = 'loading';
-    emit();
-    try {
-      const q = `${track.title || ''} ${track.artist || ''}`.trim();
-      const r = await fetch(`/api/music/backup?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' });
-      if (r.ok && currentTrack === track && playbackStatus !== 'stopped') {
-        const j = await r.json();
-        const hit = (j.items || []).find((x) => x && x.url);
-        if (hit) {
-          audioEl.src = `/api/music/proxy?url=${encodeURIComponent(hit.url)}`;
-          audioEl.play().catch(() => {});
-          emit();
-          return;
-        }
-      }
-    } catch {}
-  }
+  if (await tryBackupTrack(track)) return;
   if (currentTrack === track) {
     playbackStatus = 'error';
     emit();
@@ -305,12 +309,9 @@ export function playTrack(track, pushToQueue = true) {
   audioEl.play().catch(() => {});
   emit();
   clearTimeout(window.__astraAudioWatchdog);
-  window.__astraAudioWatchdog = setTimeout(() => {
-    if (currentTrack && currentTrack.id === track.id && playbackStatus === 'loading' && !track._retriedSc && (track.title || track.artist)) {
-      track._retriedSc = true;
-      const fp = new URLSearchParams({ title: track.title || '', artist: track.artist || '', force: '1', prefer: 'sc' });
-      audioEl.src = `/api/music/audio/${encodeURIComponent(track.id)}?${fp.toString()}`;
-      audioEl.play().catch(() => {});
+  window.__astraAudioWatchdog = setTimeout(async () => {
+    if (currentTrack && currentTrack.id === track.id && playbackStatus === 'loading' && !track._retriedBackup) {
+      await tryBackupTrack(track);
     }
   }, 5500);
   // Pre-warm the next track in queue so Next / auto-advance starts instantly
