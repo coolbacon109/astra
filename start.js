@@ -739,7 +739,7 @@ const server = http.createServer(async (req, res) => {
   /* the front door */
   if (isOpenPath(p)) {
     if (p === '/favicon.svg') return serveFrontFile(path.join(FRONT_DIR, 'favicon.svg'), res);
-    if (p === '/sw.js') return serveFrontFile(path.join(FRONT_DIR, 'sw.js'), res);
+    if (p === '/sw.js' && !hasGate(req)) return serveFrontFile(path.join(FRONT_DIR, 'sw.js'), res);
     if (p === '/privacy' || p === '/privacy/') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' });
       return res.end(blockedPage.privacyPage(req));
