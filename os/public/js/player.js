@@ -249,11 +249,15 @@ function start() {
 let streamTimer = 0;
 const noStream = new Set();
 const streamOk = (t) => t.kind === "yt" && /^[\w-]{11}$/.test(t.id || "") && !noStream.has(t.id) && !(music.streamDown && Date.now() - music.streamDown < 300000);
-function fromStream(t, broke) {
+async function fromStream(t, broke) {
   clearTimeout(streamTimer);
   if (music.track !== t) return;
-  if (broke) { noStream.add(t.id); if (music.streamDownCount = (music.streamDownCount || 0) + 1, music.streamDownCount >= 3) music.streamDown = Date.now(); }
+  if (broke) {
+    noStream.add(t.id);
+    if (music.streamDownCount = (music.streamDownCount || 0) + 1, music.streamDownCount >= 3) music.streamDown = Date.now();
+  }
   music.viaStream = false; music.note = "";
+  if (await rescue(t, "Playing from backup source...")) return;
   begin(t);
 }
 function beginStream(t) {
@@ -261,7 +265,8 @@ function beginStream(t) {
   engine = audioEngine();
   music.viaStream = true; music.viaBackup = false; music.fix = null; music.error = ""; music.note = ""; music.playing = false;
   music.current = t.title;
-  engine.load({ ...t, url: "/api/music/stream?id=" + encodeURIComponent(t.id) });
+  const sp = new URLSearchParams({ id: t.id, title: t.title || "", artist: t.lead || t.artist || "" });
+  engine.load({ ...t, url: "/api/music/stream?" + sp.toString() });
   remember(t);
   changed("track");
   clearTimeout(streamTimer);

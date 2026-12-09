@@ -957,14 +957,65 @@ async function api(req, res, url) {
   }
 
   // Plays a YouTube song as plain audio, with no YouTube player (and no bot check) involved.
+  // If YouTube refuses from this server, fall back immediately to Audius/iTunes using title/artist.
   if (route === "GET /api/music/stream") {
     const id = url.searchParams.get("id") || "";
     if (!/^[\w-]{11}$/.test(id)) throw new HttpError(400, "That isn't a YouTube video id.");
     limit("stream:" + me.key, 120, 60000);
     try { return await pipeAudio(req, res, id); }
     catch (e) {
-      console.warn("Music stream failed for " + id + ":", e.message);
       if (res.headersSent) return res.destroy();
+      const q = `${url.searchParams.get("title") || ""} ${url.searchParams.get("artist") || ""}`.trim();
+      if (q) {
+        try {
+          let backupUrl = "";
+          const base = process.env.AUDIUS_URL || "https://api.audius.co";
+          const ar = await fetch(`${base}/v1/tracks/search?app_name=AstraOS&query=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(4500) }).catch(() => null);
+          const aj = ar?.ok ? await ar.json().catch(() => null) : null;
+          const auHit = (aj?.data || []).find((x) => x && x.id);
+          if (auHit) backupUrl = `${base}/v1/tracks/${encodeURIComponent(auHit.id)}/stream?app_name=AstraOS`;
+          if (!backupUrl) {
+            const ib = process.env.ITUNES_URL || "https://itunes.apple.com/search";
+            const ir = await fetch(`${ib}?media=music&entity=song&limit=5&term=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(4500) }).catch(() => null);
+            const ij = ir?.ok ? await ir.json().catch(() => null) : null;
+            const itHit = (ij?.results || []).find((x) => x && x.previewUrl);
+            if (itHit) backupUrl = itHit.previewUrl;
+          }
+          if (backupUrl) {
+            const hdrs = { "User-Agent": "AstraOS/4 (https://github.com/astraos)" };
+            if (req.headers.range) hdrs.Range = String(req.headers.range);
+            let curUrl = backupUrl;
+            let up = null;
+            for (let hop = 0; hop < 5; hop++) {
+              const target = await assertSafeExternalHttps(curUrl);
+              up = await fetch(target.href, { headers: hdrs, redirect: "manual", signal: AbortSignal.timeout(15000) }).catch(() => null);
+              if (!up) break;
+              if ([301, 302, 303, 307, 308].includes(up.status) && up.headers.get("location")) {
+                curUrl = new URL(up.headers.get("location"), target.href).href;
+                try { await up.body?.cancel(); } catch {}
+                up = null;
+                continue;
+              }
+              break;
+            }
+            if (up && (up.ok || up.status === 206)) {
+              const outHdrs = { "Cache-Control": "private, max-age=300", "Accept-Ranges": up.headers.get("accept-ranges") || "bytes", "X-Content-Type-Options": "nosniff" };
+              for (const k of ["content-type", "content-length", "content-range"]) {
+                const v = up.headers.get(k);
+                if (v) outHdrs[k] = v;
+              }
+              res.writeHead(up.status, outHdrs);
+              if (!up.body) return res.end();
+              const { Readable } = await import("node:stream");
+              const ns = Readable.fromWeb(up.body);
+              req.on("close", () => { try { ns.destroy(); } catch {} });
+              ns.on("error", () => { try { res.destroy(); } catch {} });
+              return ns.pipe(res);
+            }
+          }
+        } catch {}
+      }
+      console.warn("Music stream failed for " + id + ":", e.message);
       throw new HttpError(502, "Couldn't get the audio for that song.");
     }
   }
