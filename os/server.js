@@ -132,7 +132,7 @@ const CURATED = [
   { key: "ultra", name: "Nemotron 3 Ultra 550B", note: "Deep coding & flagship writing", rx: /nemotron.*3[.-]ultra/i, vision: false },
   { key: "omni", name: "Nemotron 3 Omni", note: "Multimodal step-by-step reasoning", rx: /nemotron.*3[.-]omni/i, vision: true },
 ];
-const PREFER = { vision: ["vl", "gemma31", "omni", "gemma26"], code: ["ultra", "omni", "gemma31"], reasoning: ["omni", "vl", "ultra", "gemma31"], quick: ["light", "gemma26", "gemma31"], general: ["gemma31", "light", "omni", "ultra"] };
+const PREFER = { vision: ["gemma31", "vl", "gemma26", "omni"], code: ["gemma31", "ultra", "omni"], reasoning: ["gemma31", "omni", "vl", "ultra"], quick: ["gemma26", "light", "gemma31"], general: ["gemma31", "gemma26", "light"] };
 function curated(list) {
   const out = [];
   for (const c of CURATED) {
@@ -750,7 +750,11 @@ async function api(req, res, url) {
 
   if (route === "GET /api/ai/models") {
     const all = await freeModels(), own = curated(all);
-    return send(res, 200, { models: (own.length ? own : all.slice(0, 14)).map((m) => ({ id: m.id, name: m.name, note: m.note || "", vision: m.vision })) });
+    const base = (own.length ? own : all.slice(0, 14)).map((m) => ({ id: m.id, name: m.name, note: m.note || "", vision: m.vision }));
+    if (!base.some((m) => m.id === "deepseek/deepseek-v4.1-flash")) {
+      base.unshift({ id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek v4.1 Flash", note: "Ultra-fast flagship reasoning & chat", vision: false });
+    }
+    return send(res, 200, { models: base });
   }
 
   if (route === "POST /api/ai") {
@@ -772,7 +776,7 @@ async function api(req, res, url) {
     const image = pictures.length ? pictures : null;
     const list = await freeModels();
     let kind = "general", model = FREE_FALLBACK;
-    if (body.model && body.model !== "auto" && (list.some((m) => m.id === body.model) || body.model === FREE_FALLBACK) && (!image || list.find((m) => m.id === body.model)?.vision)) { model = body.model; kind = "chosen"; }
+    if (body.model && body.model !== "auto" && (body.model === "deepseek/deepseek-v4.1-flash" || list.some((m) => m.id === body.model) || body.model === FREE_FALLBACK) && (!image || list.find((m) => m.id === body.model)?.vision)) { model = body.model; kind = "chosen"; }
     else { kind = await routeKind(msgs[msgs.length - 1].content, !!image, list, apiKey); model = pickModel(kind, list); }
     const last = msgs[msgs.length - 1];
     const wire = msgs.map((m) => m === last && image ? { role: "user", content: [{ type: "text", text: m.content }, ...image.map((url) => ({ type: "image_url", image_url: { url } }))] } : m);
