@@ -831,6 +831,53 @@ async function api(req, res, url) {
     return res.end();
   }
 
+  if (route === "POST /api/ai/slides") {
+    const keys = orderedOrKeys();
+    if (!keys.length) throw new HttpError(503, "Slides need an OpenRouter key.");
+    limit("slides:" + me.key, 10, 60000);
+    checkUsage(me); spend(me);
+    const body = await readBody(req, 16384);
+    const topic = String(body.topic || "").trim().slice(0, 240);
+    const count = Math.max(3, Math.min(15, Number(body.count || 8) || 8));
+    if (!topic) throw new HttpError(400, "Enter a presentation topic first.");
+    const sys = 'You are a presentation designer. Reply with ONLY valid JSON (no markdown fences, no commentary): {"title":string,"subtitle":string,"slides":[{"title":string,"bullets":[string],"notes":string}]}.';
+    const userMsg = `Create a ${count}-slide PowerPoint presentation about "${topic}". Each slide needs a clear "title", 3-4 concise "bullets", and a 1-sentence "notes" speaker note.`;
+    const models = ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "openrouter/free"];
+    let deck = null, lastErr = "Could not generate slides right now.";
+    for (const key of keys) {
+      const r = await fetch(OR_URL(), {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer " + key, "x-title": "AstraOS" },
+        body: JSON.stringify({ model: models[0], models, max_tokens: 3000, temperature: 0.3, reasoning: { effort: "low", exclude: true },
+          messages: [{ role: "system", content: sys }, { role: "user", content: userMsg }] }),
+        signal: AbortSignal.timeout(20000)
+      }).catch(() => null);
+      const j = r ? await r.json().catch(() => null) : null;
+      if (!r || !r.ok || !j || j.error) {
+        if (r && (r.status === 401 || r.status === 402 || r.status === 403 || r.status === 429)) coolOrKey(key, r.status);
+        lastErr = j?.error?.message || lastErr;
+        continue;
+      }
+      const raw = String(j?.choices?.[0]?.message?.content || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
+      const m = raw.match(/\{[\s\S]*\}/);
+      if (m) {
+        try {
+          const parsed = JSON.parse(m[0].replace(/,\s*([}\]])/g, "$1"));
+          if (parsed && Array.isArray(parsed.slides) && parsed.slides.length) {
+            deck = {
+              title: String(parsed.title || topic),
+              subtitle: String(parsed.subtitle || ""),
+              slides: parsed.slides.map((s) => ({ title: String(s?.title || "Slide"), bullets: Array.isArray(s?.bullets) ? s.bullets.map(String) : [], notes: String(s?.notes || "") }))
+            };
+            break;
+          }
+        } catch {}
+      }
+    }
+    if (!deck) throw new HttpError(502, lastErr);
+    return send(res, 200, { deck, usage: usageOf(me) });
+  }
+
   if (route === "POST /api/writing") {
     const keys = orderedOrKeys();
     if (!keys.length) throw new HttpError(503, "Writing tools need an OpenRouter key. Make one at openrouter.ai/keys, add OPENROUTER_API_KEY=... (or OPENROUTER_API_KEYS=...) to a .env file next to server.js, then restart.");
@@ -1233,6 +1280,13 @@ const server = http.createServer({ maxHeaderSize: 65536, keepAliveTimeout: 30000
       return serveFile(req, res, FRONT_STATIC, p.slice("/static/".length));
     if (p === "/favicon.svg") return serveFile(req, res, path.join(ROOT, "..", "front"), "favicon.svg");
     if (p === "/uv/uv.config.js") return serveFile(req, res, PUBLIC, "uv.config.js");
+    if (p === "/vendor/pptxgen/pptxgen.bundle.js") {
+      const pf = path.join(ROOT, "..", "v2", "node_modules", "pptxgenjs", "dist", "pptxgen.bundle.js");
+      if (fs.existsSync(pf)) {
+        res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" });
+        return fs.createReadStream(pf).pipe(res);
+      }
+    }
     for (const [prefix, dir] of proxy.mounts)
       if (p.startsWith(prefix)) return serveFile(req, res, dir, p.slice(prefix.length));
     return serveFile(req, res, PUBLIC, p === "/" ? "index.html" : p.slice(1));

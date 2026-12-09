@@ -689,7 +689,12 @@ const server = http.createServer(async (req, res) => {
   /* Everything past the block page needs the gate cookie. A typed /h, a
    * script, a stale service worker and an API call all get the same blocked
    * notice until the code has been entered in this browser. */
-  if (!isOpenPath(p) && !hasGate(req)) {
+  const isOsPartnerPath = isOsHost(req) && (
+    p === '/astra-transport2.mjs' ||
+    p.startsWith('/libcurl2/') ||
+    p === '/api/proxy/fetch'
+  ) && !!(req.headers.origin || req.headers['x-astra-token']);
+  if (!isOpenPath(p) && !hasGate(req) && !isOsPartnerPath) {
     return serveBlocked(req, res, p);
   }
 
@@ -709,8 +714,8 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  /* Dedicated AstraOS subdomain (once gate is unlocked) */
-  if (isOsHost(req) && hasGate(req) && p !== '/front-health' && !p.startsWith('/.well-known/')) {
+  /* Dedicated AstraOS subdomain (once gate is unlocked, or partner proxy routes authenticated by os/server.js) */
+  if (isOsHost(req) && (hasGate(req) || isOsPartnerPath) && p !== '/front-health' && !p.startsWith('/.well-known/')) {
     ensureOs();
     return proxyTo(req, res, p + search, 0, OS_PORT);
   }
@@ -843,7 +848,8 @@ server.on('upgrade', (req, clientSocket, head) => {
    * own host with a signed token and is opened by a PowerShell script that has
    * no cookies. Without this, /wisp and /chat-ws were reachable straight past
    * the block page. */
-  if (target.split('?')[0] !== '/pc-ws' && !hasGate(req)) {
+  const isOsPartnerWisp = isOsHost(req) && target.split('?')[0] === '/wisp/' && /[?&]token=/.test(target);
+  if (target.split('?')[0] !== '/pc-ws' && !hasGate(req) && !isOsPartnerWisp) {
     try { clientSocket.destroy(); } catch (e) {}
     return;
   }

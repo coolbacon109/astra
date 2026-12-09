@@ -79,13 +79,14 @@ export function ai(body, session, arg) {
   function paintMeter() {
     if (!usage) { useCard.replaceChildren(); return; }
     const pro = usage.plan === "pro";
-    const pct = pro ? 100 : Math.min(100, Math.round((usage.used / usage.limit) * 100));
-    const bar = h("div", { class: "ai-bar" + (!pro && pct >= 90 ? " hot" : "") + (pro ? " pro" : ""), role: "progressbar", "aria-valuemin": 0, "aria-valuemax": pro ? 0 : usage.limit, "aria-valuenow": usage.used, "aria-label": "Messages used today" }, h("i", { style: `width:${pro ? 100 : Math.max(2, pct)}%` }));
+    const unlimited = usage.limit === null || usage.limit === undefined;
+    const pct = unlimited ? 100 : Math.min(100, Math.round((usage.used / usage.limit) * 100));
+    const bar = h("div", { class: "ai-bar" + (!unlimited && pct >= 90 ? " hot" : "") + (pro ? " pro" : ""), role: "progressbar", "aria-valuemin": 0, "aria-valuemax": unlimited ? 0 : usage.limit, "aria-valuenow": usage.used, "aria-label": "Messages used today" }, h("i", { style: `width:${unlimited ? 100 : Math.max(2, pct)}%` }));
     useCard.replaceChildren(...[
-      h("div", { class: "ai-meter-top" }, h("b", {}, pro ? "Pro" : "Free plan"), h("small", {}, pro ? "No limit" : `${usage.remaining} left`)),
+      h("div", { class: "ai-meter-top" }, h("b", {}, pro ? "Pro" : "Free plan"), h("small", {}, unlimited ? "No limit" : `${usage.remaining} left`)),
       bar,
-      h("small", { class: "muted" }, pro ? `${usage.used} messages today` : `${usage.used} of ${usage.limit} used today`),
-      pro ? null : h("small", { class: "muted" }, `Resets in ${left(usage.resetsAt - (Date.now() - usage.skew))}`),
+      h("small", { class: "muted" }, unlimited ? `${usage.used} messages today` : `${usage.used} of ${usage.limit} used today`),
+      unlimited ? null : h("small", { class: "muted" }, `Resets in ${left(usage.resetsAt - (Date.now() - usage.skew))}`),
       pro ? null : h("button", { type: "button", class: "ai-upgrade", onclick: async () => (await import("./wm.js")).openApp("pro") }, icon("pro"), "Get Pro")].filter(Boolean));
   }
   const showUse = (u) => {
@@ -200,6 +201,39 @@ export function ai(body, session, arg) {
   function card(...k) { return h("div", { class: "ai-card" }, ...k); }
   function toolCard(m) {
     const r = m.data;
+    if (m.kind === "slides") {
+      const dl = h("button", { type: "button", class: "ai-act", onclick: async () => {
+        try {
+          if (!window.PptxGenJS) {
+            toast("Loading PowerPoint exporter...");
+            await new Promise((ok, no) => {
+              const sc = h("script", { src: "/vendor/pptxgen/pptxgen.bundle.js", onload: ok, onerror: no });
+              document.head.append(sc);
+            });
+          }
+          const pptx = new window.PptxGenJS();
+          pptx.layout = "LAYOUT_16x9";
+          const cover = pptx.addSlide();
+          cover.background = { color: "0b0f1a" };
+          cover.addText(r.title || "Presentation", { x: 0.8, y: 2.2, w: 8.4, h: 1.2, fontSize: 34, bold: true, color: "f8fafc", align: "center" });
+          if (r.subtitle) cover.addText(r.subtitle, { x: 1.2, y: 3.4, w: 7.6, h: 0.8, fontSize: 16, color: "94a3b8", align: "center" });
+          for (const sl of (r.slides || [])) {
+            const slide = pptx.addSlide();
+            slide.background = { color: "0b0f1a" };
+            slide.addText(sl.title || "", { x: 0.7, y: 0.75, w: 8.6, h: 0.7, fontSize: 24, bold: true, color: "f8fafc" });
+            const bullets = (Array.isArray(sl.bullets) ? sl.bullets : []).map((b) => ({ text: String(b), options: { bullet: true, color: "cbd5e1", fontSize: 16, breakLine: true } }));
+            if (bullets.length) slide.addText(bullets, { x: 0.7, y: 1.65, w: 8.6, h: 3.4, valign: "top" });
+            if (sl.notes) slide.addNotes(String(sl.notes));
+          }
+          const fn = (r.title || "presentation").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) || "presentation";
+          await pptx.writeFile({ fileName: fn + ".pptx" });
+          toast("Downloaded .pptx!");
+        } catch { toast("Failed to export .pptx"); }
+      } }, icon("copy"), h("span", {}, "Download .pptx"));
+      return h("div", { class: "ai-tool-out" },
+        card(h("h4", {}, r.title || "Presentation"), r.subtitle ? h("p", {}, r.subtitle) : null, h("div", { class: "ai-acts" }, dl)),
+        ...(r.slides || []).map((sl, i) => card(h("h4", {}, `${i + 1}. ${sl.title}`), h("ul", {}, (sl.bullets || []).map((b) => h("li", {}, b))))));
+    }
     if (m.kind === "detect") return h("div", { class: "ai-tool-out" },
       card(h("div", { class: "ai-score" }, h("b", {}, r.score + "%"), h("div", {}, h("strong", {}, (r.verdict || "").replace(/^./, (c) => c.toUpperCase())), h("small", {}, "Estimated chance this was written by AI"))),
         h("span", { class: "ai-meter" }, h("i", { style: `width:${r.score}%` })), h("p", {}, r.summary || "")),
@@ -246,11 +280,13 @@ export function ai(body, session, arg) {
   area.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } };
 
   function paintTools() {
-    chips.replaceChildren(...(tool ? [h("span", { class: "ai-chip" }, icon(tool === "detect" ? "scan" : "rewrite"), tool === "detect" ? "AI detector" : "Rewrite",
+    const tLabel = tool === "detect" ? "AI detector" : tool === "rewrite" ? "Rewrite" : tool === "slides" ? "Slides / PPT" : "";
+    const tIcon = tool === "detect" ? "scan" : tool === "slides" ? "ai" : "rewrite";
+    chips.replaceChildren(...(tool ? [h("span", { class: "ai-chip" }, icon(tIcon), tLabel,
       h("button", { type: "button", "aria-label": "Remove tool", onclick: () => { tool = null; paintTools(); } }, icon("close")))] : []));
     toneRow.hidden = tool !== "rewrite";
     [...toneRow.children].forEach((b) => b.classList.toggle("on", b.textContent === tone));
-    area.placeholder = tool === "detect" ? "Paste the writing to check (40 words or more)" : tool === "rewrite" ? "Paste the writing to rewrite" : stream ? "Ask about your screen" : "Message Astra";
+    area.placeholder = tool === "detect" ? "Paste the writing to check (40 words or more)" : tool === "rewrite" ? "Paste the writing to rewrite" : tool === "slides" ? "Enter a topic for your PowerPoint deck..." : stream ? "Ask about your screen" : "Message Astra";
     const label = model === "auto" ? "Auto" : (models.find((m) => m.id === model)?.name || model).replace(/^.*\//, "");
     modelBtn.replaceChildren(h("span", {}, label), icon("right"));
     modelBtn.querySelector("svg").style.transform = "rotate(90deg)";
@@ -266,7 +302,8 @@ export function ai(body, session, arg) {
     menu.hidden = !menu.hidden;
     if (menu.hidden) return;
     const row = (ic, t, d, fn) => h("button", { type: "button", onclick: () => { tool = fn; menu.hidden = true; paintTools(); area.focus(); } }, icon(ic), h("span", {}, h("b", {}, t), h("small", {}, d)));
-    menu.replaceChildren(h("small", { class: "ai-cap" }, "Writing tools"),
+    menu.replaceChildren(h("small", { class: "ai-cap" }, "Tools"),
+      row("ai", "Slides / PPT", "Generate a PowerPoint (.pptx) deck", "slides"),
       row("scan", "AI detector", "Estimate if writing was AI generated", "detect"),
       row("rewrite", "Rewrite", "Make it clearer, simpler, shorter and more", "rewrite"));
   };
@@ -405,14 +442,21 @@ export function ai(body, session, arg) {
     area.value = ""; grow();
     const t = tool; tool = null;
     if (t) {
-      c.msgs.push({ role: "user", content: text, tool: t === "detect" ? "AI detector" : "Rewrite: " + tone });
-      if (c.msgs.length === 1) c.title = (t === "detect" ? "AI check: " : "Rewrite: ") + text.slice(0, 36);
+      const label = t === "detect" ? "AI detector" : t === "slides" ? "Slides / PPT" : "Rewrite: " + tone;
+      c.msgs.push({ role: "user", content: text, tool: label });
+      if (c.msgs.length === 1) c.title = (t === "detect" ? "AI check: " : t === "slides" ? "Slides: " : "Rewrite: ") + text.slice(0, 36);
       busy = true; paintAll();
-      const wait = h("div", { class: "ai-m bot" }, h("span", { class: "ai-av" }, icon("logo")), h("div", { class: "ai-body" }, h("p", { class: "ai-think" }, "Reading it carefully")));
+      const wait = h("div", { class: "ai-m bot" }, h("span", { class: "ai-av" }, icon("logo")), h("div", { class: "ai-body" }, h("p", { class: "ai-think" }, t === "slides" ? "Building slides" : "Reading it carefully")));
       log.append(wait); log.parentElement.scrollTop = 1e9;
       try {
-        const r = await api("writing", { mode: t, text, tone: tone.toLowerCase() });
-        c.msgs.push({ role: "assistant", kind: t, data: r, content: t === "detect" ? `AI detector: ${r.score}% likely AI. ${r.summary || ""}` : r.text });
+        if (t === "slides") {
+          const r = await api("ai/slides", { topic: text, count: 8 });
+          if (r.usage) { usage = { ...r.usage, skew: Date.now() - (r.usage.now || Date.now()) }; paintMeter(); }
+          c.msgs.push({ role: "assistant", kind: "slides", data: r.deck, content: `Generated ${r.deck?.slides?.length || 0} slides for "${r.deck?.title || text}".` });
+        } else {
+          const r = await api("writing", { mode: t, text, tone: tone.toLowerCase() });
+          c.msgs.push({ role: "assistant", kind: t, data: r, content: t === "detect" ? `AI detector: ${r.score}% likely AI. ${r.summary || ""}` : r.text });
+        }
       } catch (e) { c.msgs.push({ role: "assistant", content: e.message, err: true }); }
       busy = false; save(convos); paintAll();
       return;
