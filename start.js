@@ -234,6 +234,34 @@ function localAdminSession() {
   });
 }
 
+function loginSession(username, password) {
+  return new Promise((resolve) => {
+    const payload = JSON.stringify({ username, password });
+    const reqUp = http.request(
+      {
+        host: '127.0.0.1',
+        port: V2_PORT,
+        method: 'POST',
+        path: '/api/auth/login',
+        headers: {
+          'content-type': 'application/json',
+          'content-length': Buffer.byteLength(payload)
+        }
+      },
+      (up) => {
+        const raw = up.headers['set-cookie'];
+        const list = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+        const session = list.find((c) => /^astra_session=/.test(c));
+        up.resume();
+        resolve(up.statusCode === 200 && session ? session : null);
+      }
+    );
+    reqUp.on('error', () => resolve(null));
+    reqUp.setTimeout(4000, () => { try { reqUp.destroy(); } catch (e) {} resolve(null); });
+    reqUp.end(payload);
+  });
+}
+
 /* Same-origin cookie for the tunnel: no Domain, no SameSite=None. */
 function cleanSessionCookie(raw) {
   return String(raw)
