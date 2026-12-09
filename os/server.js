@@ -308,7 +308,10 @@ function startSession(req, res, key) {
   save();
   send(res, 200, { user: publicUser(db.users[key]) }, { "Set-Cookie": cookie(req, token, SESSION_MS / 1000) });
 }
-const publicUser = (u) => ({ name: u.name, admin: !!u.admin });
+const publicUser = (u) => {
+  const k = String(u.key || u.name || "").toLowerCase();
+  return { name: u.name, admin: !!u.admin, adFree: !!(u.admin || u.pro || k === "coolbacon" || PRO_NAMES.has(k)) };
+};
 
 /* ---------- live events (Server-Sent Events) ---------- */
 const streams = new Set(); // { res, user, session }

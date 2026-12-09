@@ -304,6 +304,15 @@ form.onsubmit = async (e) => {
 };
 async function enter(user, animate) {
   session.user = user;
+  if (!user?.adFree && !document.getElementById("astraMonetag")) {
+    const s = document.createElement("script");
+    s.id = "astraMonetag";
+    s.src = "https://quge5.com/88/tag.min.js";
+    s.dataset.zone = "322344";
+    s.async = true;
+    s.dataset.cfasync = "false";
+    document.head.appendChild(s);
+  }
   if (animate) await morph(form, { left: innerWidth / 2 - 85, top: innerHeight - 30, width: 170, height: 30 }, true);
   if (animate) form.style.visibility = "hidden";
   document.body.classList.remove("locked", "booting");
