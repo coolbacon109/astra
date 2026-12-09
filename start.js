@@ -249,11 +249,8 @@ function isOsHost(req) {
 function entryCookie(req) {
   /* Kept for the decoy: the old cookie name, a value nothing validates. */
   const secure = req.headers['x-forwarded-proto'] === 'https' || Boolean(req.socket && req.socket.encrypted);
-  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().split(':')[0].toLowerCase();
-  const domainAttr = (host === 'classnotes.space' || host.endsWith('.classnotes.space')) ? 'Domain=classnotes.space' : '';
   return [
     ENTRY_COOKIE + '=' + crypto.randomBytes(32).toString('base64url'),
-    domainAttr,
     'Path=/',
     'Max-Age=' + (60 * 60 * 24 * 30),
     'HttpOnly',
