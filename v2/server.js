@@ -9412,34 +9412,6 @@ const server = http.createServer(async (req, res) => {
       coverBase: 'https://raw.githubusercontent.com/gn-math/covers/main',
       base: '',
       shape: 'gn'
-    },
-    seraph: {
-      label: 'Seraph',
-      summary: '500+ games, flash and emulators',
-      json: ['https://cdn.jsdelivr.net/gh/gmshelf/seraph/seraph.json', 'https://raw.githubusercontent.com/gmshelf/seraph/main/seraph.json'],
-      base: 'https://cdn.jsdelivr.net/gh/gmshelf/seraph',
-      shape: 'gmshelf'
-    },
-    ckv: {
-      label: 'CKV',
-      summary: 'Big catalog with real cover art',
-      json: ['https://cdn.jsdelivr.net/gh/gmshelf/ckv/ckv.json', 'https://raw.githubusercontent.com/gmshelf/ckv/main/ckv.json'],
-      base: 'https://cdn.jsdelivr.net/gh/gmshelf/ckv',
-      shape: 'games'
-    },
-    truffled: {
-      label: 'Truffled',
-      summary: 'Curated shelf, fast loads',
-      json: ['https://cdn.jsdelivr.net/gh/gmshelf/truffled/truffled.json', 'https://raw.githubusercontent.com/gmshelf/truffled/main/truffled.json'],
-      base: 'https://cdn.jsdelivr.net/gh/gmshelf/truffled',
-      shape: 'gmshelf'
-    },
-    ugs: {
-      label: 'UGS',
-      summary: 'The largest index of the four',
-      json: ['https://cdn.jsdelivr.net/gh/gmshelf/ugs/ugs.json', 'https://raw.githubusercontent.com/gmshelf/ugs/main/ugs.json'],
-      base: 'https://raw.githubusercontent.com/gmshelf/ugs/main',
-      shape: 'gmshelf'
     }
   };
 
@@ -9504,10 +9476,7 @@ const server = http.createServer(async (req, res) => {
     if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
     return sendJson(res, 200, {
       ok: true,
-      sources: [
-        ...Object.entries(GAME_SOURCES).map(([key, v]) => ({ key, label: v.label, summary: v.summary || '' })),
-        { key: 'gmshelf', label: 'GMShelf', summary: 'Seraph + CKV + Truffled + UGS in one grid' }
-      ]
+      sources: Object.entries(GAME_SOURCES).map(([key, v]) => ({ key, label: v.label, summary: v.summary || '' }))
     });
   }
 
@@ -9519,9 +9488,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 503, { ok: false, error: 'maintenance mode enabled by admin' });
     }
     const wanted = String(reqUrl.searchParams.get('src') || 'gn').toLowerCase();
-    const keys = wanted === 'gmshelf'
-      ? ['seraph', 'ckv', 'truffled', 'ugs']
-      : (GAME_SOURCES[wanted] ? [wanted] : ['gn']);
+    const keys = GAME_SOURCES[wanted] ? [wanted] : ['gn'];
     try {
       const lists = await Promise.all(keys.map((k) => normalizeGameSource(k).catch(() => [])));
       let games = lists.flat();

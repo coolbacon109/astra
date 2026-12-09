@@ -728,10 +728,20 @@ export async function navigateFrameWithFallback(browserFrameEl, cleanUrl, option
     }
   };
 
-  const triggerFallback = (reason) => {
+  const triggerFallback = async (reason) => {
     if (alreadyRetried || seq !== navSeq) return;
     detachLoad();
-    onStatus({ loading: true, engine: fallbackEngine, text: `Retrying via ${fallbackEngine} (${reason})...` });
+    onStatus({ loading: true, engine: fallbackEngine, text: `Auto-fixing proxy (${reason}), retrying via ${fallbackEngine}...` });
+    try {
+      if (navigator.serviceWorker?.register && !navigator.serviceWorker.controller) {
+        const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch(() => null);
+        try { reg?.active?.postMessage({ type: 'CLAIM_CLIENTS' }); } catch {}
+      }
+      if (!astraosState?.ready) {
+        await switchTransport(proxyPrefs.transport === 'libcurl' ? 'epoxy' : 'libcurl').catch(() => {});
+      }
+    } catch {}
+    if (seq !== navSeq) return;
     navigateFrameWithFallback(browserFrameEl, cleanUrl, {
       forceReload: true,
       engineOverride: fallbackEngine,

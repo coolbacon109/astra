@@ -1,12 +1,6 @@
 ﻿// Lazy-loaded Games Hub (/g) - six libraries behind one grid
 const LIBRARIES = [
-  { key: '', label: 'All libraries', hint: 'Everything, every source' },
-  { key: 'gn', label: 'GN Math', hint: 'The original zones list' },
-  { key: 'seraph', label: 'Seraph', hint: 'Flash and emulators' },
-  { key: 'ckv', label: 'CKV', hint: 'Big catalog, real covers' },
-  { key: 'truffled', label: 'Truffled', hint: 'Curated shelf' },
-  { key: 'ugs', label: 'UGS', hint: 'Largest index' },
-  { key: 'gmshelf', label: 'GMShelf', hint: 'Seraph + CKV + Truffled + UGS' }
+  { key: 'gn', label: 'GN Math', hint: 'Full games library' }
 ];
 
 const RECENT_MAX = 12;
@@ -18,7 +12,7 @@ export async function mount(container, ctx) {
   const recentKey = `astra.games.recent.${ctx.appState.user?.username || 'anon'}`;
   const cache = new Map();      // library key -> games[]
   const loading = new Set();
-  let active = '';
+  let active = 'gn';
   let visibleLimit = 120;
   let featured = null;          // the game in the hero card
 
@@ -82,7 +76,7 @@ export async function mount(container, ctx) {
 
       <nav class="gm-libs" id="gmLibs">
         ${LIBRARIES.map((l) => `
-          <button type="button" class="gm-lib${l.key === '' ? ' active' : ''}" data-lib="${l.key}">
+          <button type="button" class="gm-lib${l.key === 'gn' ? ' active' : ''}" data-lib="${l.key}">
             <span class="gm-lib-name">${ctx.escapeHtml(l.label)}</span>
             <span class="gm-lib-hint">${ctx.escapeHtml(l.hint)}</span>
             <span class="gm-lib-count" data-count="${l.key}"></span>
@@ -421,5 +415,5 @@ export async function mount(container, ctx) {
   };
 
   renderRecent();
-  await selectLibrary('');
+  await selectLibrary('gn');
 }
