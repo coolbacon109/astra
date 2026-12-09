@@ -4907,6 +4907,7 @@ function robloxChartsFromSorts(json) {
 function isUserAdFree(u) {
   if (!u || typeof u !== 'object') return false;
   if (u.adFree === true || u.role === 'admin') return true;
+  if (u.adFreeUntil && Number(u.adFreeUntil) > Date.now()) return true;
   const uname = String(u.username || '').toLowerCase();
   return uname === 'coolbacon' || uname === 'jase';
 }
