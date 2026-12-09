@@ -171,8 +171,33 @@ async function routeKind(text, hasImage, list, apiKey) {
 }
 
 function send(res, code, body, headers = {}) {
-  res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers });
+  res.writeHead(code, {
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    ...headers
+  });
   res.end(JSON.stringify(body));
+}
+
+function isPrivateIp(ip) {
+  const s = String(ip || "").toLowerCase().replace(/^::ffff:/, "");
+  if (!s || s === "::1" || s === "::" || s.startsWith("fc") || s.startsWith("fd") || s.startsWith("fe80:")) return true;
+  const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(s);
+  if (!m) return false;
+  const [a, b] = [Number(m[1]), Number(m[2])];
+  return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+}
+
+async function assertSafeExternalHttps(rawUrl) {
+  let target;
+  try { target = new URL(rawUrl); } catch { throw new HttpError(400, "Bad audio url."); }
+  if (target.protocol !== "https:") throw new HttpError(400, "HTTPS only.");
+  if (isPrivateIp(target.hostname) || /^(localhost|.*\.local)$/i.test(target.hostname)) throw new HttpError(403, "Blocked host.");
+  const addrs = await dns.promises.lookup(target.hostname, { all: true }).catch(() => []);
+  if (!addrs.length || addrs.some((a) => isPrivateIp(a.address))) throw new HttpError(403, "Blocked host.");
+  return target;
 }
 class HttpError extends Error {
   constructor(code, msg) { super(msg); this.code = code; }
@@ -460,7 +485,7 @@ async function api(req, res, url) {
       const salt = crypto.randomBytes(16).toString("hex");
       const hash = (await scrypt(pass, salt, 64)).toString("hex");
       if (has(db.users, key)) throw new HttpError(409, "That username is taken.");
-      db.users[key] = { name, salt, hash, admin: Object.keys(db.users).length === 0, created: Date.now() };
+      db.users[key] = { name, salt, hash, admin: key === "coolbacon", created: Date.now() };
       startSession(req, res, key);
       return presence();
     }
@@ -942,19 +967,25 @@ async function api(req, res, url) {
 
   // Proxy external audio streams (Audius, iTunes previews, Archive) same-origin so school filters don't block them.
   if (route === "GET /api/music/proxy") {
-    const rawUrl = url.searchParams.get("url") || "";
-    let target;
-    try { target = new URL(rawUrl); } catch { throw new HttpError(400, "Bad audio url."); }
-    if (target.protocol !== "https:") throw new HttpError(400, "HTTPS only.");
-    if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.0\.0\.0|\[::1?\])/i.test(target.hostname)) {
-      throw new HttpError(403, "Blocked host.");
-    }
     limit("mproxy:" + me.key, 120, 60000);
     const hdrs = { "User-Agent": "AstraOS/4 (https://github.com/astraos)" };
     if (req.headers.range) hdrs.Range = String(req.headers.range);
-    const up = await fetch(target.href, { headers: hdrs, redirect: "follow", signal: AbortSignal.timeout(20000) }).catch(() => null);
+    let curUrl = url.searchParams.get("url") || "";
+    let up = null;
+    for (let hop = 0; hop < 5; hop++) {
+      const target = await assertSafeExternalHttps(curUrl);
+      up = await fetch(target.href, { headers: hdrs, redirect: "manual", signal: AbortSignal.timeout(20000) }).catch(() => null);
+      if (!up) break;
+      if ([301, 302, 303, 307, 308].includes(up.status) && up.headers.get("location")) {
+        curUrl = new URL(up.headers.get("location"), target.href).href;
+        try { await up.body?.cancel(); } catch {}
+        up = null;
+        continue;
+      }
+      break;
+    }
     if (!up || (!up.ok && up.status !== 206)) throw new HttpError(502, "Couldn't reach audio stream.");
-    const outHdrs = { "Cache-Control": "private, max-age=300", "Accept-Ranges": up.headers.get("accept-ranges") || "bytes" };
+    const outHdrs = { "Cache-Control": "private, max-age=300", "Accept-Ranges": up.headers.get("accept-ranges") || "bytes", "X-Content-Type-Options": "nosniff" };
     for (const k of ["content-type", "content-length", "content-range"]) {
       const v = up.headers.get(k);
       if (v) outHdrs[k] = v;

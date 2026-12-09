@@ -6850,19 +6850,45 @@ const server = http.createServer(async (req, res) => {
     if (!sessionUser) {
       return sendJson(res, 401, { ok: false, error: 'login required' });
     }
-    const rawUrl = String(reqUrl.searchParams.get('url') || '').trim();
-    let target;
-    try { target = new URL(rawUrl); } catch { return sendJson(res, 400, { ok: false, error: 'bad audio url' }); }
-    if (target.protocol !== 'https:') return sendJson(res, 400, { ok: false, error: 'https only' });
-    if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.0\.0\.0|\[::1?\])/i.test(target.hostname)) {
-      return sendJson(res, 403, { ok: false, error: 'blocked host' });
-    }
+    const isPrivateIp = (ip) => {
+      const s = String(ip || '').toLowerCase().replace(/^::ffff:/, '');
+      if (!s || s === '::1' || s === '::' || s.startsWith('fc') || s.startsWith('fd') || s.startsWith('fe80:')) return true;
+      const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(s);
+      if (!m) return false;
+      const [a, b] = [Number(m[1]), Number(m[2])];
+      return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+    };
+    const assertSafeHttps = async (u) => {
+      let target;
+      try { target = new URL(u); } catch { throw Object.assign(new Error('bad audio url'), { code: 400 }); }
+      if (target.protocol !== 'https:') throw Object.assign(new Error('https only'), { code: 400 });
+      if (isPrivateIp(target.hostname) || /^(localhost|.*\.local)$/i.test(target.hostname)) {
+        throw Object.assign(new Error('blocked host'), { code: 403 });
+      }
+      const addrs = await dns.promises.lookup(target.hostname, { all: true }).catch(() => []);
+      if (!addrs.length || addrs.some((a) => isPrivateIp(a.address))) {
+        throw Object.assign(new Error('blocked host'), { code: 403 });
+      }
+      return target;
+    };
     try {
       const hdrs = { 'User-Agent': 'Astra/2' };
       if (req.headers.range) hdrs.Range = String(req.headers.range);
-      const up = await fetch(target.href, { headers: hdrs, redirect: 'follow', signal: AbortSignal.timeout(20000) });
-      if (!up.ok && up.status !== 206) return sendJson(res, 502, { ok: false, error: 'audio stream unavailable' });
-      const outHdrs = { 'Cache-Control': 'private, max-age=300', 'Accept-Ranges': up.headers.get('accept-ranges') || 'bytes' };
+      let curUrl = String(reqUrl.searchParams.get('url') || '').trim();
+      let up = null;
+      for (let hop = 0; hop < 5; hop++) {
+        const target = await assertSafeHttps(curUrl);
+        up = await fetch(target.href, { headers: hdrs, redirect: 'manual', signal: AbortSignal.timeout(20000) });
+        if ([301, 302, 303, 307, 308].includes(up.status) && up.headers.get('location')) {
+          curUrl = new URL(up.headers.get('location'), target.href).href;
+          try { await up.body?.cancel(); } catch {}
+          up = null;
+          continue;
+        }
+        break;
+      }
+      if (!up || (!up.ok && up.status !== 206)) return sendJson(res, 502, { ok: false, error: 'audio stream unavailable' });
+      const outHdrs = { 'Cache-Control': 'private, max-age=300', 'Accept-Ranges': up.headers.get('accept-ranges') || 'bytes', 'X-Content-Type-Options': 'nosniff' };
       for (const k of ['content-type', 'content-length', 'content-range']) {
         const v = up.headers.get(k);
         if (v) outHdrs[k] = v;
@@ -6874,8 +6900,8 @@ const server = http.createServer(async (req, res) => {
       req.on('close', () => { try { nodeStream.destroy(); } catch {} });
       nodeStream.on('error', () => { try { res.destroy(); } catch {} });
       return nodeStream.pipe(res);
-    } catch {
-      if (!res.headersSent) return sendJson(res, 502, { ok: false, error: 'audio stream failed' });
+    } catch (e) {
+      if (!res.headersSent) return sendJson(res, e.code || 502, { ok: false, error: e.message || 'audio stream failed' });
       return res.end();
     }
   }
