@@ -8976,7 +8976,7 @@ const server = http.createServer(async (req, res) => {
               messages,
               max_tokens: 2048
             };
-            if (Array.isArray(chain) && chain.length > 1) bodyPayload.models = chain;
+            if (Array.isArray(chain) && chain.length > 1) bodyPayload.models = chain.slice(0, 3);
             if (mode !== 'step-by-step' && !/^openrouter\/free$/i.test(targetModel)) {
               bodyPayload.reasoning = { effort: 'low', exclude: true };
             }
@@ -9072,7 +9072,7 @@ const server = http.createServer(async (req, res) => {
 
       const sys = 'You are a presentation designer. Reply with ONLY valid JSON (no markdown fences, no commentary): {"title":string,"subtitle":string,"slides":[{"title":string,"bullets":[string],"notes":string}]}.';
       const userMsg = `Create a ${count}-slide PowerPoint presentation about "${topic}". Each slide needs a clear "title", 3-4 concise "bullets", and a 1-sentence "notes" speaker note.`;
-      const models = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'nvidia/nemotron-3.5-lightning:free', 'openrouter/free'];
+      const models = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'openrouter/free'];
       let deck = null;
       let lastErr = 'Could not generate slides right now.';
       for (const key of uniqueKeys) {
