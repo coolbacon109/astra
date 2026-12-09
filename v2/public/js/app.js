@@ -289,7 +289,7 @@ function openWorkspacesModal() {
         <div class="ws-card ${isAct ? 'active' : ''}" data-ws-id="${escapeHtml(w.id)}">
           <div>
             <div style="font-size:13.5px;font-weight:700;color:var(--bright-text);">${escapeHtml(w.name)}</div>
-            <div style="font-size:11.5px;color:var(--text-muted);">${count} tab${count === 1 ? '' : 's'} ${isAct ? '· Active' : ''}</div>
+            <div style="font-size:11.5px;color:var(--text-muted);">${count} tab${count === 1 ? '' : 's'} ${isAct ? 'ï¿½ Active' : ''}</div>
           </div>
           <div style="display:flex;align-items:center;gap:6px;">
             ${appState.workspaces.length > 1 ? `<button type="button" class="tb-icon-btn" data-ws-del="${escapeHtml(w.id)}" title="Delete workspace">?</button>` : ''}
@@ -885,7 +885,7 @@ subscribeMusic((st) => {
   if (!pill || !label || !playBtn) return;
   pill.classList.toggle('loaded', !!st.track);
   pill.classList.toggle('playing', !!st.track && !st.paused);
-  label.textContent = st.track ? `${st.track.title} · ${st.track.artist}` : 'Nothing playing';
+  label.textContent = st.track ? `${st.track.title} ï¿½ ${st.track.artist}` : 'Nothing playing';
   playBtn.textContent = (!st.track || st.paused) ? '?' : '?';
 });
 document.getElementById('miniMusicJumpBtn')?.addEventListener('click', () => navigateRoute('/music'));
@@ -939,9 +939,10 @@ async function onAuthenticated(userData, srvCfg) {
   const adminBtn = document.getElementById('railAdminBtn');
   if (adminBtn) adminBtn.style.display = userData.role === 'admin' ? 'inline-flex' : 'none';
 
-  // Load global Social Bar / Push ad script once for non-adFree users only (never on / cloak)
+  // Load global Social Bar / Push ad script once for non-adFree users only (with EU opt-in & opt-out)
   if (!userData.adFree && srvCfg && srvCfg.adSlots && srvCfg.adSlots.enabled && srvCfg.adSlots.socialBarScript) {
-    if (!document.getElementById('astraGlobalAdHost')) {
+    const loadAdHost = () => {
+      if (document.getElementById('astraGlobalAdHost')) return;
       const host = document.createElement('div');
       host.id = 'astraGlobalAdHost';
       host.innerHTML = srvCfg.adSlots.socialBarScript;
@@ -952,6 +953,30 @@ async function onAuthenticated(userData, srvCfg) {
         s.textContent = oldS.textContent;
         oldS.replaceWith(s);
       });
+    };
+    const cKey = 'astra_ad_consent';
+    let cVal = null;
+    try { cVal = localStorage.getItem(cKey); } catch {}
+    if (cVal !== 'declined') {
+      let tz = '';
+      try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch {}
+      const isEu = /^(Europe\/|Atlantic\/(Reykjavik|Canary|Faroe|Madeira|Azores)$)/.test(tz);
+      if (cVal === 'accepted' || !isEu) loadAdHost();
+      if (!cVal && !document.getElementById('astraConsentBar')) {
+        const bar = document.createElement('div');
+        bar.id = 'astraConsentBar';
+        bar.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;max-width:520px;margin:0 auto;z-index:99999;background:rgba(18,18,24,.96);color:#f2f2f5;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.45)';
+        bar.innerHTML = '<span>We use cookies &amp; ad partners (Monetag) to keep free access running. <a href="/privacy" target="_blank" style="color:#93c5fd;text-decoration:underline">Privacy Policy</a></span><div style="display:flex;gap:8px;flex-shrink:0"><button type="button" data-c="declined" style="background:transparent;color:#cbd5e1;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit">Decline</button><button type="button" data-c="accepted" style="background:#fff;color:#09090b;border:0;border-radius:8px;padding:6px 12px;cursor:pointer;font:600 13px system-ui,sans-serif">Accept</button></div>';
+        bar.querySelectorAll('button').forEach((b) => {
+          b.onclick = () => {
+            const v = b.dataset.c;
+            try { localStorage.setItem(cKey, v); } catch {}
+            bar.remove();
+            if (v === 'accepted') loadAdHost();
+          };
+        });
+        document.body.appendChild(bar);
+      }
     }
   }
 
@@ -1193,7 +1218,7 @@ async function onAuthenticated(userData, srvCfg) {
           openModal(`
             <div class="modal-head"><span>A quick note about ads</span><button type="button" class="tb-icon-btn" id="adNoteClose">?</button></div>
             <div style="font-size:13.5px;line-height:1.58;color:var(--text);">
-              Ads help keep Astra fast, online, and unblocked — you can browse, play games, stream music, and do whatever you want here for free.
+              Ads help keep Astra fast, online, and unblocked ï¿½ you can browse, play games, stream music, and do whatever you want here for free.
             </div>
             <div style="margin-top:4px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,var(--bg-2-base));border:1px solid color-mix(in srgb,var(--accent) 32%,transparent);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
               <div>

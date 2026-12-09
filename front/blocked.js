@@ -390,7 +390,7 @@ footer{border-top:1px solid #e6e8ee;padding:20px 0;color:#8b91a1;font-size:13px}
 </head>
 <body>
 <header><div class="wrap bar"><div class="brand">ClassNotes</div>
-<nav><a href="/">Notes</a><a href="/">Past papers</a><a href="/">Guides</a></nav></div></header>
+<nav><a href="/">Notes</a><a href="/">Past papers</a><a href="/">Guides</a><a href="/privacy">Privacy</a></nav></div></header>
 <main><div class="wrap">
 <h1>Revision notes and past papers, organised by subject</h1>
 <p>ClassNotes collects concise revision notes, worked examples and past exam papers for secondary and sixth-form courses. Everything is written to fit a single revision session, with the exam board and specification reference noted on each page.</p>
@@ -413,11 +413,103 @@ footer{border-top:1px solid #e6e8ee;padding:20px 0;color:#8b91a1;font-size:13px}
 <p>Each page opens with the specification points it covers, then the explanation, then the worked examples, then the exam-style questions with answers hidden behind a details block. Notes are short on purpose: a topic that needs forty minutes gets a page that takes forty minutes.</p>
 <h2>Past papers</h2>
 <p>Papers are listed by board and session, with the mark scheme next to each one. Where a paper has been withdrawn the page says so rather than leaving a dead link.</p>
-<p>Notes are added throughout the year. There are no accounts and no sign-up: the pages are open and the site is funded by nothing in particular.</p>
+<p>Notes are added throughout the year. There are no accounts required to read public notes, and the site is supported by privacy-respecting advertising. See our <a href="/privacy">Privacy &amp; Cookie Policy</a> for details.</p>
 </div></main>
-<footer><div class="wrap">${host} — revision notes for students. Corrections welcome.</div></footer>
+<footer><div class="wrap">${host} — revision notes for students. <a href="/privacy" style="color:inherit">Privacy Policy</a>.</div></footer>
 </body>
 </html>`;
 }
 
-module.exports = { page, clientIp, requestHost, isBotRequest, studyPage };
+function privacyPage(req) {
+  const host = esc(requestHost(req));
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy &amp; Cookie Policy — ${host}</title>
+<meta name="robots" content="noindex,nofollow">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1d2330;background:#fbfbfd}
+header{border-bottom:1px solid #e6e8ee;background:#fff}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px}
+.bar{display:flex;align-items:center;justify-content:space-between;height:60px}
+.brand{font-weight:700;letter-spacing:-.02em;font-size:17px}
+nav a{color:#4b5568;text-decoration:none;margin-left:18px;font-size:14px}
+main{padding:44px 0 60px}
+h1{font-size:28px;line-height:1.25;letter-spacing:-.02em;margin:0 0 12px}
+h2{font-size:19px;margin:28px 0 8px}
+p,li{color:#3c4457}
+ul{padding-left:20px}
+li{margin:0 0 6px}
+.box{border:1px solid #e6e8ee;border-radius:10px;background:#fff;padding:16px 18px;margin-top:20px}
+.btn{appearance:none;border:1px solid #d1d5db;background:#fff;color:#1d2330;padding:8px 14px;border-radius:8px;font:500 14px inherit;cursor:pointer;margin-right:8px}
+.btn.primary{background:#1d2330;color:#fff;border-color:#1d2330}
+.status{margin-top:10px;font-size:13px;color:#4b5568}
+footer{border-top:1px solid #e6e8ee;padding:20px 0;color:#8b91a1;font-size:13px}
+</style>
+</head>
+<body>
+<header><div class="wrap bar"><div class="brand">${host}</div>
+<nav><a href="/">Home</a><a href="/privacy">Privacy</a></nav></div></header>
+<main><div class="wrap">
+<h1>Privacy &amp; Cookie Policy</h1>
+<p>Last updated: December 8, 2026. This Privacy Policy explains how ${host} collects, uses, stores, and protects information when you visit or use our services.</p>
+
+<h2>1. Information We Collect</h2>
+<ul>
+<li><strong>Essential Session &amp; Access Data:</strong> When you sign in or unlock access, we set strictly necessary HTTP cookies and store session tokens to keep you signed in and enforce usage limits.</li>
+<li><strong>Account &amp; Preferences:</strong> If you use an account, we store your username, password hash, plan status, and locally saved preferences (such as theme, wallpaper, or notes) in browser storage (<code>localStorage</code>) and server data files.</li>
+<li><strong>Technical Logs:</strong> Standard request metadata (such as IP address for rate limiting and abuse prevention) may be processed temporarily in memory or server logs. We do not sell personal email addresses or account credentials.</li>
+</ul>
+
+<h2>2. Cookies, Local Storage &amp; Third-Party Advertising (Monetag)</h2>
+<p>To keep free access available, we partner with third-party advertising networks, including <strong>Monetag</strong>. Third-party advertisers may place and read cookies, web beacons, local shared objects, or service-worker storage (<code>/sw.js</code>) on your browser to deliver advertisements, cap ad frequency, prevent fraud, and measure campaign performance.</p>
+<p>Paid or ad-free accounts do not load third-party advertising scripts.</p>
+
+<h2>3. EU / EEA Visitors (Directive 2002/58/EC &amp; GDPR Consent)</h2>
+<p>In accordance with EU Directive 2002/58/EC (as amended by Directive 2009/136/EC) and applicable data protection laws, visitors located in the European Union / EEA are asked for prior and informed opt-in consent before any non-essential advertising cookies, scripts, or terminal-equipment storage devices are loaded.</p>
+
+<h2>4. Your Choices &amp; How to Opt Out</h2>
+<p>You may withdraw consent or opt out of third-party advertising scripts on this browser at any time using the controls below, or by clearing cookies and site data in your browser settings.</p>
+
+<div class="box">
+  <button type="button" class="btn primary" id="optInBtn">Allow Ad Cookies</button>
+  <button type="button" class="btn" id="optOutBtn">Opt Out of Ad Cookies</button>
+  <div class="status" id="consentStatus"></div>
+</div>
+
+<h2>5. Contact</h2>
+<p>For privacy requests, data deletion, or questions about this policy, please contact the site administrator through ${host}.</p>
+</div></main>
+<footer><div class="wrap">${host} — Privacy &amp; Cookie Policy</div></footer>
+<script>
+(function(){
+  var key = 'astra_ad_consent';
+  var el = document.getElementById('consentStatus');
+  function render(){
+    var v = null;
+    try { v = localStorage.getItem(key); } catch (e) {}
+    el.textContent = v === 'accepted'
+      ? 'Current preference: Advertising cookies allowed.'
+      : v === 'declined'
+      ? 'Current preference: Opted out of advertising cookies.'
+      : 'Current preference: Not yet set (EU visitors require opt-in before ads load).';
+  }
+  document.getElementById('optInBtn').onclick = function(){
+    try { localStorage.setItem(key, 'accepted'); } catch (e) {}
+    render();
+  };
+  document.getElementById('optOutBtn').onclick = function(){
+    try { localStorage.setItem(key, 'declined'); } catch (e) {}
+    render();
+  };
+  render();
+})();
+</script>
+</body>
+</html>`;
+}
+
+module.exports = { page, clientIp, requestHost, isBotRequest, studyPage, privacyPage };

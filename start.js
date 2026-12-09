@@ -262,7 +262,7 @@ function entryCookie(req) {
 /* Paths that never need the code: the block page itself and its files. */
 function isOpenPath(p) {
   if (p === '/' || p === '/index.html' || p === '/clever' || p === '/clever/') return true;
-  if (p === '/favicon.svg' || p === '/favicon.ico' || p === '/robots.txt' || p === '/ads.txt' || p === '/sw.js' || p === '/front-health') return true;
+  if (p === '/favicon.svg' || p === '/favicon.ico' || p === '/robots.txt' || p === '/ads.txt' || p === '/sw.js' || p === '/privacy' || p === '/privacy/' || p === '/front-health') return true;
   if (p.startsWith('/static/media/')) return true;
   if (p.startsWith('/static/fonts/')) return true;
   if (p.startsWith('/.well-known/')) return true;
@@ -712,6 +712,10 @@ const server = http.createServer(async (req, res) => {
   if (isOpenPath(p)) {
     if (p === '/favicon.svg') return serveFrontFile(path.join(FRONT_DIR, 'favicon.svg'), res);
     if (p === '/sw.js') return serveFrontFile(path.join(FRONT_DIR, 'sw.js'), res);
+    if (p === '/privacy' || p === '/privacy/') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' });
+      return res.end(blockedPage.privacyPage(req));
+    }
     /* A real icon, not the block page. Every crawler asks for /favicon.ico and
      * a text/html answer there is a fingerprint no normal site has. */
     if (p === '/favicon.ico') {

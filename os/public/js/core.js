@@ -302,16 +302,47 @@ form.onsubmit = async (e) => {
   go.classList.remove("busy");
   go.disabled = false;
 };
+function initAdConsent(loadFn) {
+  const key = "astra_ad_consent";
+  let choice = null;
+  try { choice = localStorage.getItem(key); } catch {}
+  if (choice === "declined") return;
+  let tz = "";
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch {}
+  const isEu = /^(Europe\/|Atlantic\/(Reykjavik|Canary|Faroe|Madeira|Azores)$)/.test(tz);
+  if (choice === "accepted" || !isEu) loadFn();
+  if (choice || document.getElementById("astraConsentBar")) return;
+  const bar = document.createElement("div");
+  bar.id = "astraConsentBar";
+  bar.style.cssText = "position:fixed;left:16px;right:16px;bottom:16px;max-width:520px;margin:0 auto;z-index:99999;background:rgba(18,18,24,.96);color:#f2f2f5;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.45)";
+  bar.innerHTML = '<span>We use cookies &amp; ad partners (Monetag) to keep free access running. <a href="/privacy" target="_blank" style="color:#93c5fd;text-decoration:underline">Privacy Policy</a></span>' +
+    '<div style="display:flex;gap:8px;flex-shrink:0">' +
+    '<button type="button" data-c="declined" style="background:transparent;color:#cbd5e1;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit">Decline</button>' +
+    '<button type="button" data-c="accepted" style="background:#fff;color:#09090b;border:0;border-radius:8px;padding:6px 12px;cursor:pointer;font:600 13px system-ui,sans-serif">Accept</button></div>';
+  bar.querySelectorAll("button").forEach((b) => {
+    b.onclick = () => {
+      const v = b.dataset.c;
+      try { localStorage.setItem(key, v); } catch {}
+      bar.remove();
+      if (v === "accepted") loadFn();
+    };
+  });
+  document.body.appendChild(bar);
+}
+
 async function enter(user, animate) {
   session.user = user;
-  if (!user?.adFree && !document.getElementById("astraMonetag")) {
-    const s = document.createElement("script");
-    s.id = "astraMonetag";
-    s.src = "https://quge5.com/88/tag.min.js";
-    s.dataset.zone = "322344";
-    s.async = true;
-    s.dataset.cfasync = "false";
-    document.head.appendChild(s);
+  if (!user?.adFree) {
+    initAdConsent(() => {
+      if (document.getElementById("astraMonetag")) return;
+      const s = document.createElement("script");
+      s.id = "astraMonetag";
+      s.src = "https://quge5.com/88/tag.min.js";
+      s.dataset.zone = "322344";
+      s.async = true;
+      s.dataset.cfasync = "false";
+      document.head.appendChild(s);
+    });
   }
   if (animate) await morph(form, { left: innerWidth / 2 - 85, top: innerHeight - 30, width: 170, height: 30 }, true);
   if (animate) form.style.visibility = "hidden";
