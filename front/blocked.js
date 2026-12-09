@@ -96,6 +96,10 @@ function page(opts) {
   const ip = esc(opts.ip || '\u2014');
   const pathName = esc(opts.path || '');
 
+  const apexHost = String(opts.host || '').replace(/^www\./i, '').toLowerCase();
+  const revHeadTag = (apexHost === 'classnotes.space' || apexHost === 'syllabusdesk.space')
+    ? `\n<script src="//js.rev.iq/${apexHost}" defer></script>`
+    : '';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -104,7 +108,7 @@ function page(opts) {
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>Content Blocked by Linewize</title>
 <link rel="shortcut icon" href="/favicon.svg">
-<link rel="apple-touch-icon" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/favicon.svg">${revHeadTag}
 <style>${styles()}</style>
 </head>
 <body>
