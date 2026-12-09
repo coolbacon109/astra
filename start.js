@@ -671,14 +671,27 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(401, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(JSON.stringify({ ok: false }));
       }
-      // Accepted, and worthless. No ticket is minted, no session is opened.
-      gate.logHit(req, master ? 'decoy-master' : 'decoy-account', account || given.slice(0, 16));
-      res.writeHead(200, {
-        'content-type': 'application/json; charset=utf-8',
-        'cache-control': 'no-store',
-        'set-cookie': entryCookie(req)
+      const minted = gate.mint(req, master ? 'master' : 'acct:' + account);
+      gate.logHit(req, master ? 'entry-master' : 'entry-account', account || 'master');
+      const cookies = [gate.cookieHeader(req, minted.token), gate.clearLegacyCookieHeader()];
+      if (!account) {
+        res.writeHead(200, {
+          'content-type': 'application/json; charset=utf-8',
+          'cache-control': 'no-store',
+          'set-cookie': cookies
+        });
+        return res.end(JSON.stringify({ ok: true, next: destination }));
+      }
+      loginSession(account, code).then((sessionCookie) => {
+        if (sessionCookie) cookies.push(cleanSessionCookie(sessionCookie));
+        res.writeHead(200, {
+          'content-type': 'application/json; charset=utf-8',
+          'cache-control': 'no-store',
+          'set-cookie': cookies
+        });
+        res.end(JSON.stringify({ ok: true, next: destination }));
       });
-      return res.end(JSON.stringify({ ok: true, next: destination }));
+      return;
     });
     return;
   }
