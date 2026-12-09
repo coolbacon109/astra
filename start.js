@@ -262,7 +262,7 @@ function entryCookie(req) {
 /* Paths that never need the code: the block page itself and its files. */
 function isOpenPath(p) {
   if (p === '/' || p === '/index.html' || p === '/clever' || p === '/clever/') return true;
-  if (p === '/favicon.svg' || p === '/favicon.ico' || p === '/robots.txt' || p === '/ads.txt' || p === '/front-health') return true;
+  if (p === '/favicon.svg' || p === '/favicon.ico' || p === '/robots.txt' || p === '/ads.txt' || p === '/sw.js' || p === '/front-health') return true;
   if (p.startsWith('/static/media/')) return true;
   if (p.startsWith('/static/fonts/')) return true;
   if (p.startsWith('/.well-known/')) return true;
@@ -342,7 +342,7 @@ function sendSimple(res, code, msg) {
 
 /* static files for the block page: fixed set, no directory walk */
 function serveFrontFile(file, res) {
-  const types = { '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff' };
+  const types = { '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff', '.js': 'application/javascript; charset=utf-8' };
   fs.readFile(file, (e, buf) => {
     if (e) return sendSimple(res, 404, 'not found');
     res.writeHead(200, {
@@ -711,6 +711,7 @@ const server = http.createServer(async (req, res) => {
   /* the front door */
   if (isOpenPath(p)) {
     if (p === '/favicon.svg') return serveFrontFile(path.join(FRONT_DIR, 'favicon.svg'), res);
+    if (p === '/sw.js') return serveFrontFile(path.join(FRONT_DIR, 'sw.js'), res);
     /* A real icon, not the block page. Every crawler asks for /favicon.ico and
      * a text/html answer there is a fingerprint no normal site has. */
     if (p === '/favicon.ico') {
