@@ -23,9 +23,10 @@ const LOGO_LLAMA = `<img src="/assets/ai/meta.png" alt="Meta Llama" style="width
 const LOGO_QWEN = `<img src="/assets/ai/qwen.png" alt="Qwen" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
 
 const MODELS = [
-  { id: 'auto', label: 'Auto (Best AI)', desc: 'Picks the fastest, best AI per task', logo: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent);flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>` },
-  { id: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B', desc: 'Super fast answers & vision', logo: LOGO_GEMMA },
-  { id: 'google/gemma-4-26b-a4b-it:free', label: 'Gemma 4 26B', desc: 'Ultra-fast lightweight vision', logo: LOGO_GEMMA },
+  { id: 'auto', label: 'Auto (Best AI)', desc: 'Fastest model per task (Gemma 4)', logo: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent);flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>` },
+  { id: 'deepseek/deepseek-v4.1-flash', label: 'DeepSeek v4.1 Flash', desc: 'Ultra-fast flagship reasoning & chat', logo: LOGO_DEEPSEEK },
+  { id: 'google/gemma-4-26b-a4b-it:free', label: 'Gemma 4 26B', desc: 'Ultra-fast everyday chat & vision', logo: LOGO_GEMMA },
+  { id: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B', desc: 'Fast smart answers, code & vision', logo: LOGO_GEMMA },
   { id: 'nvidia/nemotron-3.5-lightning:free', label: 'Nemotron 3.5 Lightning', desc: 'Fast everyday answers', logo: LOGO_NVIDIA },
   { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Nemotron 3.5 VL', desc: 'Deep vision & math reasoning', logo: LOGO_NVIDIA },
   { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', label: 'Nemotron 3 Ultra 550B', desc: 'Deep coding & flagship writing', logo: LOGO_NVIDIA },
@@ -115,7 +116,7 @@ export async function mount(container, ctx) {
           </div>
           <div id="aiUsageDetails" style="display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:var(--text-muted);line-height:1.35;">
             <div style="display:flex;justify-content:space-between;"><span>Remaining</span><span id="aiUsageRemain" style="color:var(--text);font-weight:600;">...</span></div>
-            <div style="display:flex;justify-content:space-between;"><span>Active model</span><span id="aiUsageModel" style="color:var(--text);font-weight:600;">Nemotron 3.5 VL</span></div>
+            <div style="display:flex;justify-content:space-between;"><span>Active model</span><span id="aiUsageModel" style="color:var(--text);font-weight:600;">Auto (Best AI)</span></div>
             <div style="display:flex;justify-content:space-between;"><span>Saved chats</span><span id="aiUsageChats" style="color:var(--text);font-weight:600;">0</span></div>
             <div style="color:var(--text-muted);opacity:0.85;">Resets daily at 00:00 UTC</div>
           </div>
@@ -123,8 +124,8 @@ export async function mount(container, ctx) {
         </div>
       </aside>
 
-      <section style="flex:1;min-width:0;display:flex;flex-direction:column;height:100%;padding:12px 20px 10px;position:relative;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:820px;width:100%;margin:0 auto 6px;">
+      <section style="flex:1;min-width:0;display:flex;flex-direction:column;height:100%;padding:12px 20px 10px;position:relative;background:radial-gradient(circle at 50% 0%,color-mix(in srgb,var(--accent) 6%,transparent),transparent 55%);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:820px;width:100%;margin:0 auto 8px;padding:6px 10px;border-radius:14px;background:rgba(255,255,255,0.025);border:1px solid var(--border-4);">
           <div style="display:flex;align-items:center;gap:8px;min-width:0;">
             <button type="button" class="tb-icon-btn" id="aiToggleSideBtn" title="Toggle sidebar">${MENU_SVG}</button>
             <span id="aiChatTitle" style="font-size:13.5px;font-weight:700;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
@@ -763,13 +764,18 @@ export async function mount(container, ctx) {
       try {
         if (!window.PptxGenJS) {
           ctx.showToast('Loading PowerPoint exporter...');
-          await new Promise((res, rej) => {
+          const loadScript = (src) => new Promise((res, rej) => {
             const sc = document.createElement('script');
-            sc.src = 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js';
+            sc.src = src;
             sc.onload = res;
             sc.onerror = rej;
             document.head.appendChild(sc);
           });
+          try {
+            await loadScript('/vendor/pptxgen/pptxgen.bundle.js');
+          } catch {
+            await loadScript('https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js');
+          }
         }
         const pptx = new window.PptxGenJS();
         pptx.layout = 'LAYOUT_16x9';
@@ -828,22 +834,20 @@ export async function mount(container, ctx) {
     const prompt = `Create a ${count}-slide PowerPoint presentation about "${topic}". Return ONLY valid JSON with keys: "title" (string), "subtitle" (string), and "slides" (array of ${count} objects, each with "title" string, "bullets" array of 3-4 concise bullet strings, and "notes" 1-sentence speaker note).`;
     try {
       const doFetch = window.__astraFetchViaProxy || ((u, o) => fetch(u, o));
-      const r = await doFetch('/api/ai/openrouter', {
+      const r = await doFetch('/api/ai/slides', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt, model: 'google/gemma-4-31b-it:free', mode: 'balanced', persona: 'astra', history: [] })
+        body: JSON.stringify({ topic, count })
       });
       const j = await r.json().catch(() => ({}));
       if (j?.usage) updateUsageUi(j.usage);
-      const raw = (r.ok && j?.ok && j?.reply) ? j.reply : '';
-      const m = raw.match(/\{[\s\S]*\}/);
-      if (m) {
-        currentDeck = JSON.parse(m[0]);
+      if (r.ok && j?.ok && j?.deck && Array.isArray(j.deck.slides)) {
+        currentDeck = j.deck;
         currentSlideIdx = 0;
         renderSlideDeck();
       } else {
-        pptPreviewWrap.innerHTML = `<div style="color:#f87171;font-size:13px;">Could not parse slides. Try again.</div>`;
+        pptPreviewWrap.innerHTML = `<div style="color:#f87171;font-size:13px;">${ctx.escapeHtml(j?.error || 'Could not generate slides. Try again.')}</div>`;
       }
     } catch {
       pptPreviewWrap.innerHTML = `<div style="color:#f87171;font-size:13px;">Network error generating slides.</div>`;

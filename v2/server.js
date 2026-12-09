@@ -5282,6 +5282,16 @@ const server = http.createServer(async (req, res) => {
    * that changed between majors, and those two are its worst case. The wasm is
    * a single file, so it is served with an explicit content type rather than
    * through the generic static helper. */
+  if (pathname === '/vendor/pptxgen/pptxgen.bundle.js') {
+    const pptxFile = path.join(ROOT_DIR, 'node_modules', 'pptxgenjs', 'dist', 'pptxgen.bundle.js');
+    if (fs.existsSync(pptxFile)) {
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=86400' });
+      return fs.createReadStream(pptxFile).pipe(res);
+    }
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Not found');
+  }
+
   if (pathname.startsWith('/scram3/')) {
     const scram3Dir = path.join(ROOT_DIR, 'vendor', 'scram3');
     const extra = /\.wasm$/.test(pathname)
@@ -6590,6 +6600,41 @@ const server = http.createServer(async (req, res) => {
 
       return streamFromUpstream(resolved.url);
     } catch (e) {
+      const q = `${meta.title || ''} ${meta.artist || ''}`.trim();
+      if (q) {
+        try {
+          let backupUrl = '';
+          const ar = await fetch(`https://api.audius.co/v1/tracks/search?app_name=Astra&query=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(4500) }).catch(() => null);
+          const aj = ar?.ok ? await ar.json().catch(() => null) : null;
+          const auHit = (aj?.data || []).find((x) => x && x.id);
+          if (auHit) backupUrl = `https://api.audius.co/v1/tracks/${encodeURIComponent(auHit.id)}/stream?app_name=Astra`;
+          if (!backupUrl) {
+            const ir = await fetch(`https://itunes.apple.com/search?media=music&entity=song&limit=5&term=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(4500) }).catch(() => null);
+            const ij = ir?.ok ? await ir.json().catch(() => null) : null;
+            const itHit = (ij?.results || []).find((x) => x && x.previewUrl);
+            if (itHit) backupUrl = itHit.previewUrl;
+          }
+          if (backupUrl) {
+            const hdrs = { 'User-Agent': 'Astra/2' };
+            if (req.headers.range) hdrs.Range = String(req.headers.range);
+            const up = await fetch(backupUrl, { headers: hdrs, redirect: 'follow', signal: AbortSignal.timeout(15000) });
+            if (up.ok || up.status === 206) {
+              const outHdrs = { 'Cache-Control': 'private, max-age=300', 'Accept-Ranges': up.headers.get('accept-ranges') || 'bytes' };
+              for (const k of ['content-type', 'content-length', 'content-range']) {
+                const v = up.headers.get(k);
+                if (v) outHdrs[k] = v;
+              }
+              res.writeHead(up.status, outHdrs);
+              if (!up.body) return res.end();
+              const { Readable } = require('stream');
+              const ns = Readable.fromWeb(up.body);
+              req.on('close', () => { try { ns.destroy(); } catch {} });
+              ns.on('error', () => { try { res.destroy(); } catch {} });
+              return ns.pipe(res);
+            }
+          }
+        } catch {}
+      }
       return sendJson(res, 502, { ok: false, error: e.message || 'Failed to resolve audio stream' });
     }
   }
@@ -8832,6 +8877,7 @@ const server = http.createServer(async (req, res) => {
       const requestedModel = String(body.model || serverConfig.openrouterModel || 'auto').trim();
       const MODEL_LABELS = {
         'auto': 'Auto (Best AI)',
+        'deepseek/deepseek-v4.1-flash': 'DeepSeek v4.1 Flash',
         'google/gemma-4-31b-it:free': 'Gemma 4 31B',
         'google/gemma-4-26b-a4b-it:free': 'Gemma 4 26B',
         'nvidia/nemotron-3.5-lightning:free': 'Nemotron 3.5 Lightning',
@@ -8849,15 +8895,15 @@ const server = http.createServer(async (req, res) => {
       const mode = String(body.mode || 'balanced').trim();
 
       const pickAutoModel = () => {
-        if (rawImg) return 'nvidia/nemotron-3.5-super-vl:free';
+        if (rawImg) return 'google/gemma-4-31b-it:free';
         if (mode === 'code' || /\b(code|bug|debug|function|script|html|css|js|javascript|typescript|python|java|c\+\+|sql|regex|api|error|stack ?trace)\b/i.test(prompt)) {
-          return 'nvidia/nemotron-3-ultra-550b-a55b:free';
+          return 'google/gemma-4-31b-it:free';
         }
         if (mode === 'step-by-step' || /\b(solve|equation|integral|derivative|algebra|calculus|geometry|proof|step by step|calculate)\b/i.test(prompt)) {
-          return 'nvidia/nemotron-3.5-super-vl:free';
+          return 'google/gemma-4-31b-it:free';
         }
-        if (prompt.length <= 120) return 'nvidia/nemotron-3.5-lightning:free';
-        return 'nvidia/nemotron-3.5-super-vl:free';
+        if (prompt.length <= 160) return 'google/gemma-4-26b-a4b-it:free';
+        return 'google/gemma-4-31b-it:free';
       };
 
       const model = requestedModel === 'auto' ? pickAutoModel() : requestedModel;
@@ -8968,7 +9014,7 @@ const server = http.createServer(async (req, res) => {
       };
 
       let usedModel = model;
-      let { upstream, data } = await callOpenRouter(model, modelChain, 20000);
+      let { upstream, data } = await callOpenRouter(model, modelChain, 14000);
       if (!hasUsableReply(upstream, data)) {
         const fallbacks = rawImg
           ? ['nvidia/nemotron-3.5-super-vl:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'openrouter/free']
@@ -9005,6 +9051,80 @@ const server = http.createServer(async (req, res) => {
       });
     } catch (err) {
       return sendJson(res, 502, { ok: false, error: err.message || 'OpenRouter request failed' });
+    }
+  }
+
+  if (pathname === '/api/ai/slides' && req.method === 'POST') {
+    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
+    try {
+      const body = await readJsonBody(req, 64 * 1024);
+      const topic = String(body.topic || '').trim().slice(0, 240);
+      const count = Math.max(3, Math.min(15, Number(body.count || 8) || 8));
+      if (!topic) return sendJson(res, 400, { ok: false, error: 'Enter a presentation topic first.' });
+      const keys = [
+        process.env.OPENROUTER_API_KEYS || '',
+        serverConfig.openrouterApiKeys || '',
+        process.env.OPENROUTER_API_KEY || '',
+        serverConfig.openrouterApiKey || ''
+      ].join(',').split(/[\s,]+/).map((s) => s.trim()).filter(Boolean);
+      const uniqueKeys = [...new Set(keys)];
+      if (!uniqueKeys.length) return sendJson(res, 400, { ok: false, error: 'No OpenRouter API key configured.' });
+
+      const sys = 'You are a presentation designer. Reply with ONLY valid JSON (no markdown fences, no commentary): {"title":string,"subtitle":string,"slides":[{"title":string,"bullets":[string],"notes":string}]}.';
+      const userMsg = `Create a ${count}-slide PowerPoint presentation about "${topic}". Each slide needs a clear "title", 3-4 concise "bullets", and a 1-sentence "notes" speaker note.`;
+      const models = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'nvidia/nemotron-3.5-lightning:free', 'openrouter/free'];
+      let deck = null;
+      let lastErr = 'Could not generate slides right now.';
+      for (const key of uniqueKeys) {
+        const up = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${key}`,
+            'HTTP-Referer': 'https://astra.local',
+            'X-Title': 'Astra'
+          },
+          body: JSON.stringify({
+            model: models[0],
+            models,
+            max_tokens: 3000,
+            temperature: 0.3,
+            reasoning: { effort: 'low', exclude: true },
+            messages: [{ role: 'system', content: sys }, { role: 'user', content: userMsg }]
+          }),
+          signal: AbortSignal.timeout(20000)
+        }).catch(() => null);
+        const j = up ? await up.json().catch(() => null) : null;
+        if (!up || !up.ok || !j || j.error) {
+          lastErr = j?.error?.message || lastErr;
+          continue;
+        }
+        const raw = String(j?.choices?.[0]?.message?.content || '').trim();
+        const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+        const m = cleaned.match(/\{[\s\S]*\}/);
+        if (m) {
+          try {
+            const parsed = JSON.parse(m[0].replace(/,\s*([}\]])/g, '$1'));
+            if (parsed && Array.isArray(parsed.slides) && parsed.slides.length) {
+              deck = {
+                title: String(parsed.title || topic),
+                subtitle: String(parsed.subtitle || ''),
+                slides: parsed.slides.map((s) => ({
+                  title: String(s?.title || 'Slide'),
+                  bullets: Array.isArray(s?.bullets) ? s.bullets.map(String) : [],
+                  notes: String(s?.notes || '')
+                }))
+              };
+              break;
+            }
+          } catch {}
+        }
+      }
+      if (!deck) return sendJson(res, 502, { ok: false, error: lastErr });
+      const usage = recordAiUsageForUser(sessionUser);
+      return sendJson(res, 200, { ok: true, deck, usage });
+    } catch (e) {
+      return sendJson(res, 500, { ok: false, error: e.message || 'Slide generation failed' });
     }
   }
 

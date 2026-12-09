@@ -221,20 +221,6 @@ audioEl.addEventListener('ended', () => {
 audioEl.addEventListener('error', async () => {
   if (!currentTrack || playbackStatus === 'stopped') return;
   const track = currentTrack;
-  if (!track._retriedSc && (track.title || track.artist)) {
-    track._retriedSc = true;
-    playbackStatus = 'loading';
-    const params = new URLSearchParams({
-      title: track.title || '',
-      artist: track.artist || '',
-      force: '1',
-      prefer: 'sc'
-    });
-    audioEl.src = `/api/music/audio/${encodeURIComponent(track.id)}?${params.toString()}`;
-    audioEl.play().catch(() => {});
-    emit();
-    return;
-  }
   if (!track._retriedBackup && (track.title || track.artist)) {
     track._retriedBackup = true;
     playbackStatus = 'loading';
