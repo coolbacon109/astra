@@ -699,15 +699,6 @@ const server = http.createServer(async (req, res) => {
   /* Everything past the block page needs the gate cookie. A typed /h, a
    * script, a stale service worker and an API call all get the same blocked
    * notice until the code has been entered in this browser. */
-  if (p === '/ads.txt') {
-    const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().split(':')[0].replace(/^www\./i, '').toLowerCase();
-    const targetDomain = (reqHost === 'syllabusdesk.space' || reqHost.endsWith('.syllabusdesk.space'))
-      ? 'syllabusdesk.space'
-      : 'classnotes.space';
-    res.writeHead(302, { Location: `https://rev.iq/${targetDomain}/ads.txt`, 'Cache-Control': 'no-store' });
-    return res.end();
-  }
-
   const isOsPartnerPath = isOsHost(req) && (
     p === '/astra-transport2.mjs' ||
     p.startsWith('/libcurl2/') ||

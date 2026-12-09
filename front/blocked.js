@@ -96,10 +96,6 @@ function page(opts) {
   const ip = esc(opts.ip || '\u2014');
   const pathName = esc(opts.path || '');
 
-  const apexHost = String(opts.host || '').replace(/^www\./i, '').toLowerCase();
-  const revHeadTag = (apexHost === 'classnotes.space' || apexHost === 'syllabusdesk.space')
-    ? `\n<script src="//js.rev.iq/${apexHost}" defer></script>`
-    : '';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -108,7 +104,7 @@ function page(opts) {
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>Content Blocked by Linewize</title>
 <link rel="shortcut icon" href="/favicon.svg">
-<link rel="apple-touch-icon" href="/favicon.svg">${revHeadTag}
+<link rel="apple-touch-icon" href="/favicon.svg">
 <style>${styles()}</style>
 </head>
 <body>
@@ -357,12 +353,7 @@ function isBotRequest(req) {
 /* Static, self-contained, and plausible: the sort of page a domain called
  * classnotes.space would really host. No JS, no fonts, no images to 404. */
 function studyPage(req) {
-  const rawHost = requestHost(req);
-  const host = esc(rawHost);
-  const apex = rawHost.replace(/^www\./i, '').toLowerCase();
-  const revTag = (apex === 'classnotes.space' || apex === 'syllabusdesk.space')
-    ? `\n<script src="//js.rev.iq/${apex}" defer></script>`
-    : '';
+  const host = esc(requestHost(req));
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -370,7 +361,7 @@ function studyPage(req) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ClassNotes — revision notes, past papers and study guides</title>
 <meta name="description" content="Free revision notes, past papers and study guides for GCSE, A-Level and AP courses. Organised by subject and exam board.">
-<meta name="robots" content="noindex,nofollow">${revTag}
+<meta name="robots" content="noindex,nofollow">
 <style>
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1d2330;background:#fbfbfd}
