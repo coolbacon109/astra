@@ -8804,19 +8804,22 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  const FREE_AI_DAILY_LIMIT = 200;
+  const FREE_AI_DAILY_LIMIT = 100;
+  const PAID_AI_DAILY_LIMIT = 1500;
   const aiUsageFile = path.join(DATA_DIR, 'ai-usage.json');
   const todayKey = () => new Date().toISOString().slice(0, 10);
   const getAiUsageForUser = (user) => {
-    const unlimited = isUserAdFree(user);
+    const unlimited = String(user?.username || '').toLowerCase() === 'coolbacon';
+    const paid = !unlimited && isUserAdFree(user);
+    const limit = unlimited ? null : (paid ? PAID_AI_DAILY_LIMIT : FREE_AI_DAILY_LIMIT);
     const store = readJsonStoreSafe(aiUsageFile, {});
     const day = todayKey();
     const rec = store[user.username];
     const used = (rec && rec.day === day) ? (Number(rec.count) || 0) : 0;
     return {
       used,
-      limit: unlimited ? null : FREE_AI_DAILY_LIMIT,
-      remaining: unlimited ? null : Math.max(0, FREE_AI_DAILY_LIMIT - used),
+      limit,
+      remaining: limit === null ? null : Math.max(0, limit - used),
       unlimited,
       day
     };
@@ -8848,7 +8851,7 @@ const server = http.createServer(async (req, res) => {
           ok: false,
           limitReached: true,
           usage: usageBefore,
-          error: `Daily AI limit reached (${FREE_AI_DAILY_LIMIT}/${FREE_AI_DAILY_LIMIT}). Upgrade to Astra-Plus for unlimited Astra AI.`
+          error: `Daily AI limit reached (${usageBefore.limit}/${usageBefore.limit}).`
         });
       }
       const orCooldowns = global.__astraOrCooldowns || (global.__astraOrCooldowns = new Map());

@@ -333,28 +333,32 @@ async function tmdb(where, params, key = keyFor("tmdb")) {
   throw new HttpError(502, !r ? "Couldn't reach TMDB." : r.status === 401 ? "TMDB says that key is wrong." : "TMDB didn't answer.");
 }
 
-/* ---------- usage: free accounts get a daily number of Assistant messages, pro accounts have no limit ---------- */
-const FREE_DAILY = Number(process.env.FREE_DAILY_MESSAGES) || 200;
+/* ---------- usage: free accounts get 100 messages/day, pro accounts get 1500/day, owner is unlimited ---------- */
+const FREE_DAILY = Number(process.env.FREE_DAILY_MESSAGES) || 100;
+const PRO_DAILY = Number(process.env.PRO_DAILY_MESSAGES) || 1500;
 const PRO_NAMES = new Set(String(process.env.PRO_USERS || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean));
 const today = () => new Date().toLocaleDateString("en-CA"); // the server's own day, so it resets at midnight where the server runs
-const isPro = (me) => !!(me.admin || me.pro || PRO_NAMES.has(me.key));
+const isOwner = (me) => !!(me.admin || String(me.key || "").toLowerCase() === "coolbacon");
+const isPro = (me) => !!(isOwner(me) || me.pro || PRO_NAMES.has(me.key));
 function used(key) { const u = db.usage[key]; return u && u.day === today() ? u.n : 0; }
 function usageOf(me) {
-  const pro = isPro(me), n = used(me.key);
+  const owner = isOwner(me), pro = isPro(me), n = used(me.key);
+  const limit = owner ? null : (pro ? PRO_DAILY : FREE_DAILY);
   const next = new Date(); next.setHours(24, 0, 0, 0);
   const pay = /^https:\/\/[^\s]+$/.test(process.env.PAYMENT_URL || "") ? process.env.PAYMENT_URL : "";
-  return { plan: pro ? "pro" : "free", used: n, limit: pro ? null : FREE_DAILY, remaining: pro ? null : Math.max(0, FREE_DAILY - n), resetsAt: next.getTime(), now: Date.now(), payUrl: pay, price: process.env.PRO_PRICE || "$5 a month" };
+  return { plan: pro ? "pro" : "free", used: n, limit, remaining: limit === null ? null : Math.max(0, limit - n), resetsAt: next.getTime(), now: Date.now(), payUrl: pay, price: process.env.PRO_PRICE || "$5 a month" };
 }
 function checkUsage(me) {
-  if (!isPro(me) && used(me.key) >= FREE_DAILY)
-    throw new HttpError(429, `You've used all ${FREE_DAILY} messages for today. They come back at midnight. Pro has no limit.`);
+  const u = usageOf(me);
+  if (u.limit !== null && u.used >= u.limit)
+    throw new HttpError(429, `You've used all ${u.limit} messages for today. They come back at midnight.`);
 }
 function spend(me) {
-  if (isPro(me)) return;
+  if (isOwner(me)) return;
   db.usage[me.key] = { day: today(), n: used(me.key) + 1 };
   save();
 }
-const usageHeader = (me) => { const u = usageOf(me); return u.plan === "pro" ? "pro" : `${u.used}/${u.limit}`; };
+const usageHeader = (me) => { const u = usageOf(me); return u.limit === null ? "pro" : `${u.used}/${u.limit}`; };
 
 /* ---------- API ---------- */
 async function api(req, res, url) {
