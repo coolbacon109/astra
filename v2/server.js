@@ -6865,7 +6865,7 @@ const server = http.createServer(async (req, res) => {
       if (isPrivateIp(target.hostname) || /^(localhost|.*\.local)$/i.test(target.hostname)) {
         throw Object.assign(new Error('blocked host'), { code: 403 });
       }
-      const addrs = await dns.promises.lookup(target.hostname, { all: true }).catch(() => []);
+      const addrs = await require('dns').promises.lookup(target.hostname, { all: true }).catch(() => []);
       if (!addrs.length || addrs.some((a) => isPrivateIp(a.address))) {
         throw Object.assign(new Error('blocked host'), { code: 403 });
       }
