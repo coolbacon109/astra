@@ -6153,6 +6153,7 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 400, { ok: false, error: 'password min 3 chars for new user' });
         }
         const nextCreds = pw.length >= 3 ? hashPassword(pw) : { salt: existing.salt, hash: existing.hash };
+        const nextAdFree = typeof body.adFree === 'boolean' ? body.adFree : (existing ? !!existing.adFree : false);
         authStore.users[uname] = {
           username: uname,
           displayName: String(body.displayName || existing?.displayName || uname),
@@ -6160,12 +6161,22 @@ const server = http.createServer(async (req, res) => {
           salt: nextCreds.salt,
           hash: nextCreds.hash,
           ...(existing && Array.isArray(existing.extraHashes) ? { extraHashes: existing.extraHashes } : {}),
+          adFree: nextAdFree,
+          ...(existing && existing.adFreeUntil ? { adFreeUntil: existing.adFreeUntil } : {}),
           customPasswordSet: true,
           tourNeverShowAgain: existing ? !!existing.tourNeverShowAgain : false,
           tourCompleted: existing ? !!existing.tourCompleted : false
         };
         saveAuthStore();
-        return sendJson(res, 200, { ok: true });
+        return sendJson(res, 200, {
+          ok: true,
+          user: {
+            username: uname,
+            displayName: authStore.users[uname].displayName,
+            role: authStore.users[uname].role,
+            adFree: isUserAdFree(authStore.users[uname])
+          }
+        });
       } catch {
         return sendJson(res, 400, { ok: false, error: 'invalid user payload' });
       }

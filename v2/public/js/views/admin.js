@@ -66,12 +66,40 @@ export async function mount(container, ctx) {
       </div>
 
       <div class="surface-card">
+        <strong style="font-size:15px;color:var(--bright-text);">Create / Generate User &amp; Password</strong>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:8px;">
+          <input class="field-input" id="admNewUserInput" placeholder="Username (e.g. alex)" />
+          <input class="field-input" id="admNewDisplayInput" placeholder="Display Name (optional)" />
+          <input class="field-input" id="admNewPassInput" placeholder="Password (min 3 chars)" style="font-family:var(--font-mono);" />
+          <select class="field-input" id="admNewRoleSelect">
+            <option value="user" selected>user</option>
+            <option value="admin">admin</option>
+          </select>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text-secondary);">
+            <input type="checkbox" id="admNewAdFreeChk" style="accent-color:var(--accent);" />
+            <span>Ad-Free VIP</span>
+          </label>
+          <button type="button" class="btn" id="admGenUserBtn">Random User</button>
+          <button type="button" class="btn" id="admGenPassBtn">Generate Password</button>
+          <button type="button" class="btn" id="admCopyCredsBtn">Copy</button>
+          <button type="button" class="btn btn-accent" id="admCreateUserBtn">Save User to Server</button>
+        </div>
+        <div id="admGenResult" style="margin-top:8px;font-size:12px;color:var(--text-muted);font-family:var(--font-mono);"></div>
+      </div>
+
+      <div class="surface-card">
         <strong style="font-size:15px;color:var(--bright-text);">Users (${users.length}) &amp; Ad-Free VIP Access</strong>
         <div style="display:flex;flex-direction:column;gap:6px;">
           ${users.map((u) => `
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;border-radius:8px;background:var(--bg-base);">
               <span><strong>${ctx.escapeHtml(u.displayName)}</strong> <span style="color:var(--text-muted);">@${ctx.escapeHtml(u.username)} &bull; ${ctx.escapeHtml(u.role)}</span></span>
-              <button type="button" class="btn ${u.adFree ? 'btn-accent' : ''}" data-toggle-adfree="${ctx.escapeHtml(u.username)}" data-cur-adfree="${u.adFree ? '1' : '0'}" style="height:26px;padding:0 10px;font-size:11.5px;">${u.adFree ? 'Ad-Free ✓' : 'Free (Ads)'}</button>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn ${u.adFree ? 'btn-accent' : ''}" data-toggle-adfree="${ctx.escapeHtml(u.username)}" data-cur-adfree="${u.adFree ? '1' : '0'}" style="height:26px;padding:0 10px;font-size:11.5px;">${u.adFree ? 'Ad-Free ✓' : 'Free (Ads)'}</button>
+                <button type="button" class="btn" data-reset-pass="${ctx.escapeHtml(u.username)}" style="height:26px;padding:0 10px;font-size:11.5px;">New Pass</button>
+                ${u.username !== 'coolbacon' ? `<button type="button" class="btn" data-del-user="${ctx.escapeHtml(u.username)}" style="height:26px;padding:0 10px;font-size:11.5px;">Delete</button>` : ''}
+              </div>
             </div>
           `).join('')}
         </div>
@@ -127,6 +155,92 @@ export async function mount(container, ctx) {
       ctx.showToast('Saved Ad Slots!');
     }
   };
+
+  const genToken = (len = 10) => {
+    const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
+    const arr = new Uint8Array(len);
+    crypto.getRandomValues(arr);
+    return Array.from(arr, (b) => chars[b % chars.length]).join('');
+  };
+  const genPassword = () => `${genToken(4)}-${genToken(4)}-${genToken(4)}`;
+  const copyText = (txt) => {
+    try { navigator.clipboard?.writeText(txt); } catch {}
+  };
+
+  container.querySelector('#admGenUserBtn').onclick = () => {
+    container.querySelector('#admNewUserInput').value = `user-${genToken(5)}`;
+  };
+  container.querySelector('#admGenPassBtn').onclick = () => {
+    container.querySelector('#admNewPassInput').value = genPassword();
+  };
+  container.querySelector('#admCopyCredsBtn').onclick = () => {
+    const u = container.querySelector('#admNewUserInput').value.trim();
+    const p = container.querySelector('#admNewPassInput').value.trim();
+    if (!u && !p) return ctx.showToast('Nothing to copy yet');
+    copyText(u && p ? `${u} : ${p}` : (u || p));
+    ctx.showToast('Copied credentials!');
+  };
+  container.querySelector('#admCreateUserBtn').onclick = async () => {
+    const username = container.querySelector('#admNewUserInput').value.trim();
+    const displayName = container.querySelector('#admNewDisplayInput').value.trim();
+    const password = container.querySelector('#admNewPassInput').value.trim();
+    const role = container.querySelector('#admNewRoleSelect').value;
+    const adFree = container.querySelector('#admNewAdFreeChk').checked;
+    if (!username) return ctx.showToast('Enter or generate a username');
+    if (password.length < 3) return ctx.showToast('Enter or generate a password (min 3 chars)');
+    const r = await fetch('/api/admin/users', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'upsert', username, displayName: displayName || username, password, role, adFree })
+    });
+    const j = await r.json();
+    if (r.ok && j.ok) {
+      copyText(`${j.user?.username || username} : ${password}`);
+      ctx.showToast(`Saved ${j.user?.username || username} to server & copied!`);
+      mount(container, ctx);
+    } else {
+      ctx.showToast(j.error || 'Failed to save user');
+    }
+  };
+
+  container.querySelectorAll('[data-reset-pass]').forEach((b) => {
+    b.onclick = async () => {
+      const username = b.dataset.resetPass;
+      const password = genPassword();
+      const r = await fetch('/api/admin/users', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'upsert', username, password })
+      });
+      const j = await r.json();
+      if (r.ok && j.ok) {
+        copyText(`${username} : ${password}`);
+        const resEl = container.querySelector('#admGenResult');
+        if (resEl) resEl.textContent = `New password for @${username}: ${password} (copied!)`;
+        ctx.showToast(`New password saved for ${username} & copied!`);
+      } else {
+        ctx.showToast(j.error || 'Failed to update password');
+      }
+    };
+  });
+
+  container.querySelectorAll('[data-del-user]').forEach((b) => {
+    b.onclick = async () => {
+      const username = b.dataset.delUser;
+      const r = await fetch('/api/admin/users', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', username })
+      });
+      const j = await r.json();
+      if (r.ok && j.ok) {
+        ctx.showToast(`Deleted ${username}`);
+        mount(container, ctx);
+      } else {
+        ctx.showToast(j.error || 'Failed to delete user');
+      }
+    };
+  });
 
   container.querySelectorAll('[data-toggle-adfree]').forEach((b) => {
     b.onclick = async () => {
