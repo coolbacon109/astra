@@ -260,11 +260,29 @@ export async function ensureScramjet3() {
 
     const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
     const wisp = `${proto}${location.host}/wisp/`;
-    const modUrl = proxyPrefs.transport === 'epoxy' ? '/epoxy3/index.mjs' : '/libcurl3/index.mjs';
-    const mod = await import(modUrl);
-    const Transport = mod.default || mod.LibcurlClient || mod.EpoxyClient;
-    const transport = new Transport({ wisp });
-    await transport.init();
+    const primaryUrl = proxyPrefs.transport === 'epoxy' ? '/epoxy3/index.mjs' : '/libcurl3/index.mjs';
+    const fallbackUrl = proxyPrefs.transport === 'epoxy' ? '/libcurl3/index.mjs' : '/epoxy3/index.mjs';
+    const initV3Transport = async (url) => {
+      const mod = await import(url);
+      const Transport = mod.default || mod.LibcurlClient || mod.EpoxyClient;
+      const tp = new Transport({ wisp });
+      for (let i = 0; i < 50; i++) {
+        try {
+          await tp.init();
+          return tp;
+        } catch (err) {
+          if (!/wasm not loaded/i.test(String(err?.message || err))) throw err;
+          await new Promise((r) => setTimeout(r, 100));
+        }
+      }
+      throw new Error('v3 transport wasm timeout');
+    };
+    let transport;
+    try {
+      transport = await initV3Transport(primaryUrl);
+    } catch {
+      transport = await initV3Transport(fallbackUrl);
+    }
 
     const codec = {
       encode: (u) => encodeURIComponent(String(u)),
@@ -693,6 +711,9 @@ export async function syncRobloxSession({ force = false, showToast = null } = {}
 export async function navigateFrameWithFallback(browserFrameEl, cleanUrl, options = {}) {
   const { forceReload = false, engineOverride = null, onStatus = () => {}, onLoaded = () => {} } = options;
   await ensureProxyRuntimeReady(browserFrameEl);
+  if (isTikTokUrl(cleanUrl) && !scramjet3) {
+    await ensureScramjet3().catch(() => null);
+  }
   syncIdentityToSw();
 
   const chosenEngine = resolveEngineForUrl(cleanUrl, engineOverride);

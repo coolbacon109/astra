@@ -568,7 +568,7 @@ export function openExternalUrl(rawInput, opts = {}) {
     if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(clean) && !clean.includes(' ')) {
       clean = 'https://' + clean;
     } else {
-      clean = `https://duckduckgo.com/?q=${encodeURIComponent(clean)}`;
+      clean = `https://www.bing.com/search?q=${encodeURIComponent(clean)}`;
     }
   }
 
@@ -652,7 +652,7 @@ export async function syncActiveTabView(forceReload = false) {
     const mod = await loadRouteModule('browse');
     currentViewCleanup = mod.mountBrowse({
       frame: browserFrame,
-      url: 'https://duckduckgo.com/',
+      url: 'https://www.bing.com/',
       forceReload: false,
       onTabMeta: (meta) => {
         if (meta.url) tab.url = meta.url;
@@ -780,7 +780,7 @@ async function openSplitTarget(raw) {
   }
   const cleanUrl = /^https?:\/\//i.test(target)
     ? target
-    : (target.includes('.') && !/\s/.test(target) ? `https://${target}` : `https://duckduckgo.com/?q=${encodeURIComponent(target)}`);
+    : (target.includes('.') && !/\s/.test(target) ? `https://${target}` : `https://www.bing.com/search?q=${encodeURIComponent(target)}`);
   if (splitUrlInput) splitUrlInput.value = cleanUrl;
   await ensureProxyRuntimeReady();
   splitFrame.src = buildProxyUrl(cleanUrl);
