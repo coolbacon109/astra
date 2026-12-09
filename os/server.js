@@ -258,7 +258,7 @@ function auth(req) {
    playlists and message counts stay per browser. To add a real system later (a code, a link, a login
    from another site), change this function and nothing else. Set OPEN_ACCESS=0 in .env to go back to
    requiring accounts. Unknown requests only get a guest if the IP hasn't made too many lately. */
-const OPEN_ACCESS = process.env.OPEN_ACCESS !== "0";
+const OPEN_ACCESS = process.env.OPEN_ACCESS === "1";
 function identify(req, res) {
   const me = auth(req);
   if (me || !OPEN_ACCESS) return me;
@@ -465,11 +465,50 @@ async function api(req, res, url) {
       return presence();
     }
 
-    const u = has(db.users, key) ? db.users[key] : null;
-    // Hash even for unknown names so timing doesn't reveal which accounts exist.
-    const hash = await scrypt(pass.slice(0, 128), u?.salt || "no-such-user", 64);
-    if (!u || !u.hash || !crypto.timingSafeEqual(hash, Buffer.from(u.hash, "hex")))
-      throw new HttpError(401, "Wrong username or password.");
+    let u = has(db.users, key) ? db.users[key] : null;
+    // Also verify against Astra v2's auth-store.json so all v2 accounts & passwords work seamlessly in AstraOS.
+    let v2Authed = false;
+    let v2Rec = null;
+    for (const p of [path.join(DATA_DIR, "..", "v2", "auth-store.json"), "/var/astra-data/v2/auth-store.json"]) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(p, "utf8").replace(/^\uFEFF/, ""));
+        if (parsed?.users && has(parsed.users, key)) { v2Rec = parsed.users[key]; break; }
+      } catch {}
+    }
+    if (v2Rec) {
+      const pairs = [
+        v2Rec.salt && v2Rec.hash ? { salt: v2Rec.salt, hash: v2Rec.hash } : null,
+        ...(Array.isArray(v2Rec.extraHashes) ? v2Rec.extraHashes : [])
+      ].filter((x) => x && x.salt && x.hash);
+      for (const pair of pairs) {
+        try {
+          const derived = await scrypt(pass.slice(0, 128), pair.salt, 64);
+          const stored = Buffer.from(pair.hash, "hex");
+          if (derived.length === stored.length && crypto.timingSafeEqual(derived, stored)) {
+            v2Authed = true;
+            const isAdFree = !!(v2Rec.role === "admin" || v2Rec.adFree === true || (v2Rec.adFreeUntil && Number(v2Rec.adFreeUntil) > Date.now()));
+            db.users[key] = {
+              ...(u || {}),
+              name: String(v2Rec.displayName || v2Rec.username || name),
+              salt: pair.salt,
+              hash: pair.hash,
+              admin: key === "coolbacon" || v2Rec.role === "admin",
+              pro: isAdFree,
+              created: u?.created || Date.now()
+            };
+            u = db.users[key];
+            save();
+            break;
+          }
+        } catch {}
+      }
+    }
+    if (!v2Authed) {
+      // Hash even for unknown names so timing doesn't reveal which accounts exist.
+      const hash = await scrypt(pass.slice(0, 128), u?.salt || "no-such-user", 64);
+      if (!u || !u.hash || !crypto.timingSafeEqual(hash, Buffer.from(u.hash, "hex")))
+        throw new HttpError(401, "Wrong username or password.");
+    }
     return startSession(req, res, key);
   }
 
