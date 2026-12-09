@@ -901,7 +901,8 @@ function startChild(tag, cwd, port) {
       } catch (e) {}
     }
   }
-  const child = spawn(process.execPath, ['--max-http-header-size=131072', 'server.js'], {
+  const heapMb = tag === 'v2' ? 768 : 512;
+  const child = spawn(process.execPath, [`--max-old-space-size=${heapMb}`, '--max-http-header-size=131072', 'server.js'], {
     cwd,
     env,
     stdio: ['ignore', 'pipe', 'pipe']

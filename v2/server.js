@@ -4849,12 +4849,15 @@ function fetchJsonWithTimeout(targetUrl, timeoutMs = 4500) {
         const chunks = [];
         res.on('data', (c) => chunks.push(c));
         res.on('end', () => {
+          const raw = Buffer.concat(chunks).toString('utf8');
           try {
-            const raw = Buffer.concat(chunks).toString('utf8');
-            const parsedJson = JSON.parse(raw);
-            resolve(parsedJson);
+            resolve(JSON.parse(raw));
           } catch (e) {
-            reject(e);
+            try {
+              resolve(JSON.parse(raw.replace(/,\s*([}\]])/g, '$1')));
+            } catch {
+              reject(e);
+            }
           }
         });
       }
@@ -8913,8 +8916,8 @@ const server = http.createServer(async (req, res) => {
        * retrying one model at a time — that serial retry is what surfaced as a
        * bare "Provider returned error" while it burned through the list. */
       const fallbackList = rawImg
-        ? ['nvidia/nemotron-3.5-super-vl:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free']
-        : ['nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3-ultra-550b-a55b:free', 'nvidia/nemotron-3.5-lightning:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free'];
+        ? ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'nvidia/nemotron-3.5-super-vl:free']
+        : ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'nvidia/nemotron-3.5-lightning:free', 'nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3-ultra-550b-a55b:free'];
       const modelChain = [model, ...fallbackList.filter((m) => m !== model)];
 
       const callOpenRouter = async (targetModel, chain, timeoutMs = 12000) => {
@@ -8925,11 +8928,11 @@ const server = http.createServer(async (req, res) => {
             const bodyPayload = {
               model: targetModel,
               messages,
-              max_tokens: 1024
+              max_tokens: 2048
             };
             if (Array.isArray(chain) && chain.length > 1) bodyPayload.models = chain;
             if (mode !== 'step-by-step' && !/^openrouter\/free$/i.test(targetModel)) {
-              bodyPayload.reasoning = { effort: 'low' };
+              bodyPayload.reasoning = { effort: 'low', exclude: true };
             }
             const up = await fetch('https://openrouter.ai/api/v1/chat/completions', {
               method: 'POST',
@@ -8961,7 +8964,7 @@ const server = http.createServer(async (req, res) => {
       const hasUsableReply = (resObj, jsonObj) => {
         if (!resObj?.ok || !jsonObj || jsonObj.error) return false;
         const m = jsonObj?.choices?.[0]?.message;
-        return !!(m && String(m.content || m.reasoning || '').trim());
+        return !!(m && String(m.content || '').trim());
       };
 
       let usedModel = model;
@@ -8989,12 +8992,12 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, upstream.status >= 400 ? upstream.status : 502, { ok: false, error: friendly });
       }
       const msg = data?.choices?.[0]?.message || {};
-      const reply = String(msg.content || msg.reasoning || '').trim() || 'No response generated.';
+      const reply = String(msg.content || '').trim() || 'No response generated.';
       const nextUsage = recordAiUsageForUser(sessionUser);
       return sendJson(res, 200, {
         ok: true,
         reply,
-        reasoning_details: msg.reasoning_details || null,
+        reasoning_details: mode === 'step-by-step' ? (msg.reasoning_details || null) : null,
         model: data.model || usedModel,
         routedModel: usedModel,
         routedLabel: MODEL_LABELS[usedModel] || usedModel,
