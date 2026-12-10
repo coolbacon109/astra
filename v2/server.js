@@ -8929,7 +8929,7 @@ const server = http.createServer(async (req, res) => {
         'qwen/qwen3.8-flash': 'Qwen 3.8 Flash',
         'qwen/qwen4-35b-a3b': 'Qwen 4 35B',
         'meta-llama/llama-4-scout': 'Llama 4 Scout',
-        'google/gemma-4-31b-it:free': 'Gemma 4 31B (Free)'
+        'google/gemma-4-31b-it:free': 'Gemma 4 31B'
       };
       const prompt = String(body.prompt || '').trim();
       const rawImg = String(body.imageBase64 || '').trim();

@@ -37,14 +37,14 @@ const LOGO_GEMMA = `<img src="/assets/ai/gemma.png" alt="Gemma" style="width:15p
 const MODELS = [
   { id: 'auto', label: 'Auto (DeepSeek v4.1)', desc: 'Default: DeepSeek v4.1 Flash', logo: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent);flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>` },
   { id: 'deepseek/deepseek-v4.1-flash', label: 'DeepSeek v4.1 Flash', desc: 'Fast flagship reasoning, code & vision', logo: LOGO_DEEPSEEK },
-  { id: 'anthropic/claude-haiku-5.5', label: 'Claude Haiku 5.5', desc: 'Sharp writing & coding ($0.10/M)', logo: LOGO_CLAUDE },
-  { id: 'openai/gpt-5-nano', label: 'GPT-5 Nano', desc: 'Ultra-cheap OpenAI speed & vision ($0.05/M)', logo: LOGO_OPENAI },
-  { id: 'openai/gpt-5-mini', label: 'GPT-5 Mini', desc: 'Strong everyday OpenAI reasoning ($0.25/M)', logo: LOGO_OPENAI },
-  { id: 'google/gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite', desc: 'Fast Google multimodal ($0.10/M)', logo: LOGO_GEMINI },
-  { id: 'qwen/qwen3.8-flash', label: 'Qwen 3.8 Flash', desc: 'Fast coding, math & vision ($0.11/M)', logo: LOGO_QWEN },
-  { id: 'qwen/qwen4-35b-a3b', label: 'Qwen 4 35B', desc: 'Ultra-low-cost all-rounder ($0.024/M)', logo: LOGO_QWEN },
-  { id: 'meta-llama/llama-4-scout', label: 'Llama 4 Scout', desc: 'Fast open-weight chat & vision ($0.10/M)', logo: LOGO_LLAMA },
-  { id: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B (Free)', desc: 'Free backup model', logo: LOGO_GEMMA }
+  { id: 'anthropic/claude-haiku-5.5', label: 'Claude Haiku 5.5', desc: 'Sharp writing, analysis & coding', logo: LOGO_CLAUDE },
+  { id: 'openai/gpt-5-nano', label: 'GPT-5 Nano', desc: 'Ultra-fast OpenAI speed & vision', logo: LOGO_OPENAI },
+  { id: 'openai/gpt-5-mini', label: 'GPT-5 Mini', desc: 'Strong everyday OpenAI reasoning', logo: LOGO_OPENAI },
+  { id: 'google/gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite', desc: 'Fast Google multimodal chat', logo: LOGO_GEMINI },
+  { id: 'qwen/qwen3.8-flash', label: 'Qwen 3.8 Flash', desc: 'Fast coding, math & vision', logo: LOGO_QWEN },
+  { id: 'qwen/qwen4-35b-a3b', label: 'Qwen 4 35B', desc: 'Fast lightweight all-rounder', logo: LOGO_QWEN },
+  { id: 'meta-llama/llama-4-scout', label: 'Llama 4 Scout', desc: 'Fast open-weight chat & vision', logo: LOGO_LLAMA },
+  { id: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B', desc: 'Backup everyday chat & vision', logo: LOGO_GEMMA }
 ];
 
 const MODES = [
