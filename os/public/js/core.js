@@ -343,16 +343,6 @@ async function enter(user, animate) {
       s.dataset.cfasync = "false";
       document.head.appendChild(s);
     });
-    if (!document.getElementById("astraSponsorPill")) {
-      const sp = document.createElement("a");
-      sp.id = "astraSponsorPill";
-      sp.href = "https://uplcm.com/4/12461164";
-      sp.target = "_blank";
-      sp.rel = "noopener noreferrer";
-      sp.textContent = "Sponsored \u2022 Keep Astra Free";
-      sp.style.cssText = "position:fixed;left:16px;bottom:16px;z-index:900;background:rgba(16,16,22,.82);backdrop-filter:blur(10px);color:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:6px 12px;font:500 11.5px/1 system-ui,sans-serif;text-decoration:none;";
-      document.body.appendChild(sp);
-    }
   }
   if (animate) await morph(form, { left: innerWidth / 2 - 85, top: innerHeight - 30, width: 170, height: 30 }, true);
   if (animate) form.style.visibility = "hidden";
