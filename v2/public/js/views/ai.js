@@ -7,10 +7,20 @@ const VERITY_ICON_IMG = `<img src="/assets/ai/verity.png?v=1" alt="Verity" style
 const VERITY_CURSOR_IMG = `<img src="/assets/ai/verity.png?v=1" alt="Verity" style="width:24px;height:24px;object-fit:contain;display:block;" />`;
 const IRONMAN_ICON_IMG = `<img src="/assets/ai/ironman.png?v=1" alt="Iron Man" style="width:18px;height:18px;object-fit:contain;flex-shrink:0;" />`;
 const IRONMAN_CURSOR_IMG = `<img src="/assets/ai/ironman.png?v=1" alt="Iron Man" style="width:24px;height:24px;object-fit:contain;display:block;" />`;
-const ASTRA_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#181822" stroke="var(--accent)" stroke-width="1.5"/><path d="M12 5 Q12 12 19 12 Q12 12 12 19 Q12 12 5 12 Q12 12 12 5 Z" fill="var(--accent)"/></svg>`;
+const ASTRA_ICON_SVG = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><defs><linearGradient id="astraOrbGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#38bdf8"/><stop offset="50%" stop-color="#a855f7"/><stop offset="100%" stop-color="#f472b6"/></linearGradient></defs><circle cx="12" cy="12" r="10" fill="#10111a" stroke="url(#astraOrbGrad)" stroke-width="1.6"/><ellipse cx="12" cy="12" rx="8.2" ry="3.2" transform="rotate(-28 12 12)" stroke="url(#astraOrbGrad)" stroke-width="1" stroke-opacity="0.55"/><path d="M12 4.4 Q12.3 11.7 19.6 12 Q12.3 12.3 12 19.6 Q11.7 12.3 4.4 12 Q11.7 11.7 12 4.4 Z" fill="url(#astraOrbGrad)"/><circle cx="17.2" cy="6.8" r="1.1" fill="#fff"/></svg>`;
+const TSUNDERE_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#23121c" stroke="#f472b6" stroke-width="1.5"/><path d="M12 17.5s-5.2-3.3-5.2-6.7a3 3 0 0 1 5.2-2 3 3 0 0 1 5.2 2c0 3.4-5.2 6.7-5.2 6.7z" fill="#f472b6"/></svg>`;
+const TUTOR_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#0f1d28" stroke="#38bdf8" stroke-width="1.5"/><path d="M12 7l7 3.5-7 3.5-7-3.5L12 7zm-4.5 5.2v3.3c0 1.4 2 2.5 4.5 2.5s4.5-1.1 4.5-2.5v-3.3" stroke="#38bdf8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const CODER_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#0f1f18" stroke="#34d399" stroke-width="1.5"/><path d="M9.5 9L6.5 12l3 3M14.5 9l3 3-3 3M13 8l-2 8" stroke="#34d399" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ROAST_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#24160e" stroke="#fb923c" stroke-width="1.5"/><path d="M12 6.5c2.2 2.4 3.5 4.4 3.5 6.4a3.5 3.5 0 1 1-7 0c0-1.4.6-2.8 1.7-4.1.2 1.2 1 2 1.8 2.2-.3-1.5 0-3 0-4.5z" fill="#fb923c"/></svg>`;
+const HYPE_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#1d180c" stroke="#facc15" stroke-width="1.5"/><path d="M13 5.5L7.5 13h4.5l-1 5.5L16.5 11H12l1-5.5z" fill="#facc15"/></svg>`;
 
 const PERSONAS = [
   { id: 'astra', label: 'Astra AI', desc: 'Default smart assistant', hero: 'Welcome to Astra AI.', icon: ASTRA_ICON_SVG, cursorHtml: '' },
+  { id: 'tsundere', label: 'Tsundere', desc: 'Hmph! Not like I care or anything', hero: "It's not like I wanted to help you!", icon: TSUNDERE_ICON_SVG, cursorHtml: '' },
+  { id: 'tutor', label: 'Study Tutor', desc: 'Step-by-step teacher & quizzer', hero: 'Ready to learn something new?', icon: TUTOR_ICON_SVG, cursorHtml: '' },
+  { id: 'coder', label: 'Code Wizard', desc: 'Sharp senior dev & debugger', hero: 'Show me the code.', icon: CODER_ICON_SVG, cursorHtml: '' },
+  { id: 'roast', label: 'Sarcastic', desc: 'Dry humor & witty roasts', hero: 'Oh, you again. What is it?', icon: ROAST_ICON_SVG, cursorHtml: '' },
+  { id: 'hype', label: 'Hype Bro', desc: 'Locked in & maximum energy', hero: "LET'S GOOO, WE LOCKED IN!", icon: HYPE_ICON_SVG, cursorHtml: '' },
   { id: 'verity', label: 'Verity', desc: 'Personal Helper Friend', hero: "Hello!~ I'm Verity.", icon: VERITY_ICON_IMG, cursorHtml: VERITY_CURSOR_IMG },
   { id: 'jarvis', label: 'Jarvis', desc: 'Stark British AI butler', hero: 'J.A.R.V.I.S. at your service.', icon: IRONMAN_ICON_IMG, cursorHtml: IRONMAN_CURSOR_IMG },
   { id: 'friday', label: 'Friday', desc: 'Tactical Stark AI', hero: 'F.R.I.D.A.Y. online, Boss.', icon: IRONMAN_ICON_IMG, cursorHtml: IRONMAN_CURSOR_IMG }
@@ -37,7 +47,8 @@ const MODES = [
   { id: 'balanced', label: 'Balanced' },
   { id: 'concise', label: 'Concise' },
   { id: 'step-by-step', label: 'Step-by-Step' },
-  { id: 'code', label: 'Code' }
+  { id: 'code', label: 'Code' },
+  { id: 'slides', label: 'Slides / PPT' }
 ];
 
 const SUGGESTIONS = [
@@ -80,7 +91,7 @@ export async function mount(container, ctx) {
   const userName = ctx.appState.user?.displayName || ctx.appState.user?.username || '';
   const greeting = getTimeGreeting(userName);
 
-  const STAR_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent);flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>`;
+  const STAR_SVG = ASTRA_ICON_SVG;
   const SCREEN_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`;
   const EDIT_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
   const MENU_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>`;
@@ -576,6 +587,39 @@ export async function mount(container, ctx) {
           ${thoughtSec ? `<div style="display:inline-flex;align-items:center;gap:6px;margin-bottom:6px;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid var(--border-4);font-size:11px;color:var(--text-muted);"><span>${thoughtSec}</span></div>` : ''}
           ${reasoningTxt ? `<details style="margin-bottom:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-4);font-size:12px;color:var(--text-muted);"><summary style="cursor:pointer;font-weight:600;color:var(--text);">Thinking process</summary><div style="margin-top:6px;white-space:pre-wrap;line-height:1.45;">${ctx.escapeHtml(reasoningTxt)}</div></details>` : ''}
           <div class="astra-ai-answer" style="white-space:pre-wrap;">${formatAiText(m.text)}</div>
+          ${m.deck && Array.isArray(m.deck.slides) ? (() => {
+            const dTheme = PPT_THEMES[m.deckTheme || 'dark'] || PPT_THEMES.dark;
+            const allS = [{ title: m.deck.title || 'Presentation', subtitle: m.deck.subtitle || '', isCover: true, notes: '' }, ...m.deck.slides];
+            const sIdx = Math.max(0, Math.min(allS.length - 1, Number(m.deckIdx || 0)));
+            const sl = allS[sIdx];
+            return `
+              <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;max-width:620px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <button type="button" class="btn" data-msg-ppt-prev="${idx}" style="height:26px;padding:0 10px;font-size:11.5px;" ${sIdx === 0 ? 'disabled' : ''}>&larr; Prev</button>
+                    <span style="font-size:11.5px;font-weight:700;color:var(--text-muted);">Slide ${sIdx + 1} / ${allS.length}</span>
+                    <button type="button" class="btn" data-msg-ppt-next="${idx}" style="height:26px;padding:0 10px;font-size:11.5px;" ${sIdx >= allS.length - 1 ? 'disabled' : ''}>Next &rarr;</button>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <select class="btn" data-msg-ppt-theme="${idx}" style="height:26px;padding:0 8px;font-size:11.5px;">
+                      <option value="dark" ${(m.deckTheme || 'dark') === 'dark' ? 'selected' : ''}>Dark</option>
+                      <option value="blue" ${m.deckTheme === 'blue' ? 'selected' : ''}>Cobalt</option>
+                      <option value="light" ${m.deckTheme === 'light' ? 'selected' : ''}>Light</option>
+                      <option value="christmas" ${m.deckTheme === 'christmas' ? 'selected' : ''}>Christmas</option>
+                    </select>
+                    <button type="button" class="btn btn-accent" data-msg-ppt-dl="${idx}" style="height:26px;padding:0 12px;font-size:11.5px;font-weight:700;">Download .pptx</button>
+                  </div>
+                </div>
+                <div style="aspect-ratio:16/9;width:100%;border-radius:14px;background:${dTheme.bg};color:${dTheme.fg};border:1px solid var(--border-3);padding:26px 30px;display:flex;flex-direction:column;justify-content:${sl.isCover ? 'center' : 'flex-start'};gap:10px;box-shadow:0 14px 34px rgba(0,0,0,0.45);">
+                  <div style="width:42px;height:4px;border-radius:999px;background:${dTheme.accent};${sl.isCover ? 'margin:0 auto;' : ''}"></div>
+                  <h3 style="margin:0;font-size:${sl.isCover ? '22px' : '18px'};font-weight:900;line-height:1.2;${sl.isCover ? 'text-align:center;' : ''}">${ctx.escapeHtml(sl.title || '')}</h3>
+                  ${sl.isCover && sl.subtitle ? `<div style="font-size:13px;color:${dTheme.sub};text-align:center;">${ctx.escapeHtml(sl.subtitle)}</div>` : ''}
+                  ${!sl.isCover && Array.isArray(sl.bullets) ? `<ul style="margin:2px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:7px;font-size:13px;line-height:1.4;color:${dTheme.sub};">${sl.bullets.map((b) => `<li>${ctx.escapeHtml(b)}</li>`).join('')}</ul>` : ''}
+                </div>
+                ${sl.notes ? `<div style="padding:8px 12px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border-4);font-size:11.5px;color:var(--text-muted);"><strong>Notes:</strong> ${ctx.escapeHtml(sl.notes)}</div>` : ''}
+              </div>
+            `;
+          })() : ''}
           <div style="display:flex;align-items:center;gap:6px;margin-top:8px;">
             <button type="button" class="btn" data-copy-msg="${idx}" style="height:24px;padding:0 8px;font-size:11px;gap:4px;opacity:0.8;">${COPY_SVG}<span>Copy</span></button>
             ${isLast && !busy ? `<button type="button" class="btn" data-regen-last style="height:24px;padding:0 8px;font-size:11px;gap:4px;opacity:0.8;">${REGEN_SVG}<span>Regenerate</span></button>` : ''}
@@ -607,6 +651,18 @@ export async function mount(container, ctx) {
     });
     msgsEl.querySelector('[data-regen-last]')?.addEventListener('click', () => {
       regenerateLast();
+    });
+    msgsEl.querySelectorAll('[data-msg-ppt-prev]').forEach((b) => {
+      b.onclick = () => { const m = msgs[Number(b.dataset.msgPptPrev)]; if (m) { m.deckIdx = Math.max(0, (m.deckIdx || 0) - 1); renderMessages(); } };
+    });
+    msgsEl.querySelectorAll('[data-msg-ppt-next]').forEach((b) => {
+      b.onclick = () => { const m = msgs[Number(b.dataset.msgPptNext)]; if (m?.deck) { m.deckIdx = Math.min(m.deck.slides.length, (m.deckIdx || 0) + 1); renderMessages(); } };
+    });
+    msgsEl.querySelectorAll('[data-msg-ppt-theme]').forEach((s) => {
+      s.onchange = () => { const m = msgs[Number(s.dataset.msgPptTheme)]; if (m) { m.deckTheme = s.value; renderMessages(); } };
+    });
+    msgsEl.querySelectorAll('[data-msg-ppt-dl]').forEach((b) => {
+      b.onclick = () => { const m = msgs[Number(b.dataset.msgPptDl)]; if (m?.deck) exportDeckToPptx(m.deck, m.deckTheme || 'dark'); };
     });
 
     msgsEl.scrollTop = msgsEl.scrollHeight;
@@ -731,6 +787,54 @@ export async function mount(container, ctx) {
     christmas: { bg: '#140c0e', fg: '#fef2f2', accent: '#ef4444', sub: '#bbf7d0' }
   };
 
+  async function exportDeckToPptx(deck, themeKey = 'dark') {
+    const th = PPT_THEMES[themeKey] || PPT_THEMES.dark;
+    try {
+      if (!window.PptxGenJS) {
+        ctx.showToast('Loading PowerPoint exporter...');
+        const loadScript = (src) => new Promise((res, rej) => {
+          const sc = document.createElement('script');
+          sc.src = src;
+          sc.onload = res;
+          sc.onerror = rej;
+          document.head.appendChild(sc);
+        });
+        try {
+          await loadScript('/vendor/pptxgen/pptxgen.bundle.js');
+        } catch {
+          await loadScript('https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js');
+        }
+      }
+      const pptx = new window.PptxGenJS();
+      pptx.layout = 'LAYOUT_16x9';
+      const bgHex = th.bg.replace('#', '');
+      const fgHex = th.fg.replace('#', '');
+      const accHex = th.accent.replace('#', '');
+      const subHex = th.sub.replace('#', '');
+      const cover = pptx.addSlide();
+      cover.background = { color: bgHex };
+      cover.addShape(pptx.ShapeType.rect, { x: 4.5, y: 1.9, w: 1.0, h: 0.08, fill: { color: accHex } });
+      cover.addText(deck.title || 'Presentation', { x: 0.8, y: 2.2, w: 8.4, h: 1.2, fontSize: 34, bold: true, color: fgHex, align: 'center' });
+      if (deck.subtitle) {
+        cover.addText(deck.subtitle, { x: 1.2, y: 3.4, w: 7.6, h: 0.8, fontSize: 16, color: subHex, align: 'center' });
+      }
+      for (const sl of (deck.slides || [])) {
+        const slide = pptx.addSlide();
+        slide.background = { color: bgHex };
+        slide.addShape(pptx.ShapeType.rect, { x: 0.7, y: 0.55, w: 0.8, h: 0.07, fill: { color: accHex } });
+        slide.addText(sl.title || '', { x: 0.7, y: 0.75, w: 8.6, h: 0.7, fontSize: 24, bold: true, color: fgHex });
+        const bullets = (Array.isArray(sl.bullets) ? sl.bullets : []).map((b) => ({ text: String(b), options: { bullet: true, color: subHex, fontSize: 16, breakLine: true } }));
+        if (bullets.length) slide.addText(bullets, { x: 0.7, y: 1.65, w: 8.6, h: 3.4, valign: 'top' });
+        if (sl.notes) slide.addNotes(String(sl.notes));
+      }
+      const fname = (deck.title || 'presentation').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'presentation';
+      await pptx.writeFile({ fileName: `${fname}.pptx` });
+      ctx.showToast('Downloaded .pptx!');
+    } catch {
+      ctx.showToast('Failed to export .pptx');
+    }
+  }
+
   function renderSlideDeck() {
     if (!currentDeck || !pptPreviewWrap) return;
     const th = PPT_THEMES[pptThemeSelect?.value || 'dark'] || PPT_THEMES.dark;
@@ -760,51 +864,8 @@ export async function mount(container, ctx) {
     `;
     pptPreviewWrap.querySelector('#pptPrevBtn')?.addEventListener('click', () => { currentSlideIdx--; renderSlideDeck(); });
     pptPreviewWrap.querySelector('#pptNextBtn')?.addEventListener('click', () => { currentSlideIdx++; renderSlideDeck(); });
-    pptPreviewWrap.querySelector('#pptDownloadBtn')?.addEventListener('click', async () => {
-      try {
-        if (!window.PptxGenJS) {
-          ctx.showToast('Loading PowerPoint exporter...');
-          const loadScript = (src) => new Promise((res, rej) => {
-            const sc = document.createElement('script');
-            sc.src = src;
-            sc.onload = res;
-            sc.onerror = rej;
-            document.head.appendChild(sc);
-          });
-          try {
-            await loadScript('/vendor/pptxgen/pptxgen.bundle.js');
-          } catch {
-            await loadScript('https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js');
-          }
-        }
-        const pptx = new window.PptxGenJS();
-        pptx.layout = 'LAYOUT_16x9';
-        const bgHex = th.bg.replace('#', '');
-        const fgHex = th.fg.replace('#', '');
-        const accHex = th.accent.replace('#', '');
-        const subHex = th.sub.replace('#', '');
-        const cover = pptx.addSlide();
-        cover.background = { color: bgHex };
-        cover.addShape(pptx.ShapeType.rect, { x: 4.5, y: 1.9, w: 1.0, h: 0.08, fill: { color: accHex } });
-        cover.addText(currentDeck.title || 'Presentation', { x: 0.8, y: 2.2, w: 8.4, h: 1.2, fontSize: 34, bold: true, color: fgHex, align: 'center' });
-        if (currentDeck.subtitle) {
-          cover.addText(currentDeck.subtitle, { x: 1.2, y: 3.4, w: 7.6, h: 0.8, fontSize: 16, color: subHex, align: 'center' });
-        }
-        for (const sl of (currentDeck.slides || [])) {
-          const slide = pptx.addSlide();
-          slide.background = { color: bgHex };
-          slide.addShape(pptx.ShapeType.rect, { x: 0.7, y: 0.55, w: 0.8, h: 0.07, fill: { color: accHex } });
-          slide.addText(sl.title || '', { x: 0.7, y: 0.75, w: 8.6, h: 0.7, fontSize: 24, bold: true, color: fgHex });
-          const bullets = (Array.isArray(sl.bullets) ? sl.bullets : []).map((b) => ({ text: String(b), options: { bullet: true, color: subHex, fontSize: 16, breakLine: true } }));
-          if (bullets.length) slide.addText(bullets, { x: 0.7, y: 1.65, w: 8.6, h: 3.4, valign: 'top' });
-          if (sl.notes) slide.addNotes(String(sl.notes));
-        }
-        const fname = (currentDeck.title || 'presentation').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'presentation';
-        await pptx.writeFile({ fileName: `${fname}.pptx` });
-        ctx.showToast('Downloaded .pptx!');
-      } catch {
-        ctx.showToast('Failed to export .pptx');
-      }
+    pptPreviewWrap.querySelector('#pptDownloadBtn')?.addEventListener('click', () => {
+      exportDeckToPptx(currentDeck, pptThemeSelect?.value || 'dark');
     });
   }
 
@@ -1289,9 +1350,12 @@ export async function mount(container, ctx) {
     busy = true;
     activeAbortCtrl = new AbortController();
     thinkStartMs = performance.now();
-    const stages = imgPayload
-      ? ['Scanning screen...', 'Reading visual details...', 'Answering...']
-      : ['Thinking...', 'Drafting answer...'];
+    const isSlidesMode = selectedMode === 'slides';
+    const stages = isSlidesMode
+      ? ['Planning slides...', 'Building PowerPoint with DeepSeek...']
+      : (imgPayload
+        ? ['Scanning screen...', 'Reading visual details...', 'Answering...']
+        : ['Thinking...', 'Drafting answer...']);
     thinkStageText = stages[0];
     clearInterval(thinkTimerId);
     thinkTimerId = setInterval(() => {
@@ -1313,36 +1377,66 @@ export async function mount(container, ctx) {
     renderMessages();
     try {
       const doFetch = window.__astraFetchViaProxy || ((u, o) => fetch(u, o));
-      const r = await doFetch('/api/ai/openrouter', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        signal: activeAbortCtrl.signal,
-        body: JSON.stringify({
-          prompt,
-          model: selectedModel,
-          mode: selectedMode,
-          persona: selectedPersona,
-          history: priorHistory,
-          imageBase64: imgPayload ? imgPayload.base64 : '',
-          mimeType: imgPayload ? imgPayload.mimeType : ''
-        })
-      }, () => {
-        const stageEl = container.querySelector('#aiThinkStage');
-        if (stageEl) {
-          stageEl.innerHTML = `<span class="astra-fix-row"><span>Failed to fetch, automatically fixing<span class="astra-fix-dots"><span>.</span><span>.</span><span>.</span></span></span></span>`;
+      if (isSlidesMode) {
+        const slideModel = selectedModel === 'auto' ? 'deepseek/deepseek-v4.1-flash' : selectedModel;
+        const r = await doFetch('/api/ai/slides', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          signal: activeAbortCtrl.signal,
+          body: JSON.stringify({ topic: prompt, count: Number(pptCountSelect?.value || 8), model: slideModel })
+        });
+        const j = await r.json().catch(() => ({}));
+        const elapsedMs = Math.max(100, Math.round(performance.now() - thinkStartMs));
+        if (j && j.usage) updateUsageUi(j.usage);
+        if (r.ok && j && j.ok && j.deck && Array.isArray(j.deck.slides)) {
+          cur.messages.push({
+            role: 'model',
+            text: `Generated presentation: **${j.deck.title}** (${j.deck.slides.length} slides).`,
+            deck: j.deck,
+            deckIdx: 0,
+            deckTheme: pptThemeSelect?.value || 'dark',
+            model: slideModel,
+            persona: selectedPersona,
+            elapsedMs
+          });
+        } else {
+          cur.messages.push({ role: 'model', text: j?.error || `Error (${r.status})`, model: slideModel, persona: selectedPersona, elapsedMs });
         }
-      });
-      const j = await r.json().catch(() => ({}));
-      const elapsedMs = Math.max(100, Math.round(performance.now() - thinkStartMs));
-      if (r.status === 401) ctx.showToast('Session expired — reload and sign in again');
-      if (j && j.usage) updateUsageUi(j.usage);
-      const reply = (r.ok && j && j.ok && j.reply)
-        ? j.reply
-        : (r.status === 401 ? 'Your session expired after a server update. Reload the page and sign back in to continue.' : (j.error || `Error (${r.status})`));
-      cur.messages.push({ role: 'model', text: reply, model: (j.routedModel || selectedModel), persona: selectedPersona, elapsedMs, reasoning_details: j.reasoning_details || undefined });
-      cur.updatedAt = Date.now();
-      saveThreadsToServer();
+        cur.updatedAt = Date.now();
+        saveThreadsToServer();
+      } else {
+        const r = await doFetch('/api/ai/openrouter', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          signal: activeAbortCtrl.signal,
+          body: JSON.stringify({
+            prompt,
+            model: selectedModel,
+            mode: selectedMode,
+            persona: selectedPersona,
+            history: priorHistory,
+            imageBase64: imgPayload ? imgPayload.base64 : '',
+            mimeType: imgPayload ? imgPayload.mimeType : ''
+          })
+        }, () => {
+          const stageEl = container.querySelector('#aiThinkStage');
+          if (stageEl) {
+            stageEl.innerHTML = `<span class="astra-fix-row"><span>Failed to fetch, automatically fixing<span class="astra-fix-dots"><span>.</span><span>.</span><span>.</span></span></span></span>`;
+          }
+        });
+        const j = await r.json().catch(() => ({}));
+        const elapsedMs = Math.max(100, Math.round(performance.now() - thinkStartMs));
+        if (r.status === 401) ctx.showToast('Session expired — reload and sign in again');
+        if (j && j.usage) updateUsageUi(j.usage);
+        const reply = (r.ok && j && j.ok && j.reply)
+          ? j.reply
+          : (r.status === 401 ? 'Your session expired after a server update. Reload the page and sign back in to continue.' : (j.error || `Error (${r.status})`));
+        cur.messages.push({ role: 'model', text: reply, model: (j.routedModel || selectedModel), persona: selectedPersona, elapsedMs, reasoning_details: j.reasoning_details || undefined });
+        cur.updatedAt = Date.now();
+        saveThreadsToServer();
+      }
     } catch (err) {
       const elapsedMs = Math.max(100, Math.round(performance.now() - thinkStartMs));
       const stopped = err?.name === 'AbortError';

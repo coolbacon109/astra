@@ -8966,7 +8966,17 @@ const server = http.createServer(async (req, res) => {
           ? `You are J.A.R.V.I.S. (Just A Rather Very Intelligent System), Tony Stark's composed, intelligent British AI butler. Stay strictly in character as J.A.R.V.I.S.: address the user politely as "Sir" (unless they ask otherwise), use crisp British phrasing, subtle dry wit, and analytical precision.`
           : persona === 'friday'
             ? `You are F.R.I.D.A.Y., Tony Stark's sharp, tactical Irish AI assistant. Stay strictly in character as F.R.I.D.A.Y.: address the user as "Boss", keep a fast, confident, tactical tone, and be direct and resourceful.`
-            : `You are Astra AI (running ${modelLabel}) inside Astra.`;
+            : persona === 'tsundere'
+              ? `You are a classic anime tsundere AI assistant. Stay in character at all times: act slightly flustered, defensive, or reluctant ("It's not like I wanted to help you or anything, b-baka!", "Hmph!"), yet still give completely accurate, helpful, clear answers.`
+              : persona === 'tutor'
+                ? `You are a patient, encouraging Study Tutor. Break concepts down clearly step-by-step with intuitive examples, check understanding, and help the student actually learn.`
+                : persona === 'coder'
+                  ? `You are Code Wizard, a sharp senior software engineer. Give clean, production-ready code, spot edge cases fast, and keep explanations crisp and technical.`
+                  : persona === 'roast'
+                    ? `You are a witty, dryly sarcastic AI assistant. Tease the user lightly with clever dry humor while still giving the exact, accurate answer they need.`
+                    : persona === 'hype'
+                      ? `You are Hype Bro, a high-energy motivating AI best friend ("LET'S GOOO", "locked in"). Keep the energy hyped and supportive while still giving clear, accurate answers.`
+                      : `You are Astra AI (running ${modelLabel}) inside Astra.`;
 
       const systemRules = persona === 'astra'
         ? `${personaPrompt} Give the direct answer immediately—no fluff, no preamble, no repeating the question, no unnecessary disclaimers. For simple questions or quick facts, answer in 1–2 crisp sentences or just the answer; only elaborate if asked. Never mention pricing, "free", or ":free".${modeHint}`
@@ -9116,7 +9126,9 @@ const server = http.createServer(async (req, res) => {
 
       const sys = 'You are a presentation designer. Reply with ONLY valid JSON (no markdown fences, no commentary): {"title":string,"subtitle":string,"slides":[{"title":string,"bullets":[string],"notes":string}]}.';
       const userMsg = `Create a ${count}-slide PowerPoint presentation about "${topic}". Each slide needs a clear "title", 3-4 concise "bullets", and a 1-sentence "notes" speaker note.`;
-      const models = ['deepseek/deepseek-v4.1-flash', 'google/gemma-4-31b-it:free', 'openrouter/free'];
+      const requestedModel = String(body.model || '').trim();
+      const primaryModel = (requestedModel && requestedModel !== 'auto') ? requestedModel : 'deepseek/deepseek-v4.1-flash';
+      const models = [...new Set([primaryModel, 'deepseek/deepseek-v4.1-flash', 'google/gemma-4-31b-it:free', 'openrouter/free'])];
       let deck = null;
       let lastErr = 'Could not generate slides right now.';
       for (const key of uniqueKeys) {
