@@ -3652,8 +3652,8 @@ function serveStaticFile(filePath, req, res, extraHeaders = {}) {
     const acceptEnc = String(req.headers['accept-encoding'] || '');
     const etag = `W/"${stats.size}-${Math.floor(stats.mtimeMs)}"`;
 
-    const isHtmlDoc = ext === '.html' || ext === '.htm';
-    const defaultCache = extraHeaders['Cache-Control'] || (isHtmlDoc ? 'no-cache, must-revalidate' : 'public, max-age=300, stale-while-revalidate=86400');
+    const isRevalidateAsset = ext === '.html' || ext === '.htm' || ext === '.js' || ext === '.mjs' || ext === '.css';
+    const defaultCache = extraHeaders['Cache-Control'] || (isRevalidateAsset ? 'no-cache, must-revalidate' : 'public, max-age=300, stale-while-revalidate=86400');
 
     if (!range && req.headers['if-none-match'] === etag && extraHeaders['Cache-Control'] !== 'no-store') {
       res.writeHead(304, {
