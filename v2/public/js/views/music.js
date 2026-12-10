@@ -344,9 +344,13 @@ export async function mount(container, ctx) {
     }
   }
 
+  let lastPlSig = '';
   function renderPlaylistsSidebar(st) {
     if (!plMount) return;
     const pls = Array.isArray(st.playlists) ? st.playlists : [];
+    const sig = `${musicTab}|${pls.map((p) => `${p.id}:${(p.songs || []).length}:${p.name}`).join(',')}`;
+    if (sig === lastPlSig) return;
+    lastPlSig = sig;
     if (!pls.length) {
       plMount.innerHTML = `<div class="music-pl-empty">Import Spotify or create a playlist below</div>`;
       return;
@@ -811,6 +815,9 @@ export async function mount(container, ctx) {
   }
 
   // Subscribe to persistent audio state cleanly
+  let lastPlayKey = '';
+  let lastLikeKey = '';
+  let lastArtSrc = '';
   const unsub = subscribeMusic((st) => {
     const titleEl = container.querySelector('#mpTitle');
     const artEl = container.querySelector('#mpArt');
@@ -851,13 +858,21 @@ export async function mount(container, ctx) {
       else artistEl.textContent = st.track ? st.track.artist : 'Select a track from YouTube Music';
     }
     if (artEl) {
-      artEl.src = st.track?.thumbnail || '/assets/astra-logo.png';
+      const nextSrc = st.track?.thumbnail || '/assets/astra-logo.png';
+      if (lastArtSrc !== nextSrc) {
+        lastArtSrc = nextSrc;
+        artEl.src = nextSrc;
+      }
       artEl.style.opacity = st.track ? '1' : '0.35';
     }
     if (playBtn) {
-      playBtn.innerHTML = (!st.track || st.paused)
-        ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`
-        : `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`;
+      const pKey = (!st.track || st.paused) ? 'play' : 'pause';
+      if (lastPlayKey !== pKey) {
+        lastPlayKey = pKey;
+        playBtn.innerHTML = pKey === 'play'
+          ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`
+          : `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`;
+      }
     }
     if (curEl) curEl.textContent = st.track ? formatTime(st.currentTime) : '0:00';
     if (durEl) durEl.textContent = st.track ? formatTime(st.duration) : '0:00';
@@ -871,9 +886,13 @@ export async function mount(container, ctx) {
       volBar.style.setProperty('--pct', `${Math.round(Number(volBar.value || 85))}%`);
     }
     if (likeBtn) {
-      const liked = st.track && isSongLiked(st.track.id);
-      likeBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="${liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`;
-      likeBtn.style.color = liked ? 'var(--accent)' : 'var(--text-muted)';
+      const liked = !!(st.track && isSongLiked(st.track.id));
+      const lKey = `${st.track?.id || ''}:${liked ? 1 : 0}`;
+      if (lastLikeKey !== lKey) {
+        lastLikeKey = lKey;
+        likeBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="${liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`;
+        likeBtn.style.color = liked ? 'var(--sp-green, #1db954)' : 'var(--text-muted)';
+      }
     }
     if (exitBtn) exitBtn.style.display = st.track ? 'inline-flex' : 'none';
     if (shufBtn) shufBtn.style.color = st.shuffleOn ? 'var(--accent)' : 'var(--text-muted)';
