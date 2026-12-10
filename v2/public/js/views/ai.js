@@ -26,21 +26,25 @@ const PERSONAS = [
   { id: 'friday', label: 'Friday', desc: 'Tactical Stark AI', hero: 'F.R.I.D.A.Y. online, Boss.', icon: IRONMAN_ICON_IMG, cursorHtml: IRONMAN_CURSOR_IMG }
 ];
 
-const LOGO_NVIDIA = `<img src="/assets/ai/nvidia.png" alt="NVIDIA" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
-const LOGO_GEMMA = `<img src="/assets/ai/gemma.png" alt="Gemma" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
-const LOGO_DEEPSEEK = `<img src="/assets/ai/deepseek.png" alt="DeepSeek" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
-const LOGO_LLAMA = `<img src="/assets/ai/meta.png" alt="Meta Llama" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
-const LOGO_QWEN = `<img src="/assets/ai/qwen.png" alt="Qwen" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
+const LOGO_DEEPSEEK = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="color:#4d6bfe;flex-shrink:0;"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M8.5 13.5c1.5 2 5.5 2 7 0M9 10h.01M15 10h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+const LOGO_CLAUDE = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="color:#d97757;flex-shrink:0;"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+const LOGO_OPENAI = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="color:#10a37f;flex-shrink:0;"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v10M7.7 9.5l8.6 5M16.3 9.5l-8.6 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+const LOGO_GEMINI = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="color:#60a5fa;flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>`;
+const LOGO_QWEN = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="color:#a78bfa;flex-shrink:0;"><polygon points="12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg>`;
+const LOGO_LLAMA = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="color:#38bdf8;flex-shrink:0;"><path d="M4.5 12c0-2.5 1.8-4.5 4-4.5 2 0 3.2 1.8 3.5 4.5.3-2.7 1.5-4.5 3.5-4.5 2.2 0 4 2 4 4.5s-1.8 4.5-4 4.5c-2 0-3.2-1.8-3.5-4.5-.3 2.7-1.5 4.5-3.5 4.5-2.2 0-4-2-4-4.5z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+const LOGO_GEMMA = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="color:#34d399;flex-shrink:0;"><path d="M12 3l7 6-7 12L5 9l7-6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
 
 const MODELS = [
-  { id: 'auto', label: 'Auto (Best AI)', desc: 'Fastest model per task (Gemma 4)', logo: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent);flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>` },
-  { id: 'deepseek/deepseek-v4.1-flash', label: 'DeepSeek v4.1 Flash', desc: 'Ultra-fast flagship reasoning & chat', logo: LOGO_DEEPSEEK },
-  { id: 'google/gemma-4-26b-a4b-it:free', label: 'Gemma 4 26B', desc: 'Ultra-fast everyday chat & vision', logo: LOGO_GEMMA },
-  { id: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B', desc: 'Fast smart answers, code & vision', logo: LOGO_GEMMA },
-  { id: 'nvidia/nemotron-3.5-lightning:free', label: 'Nemotron 3.5 Lightning', desc: 'Fast everyday answers', logo: LOGO_NVIDIA },
-  { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Nemotron 3.5 VL', desc: 'Deep vision & math reasoning', logo: LOGO_NVIDIA },
-  { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', label: 'Nemotron 3 Ultra 550B', desc: 'Deep coding & flagship writing', logo: LOGO_NVIDIA },
-  { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', label: 'Nemotron 3 Omni', desc: 'Multimodal step-by-step reasoning', logo: LOGO_NVIDIA }
+  { id: 'auto', label: 'Auto (DeepSeek v4.1)', desc: 'Default: DeepSeek v4.1 Flash', logo: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent);flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>` },
+  { id: 'deepseek/deepseek-v4.1-flash', label: 'DeepSeek v4.1 Flash', desc: 'Fast flagship reasoning, code & vision', logo: LOGO_DEEPSEEK },
+  { id: 'anthropic/claude-haiku-5.5', label: 'Claude Haiku 5.5', desc: 'Sharp writing & coding ($0.10/M)', logo: LOGO_CLAUDE },
+  { id: 'openai/gpt-5-nano', label: 'GPT-5 Nano', desc: 'Ultra-cheap OpenAI speed & vision ($0.05/M)', logo: LOGO_OPENAI },
+  { id: 'openai/gpt-5-mini', label: 'GPT-5 Mini', desc: 'Strong everyday OpenAI reasoning ($0.25/M)', logo: LOGO_OPENAI },
+  { id: 'google/gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite', desc: 'Fast Google multimodal ($0.10/M)', logo: LOGO_GEMINI },
+  { id: 'qwen/qwen3.8-flash', label: 'Qwen 3.8 Flash', desc: 'Fast coding, math & vision ($0.11/M)', logo: LOGO_QWEN },
+  { id: 'qwen/qwen4-35b-a3b', label: 'Qwen 4 35B', desc: 'Ultra-low-cost all-rounder ($0.024/M)', logo: LOGO_QWEN },
+  { id: 'meta-llama/llama-4-scout', label: 'Llama 4 Scout', desc: 'Fast open-weight chat & vision ($0.10/M)', logo: LOGO_LLAMA },
+  { id: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B (Free)', desc: 'Free backup model', logo: LOGO_GEMMA }
 ];
 
 const MODES = [

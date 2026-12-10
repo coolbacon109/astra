@@ -4976,7 +4976,7 @@ function getPublicServerConfig(user = null) {
       socialBarScript: String(rawSlots.socialBarScript || '')
     },
     hasOpenRouterKey: !!(process.env.OPENROUTER_API_KEYS || process.env.OPENROUTER_API_KEY || serverConfig.openrouterApiKeys || serverConfig.openrouterApiKey),
-    openrouterModel: serverConfig.openrouterModel || 'nvidia/nemotron-3.5-super-vl:free',
+    openrouterModel: serverConfig.openrouterModel || 'deepseek/deepseek-v4.1-flash',
     version: 'v2.0.0'
   };
 }
@@ -8920,14 +8920,16 @@ const server = http.createServer(async (req, res) => {
       let apiKey = orderedKeys[0];
       const requestedModel = String(body.model || serverConfig.openrouterModel || 'auto').trim();
       const MODEL_LABELS = {
-        'auto': 'Auto (Best AI)',
+        'auto': 'Auto (DeepSeek v4.1)',
         'deepseek/deepseek-v4.1-flash': 'DeepSeek v4.1 Flash',
-        'google/gemma-4-31b-it:free': 'Gemma 4 31B',
-        'google/gemma-4-26b-a4b-it:free': 'Gemma 4 26B',
-        'nvidia/nemotron-3.5-lightning:free': 'Nemotron 3.5 Lightning',
-        'nvidia/nemotron-3.5-super-vl:free': 'Nemotron 3.5 VL',
-        'nvidia/nemotron-3-ultra-550b-a55b:free': 'Nemotron 3 Ultra 550B',
-        'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free': 'Nemotron 3 Omni'
+        'anthropic/claude-haiku-5.5': 'Claude Haiku 5.5',
+        'openai/gpt-5-nano': 'GPT-5 Nano',
+        'openai/gpt-5-mini': 'GPT-5 Mini',
+        'google/gemini-2.5-flash-lite': 'Gemini 2.5 Flash Lite',
+        'qwen/qwen3.8-flash': 'Qwen 3.8 Flash',
+        'qwen/qwen4-35b-a3b': 'Qwen 4 35B',
+        'meta-llama/llama-4-scout': 'Llama 4 Scout',
+        'google/gemma-4-31b-it:free': 'Gemma 4 31B (Free)'
       };
       const prompt = String(body.prompt || '').trim();
       const rawImg = String(body.imageBase64 || '').trim();
@@ -8939,15 +8941,7 @@ const server = http.createServer(async (req, res) => {
       const mode = String(body.mode || 'balanced').trim();
 
       const pickAutoModel = () => {
-        if (rawImg) return 'google/gemma-4-31b-it:free';
-        if (mode === 'code' || /\b(code|bug|debug|function|script|html|css|js|javascript|typescript|python|java|c\+\+|sql|regex|api|error|stack ?trace)\b/i.test(prompt)) {
-          return 'google/gemma-4-31b-it:free';
-        }
-        if (mode === 'step-by-step' || /\b(solve|equation|integral|derivative|algebra|calculus|geometry|proof|step by step|calculate)\b/i.test(prompt)) {
-          return 'google/gemma-4-31b-it:free';
-        }
-        if (prompt.length <= 160) return 'google/gemma-4-26b-a4b-it:free';
-        return 'google/gemma-4-31b-it:free';
+        return 'deepseek/deepseek-v4.1-flash';
       };
 
       const model = requestedModel === 'auto' ? pickAutoModel() : requestedModel;
@@ -9016,8 +9010,8 @@ const server = http.createServer(async (req, res) => {
        * retrying one model at a time — that serial retry is what surfaced as a
        * bare "Provider returned error" while it burned through the list. */
       const fallbackList = rawImg
-        ? ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'nvidia/nemotron-3.5-super-vl:free']
-        : ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'nvidia/nemotron-3.5-lightning:free', 'nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3-ultra-550b-a55b:free'];
+        ? ['deepseek/deepseek-v4.1-flash', 'google/gemini-2.5-flash-lite', 'openai/gpt-5-nano', 'qwen/qwen3.8-flash']
+        : ['deepseek/deepseek-v4.1-flash', 'qwen/qwen3.8-flash', 'openai/gpt-5-nano', 'google/gemini-2.5-flash-lite', 'google/gemma-4-31b-it:free'];
       const modelChain = [model, ...fallbackList.filter((m) => m !== model)];
 
       const callOpenRouter = async (targetModel, chain, timeoutMs = 12000) => {
@@ -9071,8 +9065,8 @@ const server = http.createServer(async (req, res) => {
       let { upstream, data } = await callOpenRouter(model, modelChain, 14000);
       if (!hasUsableReply(upstream, data)) {
         const fallbacks = rawImg
-          ? ['nvidia/nemotron-3.5-super-vl:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'openrouter/free']
-          : ['nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3-ultra-550b-a55b:free', 'nvidia/nemotron-3.5-lightning:free', 'openrouter/free', 'google/gemma-4-31b-it:free'];
+          ? ['deepseek/deepseek-v4.1-flash', 'google/gemini-2.5-flash-lite', 'openai/gpt-5-nano', 'google/gemma-4-31b-it:free']
+          : ['deepseek/deepseek-v4.1-flash', 'qwen/qwen3.8-flash', 'openai/gpt-5-nano', 'google/gemini-2.5-flash-lite', 'google/gemma-4-31b-it:free'];
         for (const fb of fallbacks) {
           if (fb === model) continue;
           const retry = await callOpenRouter(fb);
@@ -9087,7 +9081,7 @@ const server = http.createServer(async (req, res) => {
       if (!hasUsableReply(upstream, data)) {
         const raw = String(data?.error?.message || data?.message || '').trim();
         const friendly = /provider returned error|no endpoints|rate.?limit|overload|busy|capacity/i.test(raw) || !raw
-          ? 'Every free model is busy right now. Try again in a few seconds.'
+          ? 'AI providers are busy right now. Try again in a few seconds.'
           : raw;
         return sendJson(res, upstream.status >= 400 ? upstream.status : 502, { ok: false, error: friendly });
       }
@@ -9139,7 +9133,7 @@ const server = http.createServer(async (req, res) => {
       const userMsg = `Create a rich, detailed ${count}-slide PowerPoint presentation about "${topic}".`;
       const requestedModel = String(body.model || '').trim();
       const primaryModel = (requestedModel && requestedModel !== 'auto') ? requestedModel : 'deepseek/deepseek-v4.1-flash';
-      const models = [...new Set([primaryModel, 'deepseek/deepseek-v4.1-flash', 'google/gemma-4-31b-it:free', 'openrouter/free'])];
+      const models = [...new Set([primaryModel, 'deepseek/deepseek-v4.1-flash', 'qwen/qwen3.8-flash', 'openai/gpt-5-nano'])];
       let deck = null;
       let lastErr = 'Could not generate slides right now.';
       for (const key of uniqueKeys) {
