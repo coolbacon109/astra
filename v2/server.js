@@ -5057,11 +5057,14 @@ const server = http.createServer(async (req, res) => {
   // same-origin calls or non-browser clients that send no Origin at all.
   if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
     const originHdr = req.headers.origin;
-    if (originHdr) {
-      const reqHostRaw = req.headers['x-forwarded-host'] ? String(req.headers['x-forwarded-host']).split(',')[0] : String(req.headers.host || '');
+    const secFetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+    if (originHdr && secFetchSite !== 'same-origin') {
+      const reqHostRaw = req.headers['x-forwarded-host'] ? String(req.headers['x-forwarded-host']).split(',')[0].trim().toLowerCase() : '';
+      const hostHdr = String(req.headers.host || '').split(',')[0].trim().toLowerCase();
       let originHost = '';
       try { originHost = new URL(originHdr).host.toLowerCase(); } catch { originHost = 'null'; }
-      if (!originHost || originHost === 'null' || originHost !== reqHostRaw.trim().toLowerCase()) {
+      const sameCdnEdge = originHost.endsWith('.b-cdn.net') && (reqHostRaw.endsWith('.b-cdn.net') || hostHdr.endsWith('.sslip.io'));
+      if (!originHost || originHost === 'null' || (originHost !== reqHostRaw && originHost !== hostHdr && !sameCdnEdge)) {
         return sendJson(res, 403, { ok: false, error: 'cross-origin request refused' });
       }
     }
