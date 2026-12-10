@@ -5411,7 +5411,7 @@ const server = http.createServer(async (req, res) => {
       return res.end('Bad URL');
     }
     const h = u.hostname.toLowerCase();
-    const ALLOWED_IMG_HOSTS = ['cdn.discordapp.com', 'media.tenor.com', 'media.giphy.com', 'i.ytimg.com', 'yt3.ggpht.com', 'lh3.googleusercontent.com', 'googleusercontent.com', 'ytimg.com', 'i1.sndcdn.com', 'i.scdn.co', 'resources.tidal.com'];
+    const ALLOWED_IMG_HOSTS = ['cdn.discordapp.com', 'media.tenor.com', 'media.giphy.com', 'i.ytimg.com', 'yt3.ggpht.com', 'lh3.googleusercontent.com', 'googleusercontent.com', 'ytimg.com', 'i1.sndcdn.com', 'i.scdn.co', 'resources.tidal.com', 'upload.wikimedia.org', 'commons.wikimedia.org'];
     if (u.protocol !== 'https:' || !ALLOWED_IMG_HOSTS.some((d) => h === d || h.endsWith('.' + d))) {
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('Disallowed image host');
@@ -9124,8 +9124,19 @@ const server = http.createServer(async (req, res) => {
       const uniqueKeys = [...new Set(keys)];
       if (!uniqueKeys.length) return sendJson(res, 400, { ok: false, error: 'No OpenRouter API key configured.' });
 
-      const sys = 'You are a presentation designer. Reply with ONLY valid JSON (no markdown fences, no commentary): {"title":string,"subtitle":string,"slides":[{"title":string,"bullets":[string],"notes":string}]}.';
-      const userMsg = `Create a ${count}-slide PowerPoint presentation about "${topic}". Each slide needs a clear "title", 3-4 concise "bullets", and a 1-sentence "notes" speaker note.`;
+      const sys = [
+        'You are an executive presentation designer. Reply with ONLY valid JSON (no markdown fences, no commentary):',
+        '{"title":string,"subtitle":string,"coverImageQuery":string,"slides":[{',
+        '"layout":"image_right"|"image_left"|"stats"|"two_col"|"timeline"|"quote",',
+        '"kicker":string,"title":string,"bullets":[string],"imageQuery":string,',
+        '"stats":[{"value":string,"label":string}],',
+        '"left":{"heading":string,"points":[string]},"right":{"heading":string,"points":[string]},',
+        '"quote":{"text":string,"author":string},"notes":string',
+        '}]}.',
+        'Use varied layouts across slides (mix image_right, image_left, stats, two_col, timeline, quote).',
+        'Include specific facts, real numbers for stats slides, concise 8-14 word bullets (no generic filler), and short 2-4 word English imageQuery phrases for photo slides.'
+      ].join(' ');
+      const userMsg = `Create a rich, detailed ${count}-slide PowerPoint presentation about "${topic}".`;
       const requestedModel = String(body.model || '').trim();
       const primaryModel = (requestedModel && requestedModel !== 'auto') ? requestedModel : 'deepseek/deepseek-v4.1-flash';
       const models = [...new Set([primaryModel, 'deepseek/deepseek-v4.1-flash', 'google/gemma-4-31b-it:free', 'openrouter/free'])];
@@ -9143,12 +9154,12 @@ const server = http.createServer(async (req, res) => {
           body: JSON.stringify({
             model: models[0],
             models,
-            max_tokens: 3000,
-            temperature: 0.3,
+            max_tokens: 4200,
+            temperature: 0.35,
             reasoning: { effort: 'low', exclude: true },
             messages: [{ role: 'system', content: sys }, { role: 'user', content: userMsg }]
           }),
-          signal: AbortSignal.timeout(20000)
+          signal: AbortSignal.timeout(25000)
         }).catch(() => null);
         const j = up ? await up.json().catch(() => null) : null;
         if (!up || !up.ok || !j || j.error) {
@@ -9162,14 +9173,28 @@ const server = http.createServer(async (req, res) => {
           try {
             const parsed = JSON.parse(m[0].replace(/,\s*([}\]])/g, '$1'));
             if (parsed && Array.isArray(parsed.slides) && parsed.slides.length) {
+              const validLayouts = new Set(['image_right', 'image_left', 'stats', 'two_col', 'timeline', 'quote']);
               deck = {
                 title: String(parsed.title || topic),
                 subtitle: String(parsed.subtitle || ''),
-                slides: parsed.slides.map((s) => ({
-                  title: String(s?.title || 'Slide'),
-                  bullets: Array.isArray(s?.bullets) ? s.bullets.map(String) : [],
-                  notes: String(s?.notes || '')
-                }))
+                coverImageQuery: String(parsed.coverImageQuery || topic),
+                coverImage: '',
+                slides: parsed.slides.map((s, idx) => {
+                  const lay = validLayouts.has(s?.layout) ? s.layout : (idx % 2 === 0 ? 'image_right' : 'image_left');
+                  return {
+                    layout: lay,
+                    kicker: String(s?.kicker || `SLIDE ${String(idx + 2).padStart(2, '0')}`),
+                    title: String(s?.title || 'Slide'),
+                    bullets: Array.isArray(s?.bullets) ? s.bullets.map(String).slice(0, 5) : [],
+                    imageQuery: String(s?.imageQuery || ''),
+                    imageUrl: '',
+                    stats: Array.isArray(s?.stats) ? s.stats.slice(0, 3).map((st) => ({ value: String(st?.value || ''), label: String(st?.label || '') })).filter((st) => st.value) : [],
+                    left: s?.left && Array.isArray(s.left.points) ? { heading: String(s.left.heading || ''), points: s.left.points.map(String).slice(0, 4) } : null,
+                    right: s?.right && Array.isArray(s.right.points) ? { heading: String(s.right.heading || ''), points: s.right.points.map(String).slice(0, 4) } : null,
+                    quote: s?.quote && s.quote.text ? { text: String(s.quote.text), author: String(s.quote.author || '') } : null,
+                    notes: String(s?.notes || '')
+                  };
+                })
               };
               break;
             }
@@ -9177,6 +9202,34 @@ const server = http.createServer(async (req, res) => {
         }
       }
       if (!deck) return sendJson(res, 502, { ok: false, error: lastErr });
+      const findSlideImage = async (q) => {
+        const cleanQ = String(q || '').trim();
+        if (!cleanQ) return '';
+        try {
+          const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(cleanQ)}&gsrlimit=4&prop=imageinfo&iiprop=url|mime&iiurlwidth=960&format=json`;
+          const r = await fetch(url, { headers: { 'User-Agent': 'Astra/2 (https://classnotes.space)' }, signal: AbortSignal.timeout(3000) }).catch(() => null);
+          const j = r?.ok ? await r.json().catch(() => null) : null;
+          const pages = Object.values(j?.query?.pages || {});
+          for (const p of pages) {
+            const ii = p?.imageinfo?.[0];
+            if (!ii) continue;
+            const mime = String(ii.mime || '').toLowerCase();
+            if (mime === 'image/jpeg' || mime === 'image/png' || mime === 'image/webp') {
+              const rawImg = ii.thumburl || ii.url || '';
+              if (rawImg.startsWith('https://')) return `/api/img?url=${encodeURIComponent(rawImg)}`;
+            }
+          }
+        } catch {}
+        return '';
+      };
+      await Promise.all([
+        findSlideImage(deck.coverImageQuery || topic).then((u) => { deck.coverImage = u; }),
+        ...deck.slides.map(async (s) => {
+          if (s.imageQuery || s.layout === 'image_right' || s.layout === 'image_left') {
+            s.imageUrl = await findSlideImage(s.imageQuery || `${s.title} ${topic}`);
+          }
+        })
+      ]);
       const usage = recordAiUsageForUser(sessionUser);
       return sendJson(res, 200, { ok: true, deck, usage });
     } catch (e) {

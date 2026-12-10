@@ -610,11 +610,8 @@ export async function mount(container, ctx) {
                     <button type="button" class="btn btn-accent" data-msg-ppt-dl="${idx}" style="height:26px;padding:0 12px;font-size:11.5px;font-weight:700;">Download .pptx</button>
                   </div>
                 </div>
-                <div style="aspect-ratio:16/9;width:100%;border-radius:14px;background:${dTheme.bg};color:${dTheme.fg};border:1px solid var(--border-3);padding:26px 30px;display:flex;flex-direction:column;justify-content:${sl.isCover ? 'center' : 'flex-start'};gap:10px;box-shadow:0 14px 34px rgba(0,0,0,0.45);">
-                  <div style="width:42px;height:4px;border-radius:999px;background:${dTheme.accent};${sl.isCover ? 'margin:0 auto;' : ''}"></div>
-                  <h3 style="margin:0;font-size:${sl.isCover ? '22px' : '18px'};font-weight:900;line-height:1.2;${sl.isCover ? 'text-align:center;' : ''}">${ctx.escapeHtml(sl.title || '')}</h3>
-                  ${sl.isCover && sl.subtitle ? `<div style="font-size:13px;color:${dTheme.sub};text-align:center;">${ctx.escapeHtml(sl.subtitle)}</div>` : ''}
-                  ${!sl.isCover && Array.isArray(sl.bullets) ? `<ul style="margin:2px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:7px;font-size:13px;line-height:1.4;color:${dTheme.sub};">${sl.bullets.map((b) => `<li>${ctx.escapeHtml(b)}</li>`).join('')}</ul>` : ''}
+                <div style="aspect-ratio:16/9;width:100%;border-radius:14px;background:${dTheme.bg};color:${dTheme.fg};border:1px solid var(--border-3);padding:22px 26px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;box-shadow:0 14px 34px rgba(0,0,0,0.45);overflow:hidden;position:relative;">
+                  ${renderSlideBodyHtml(sl, sIdx, allS.length, dTheme)}
                 </div>
                 ${sl.notes ? `<div style="padding:8px 12px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border-4);font-size:11.5px;color:var(--text-muted);"><strong>Notes:</strong> ${ctx.escapeHtml(sl.notes)}</div>` : ''}
               </div>
@@ -787,6 +784,114 @@ export async function mount(container, ctx) {
     christmas: { bg: '#140c0e', fg: '#fef2f2', accent: '#ef4444', sub: '#bbf7d0' }
   };
 
+  function renderSlideBodyHtml(s, sIdx, total, th) {
+    const coverImg = s.isCover ? (s.coverImage || '') : '';
+    const imgUrl = coverImg || s.imageUrl || '';
+    const hasImg = !!imgUrl;
+    const footer = `<div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:${th.sub};opacity:.7;margin-top:auto;padding-top:6px;"><span>${ctx.escapeHtml(s.isCover ? 'PRESENTATION' : (s.kicker || 'ASTRA DECK'))}</span><span>${String(sIdx + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}</span></div>`;
+
+    if (s.isCover) {
+      return `
+        <div style="display:flex;align-items:center;gap:20px;flex:1;min-height:0;">
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:10px;${hasImg ? 'text-align:left;' : 'text-align:center;align-items:center;'}">
+            <div style="width:44px;height:4px;border-radius:999px;background:${th.accent};"></div>
+            <h3 style="margin:0;font-size:24px;font-weight:900;line-height:1.15;">${ctx.escapeHtml(s.title || '')}</h3>
+            ${s.subtitle ? `<div style="font-size:13.5px;color:${th.sub};line-height:1.4;">${ctx.escapeHtml(s.subtitle)}</div>` : ''}
+          </div>
+          ${hasImg ? `<img src="${ctx.escapeHtml(imgUrl)}" alt="" style="width:42%;height:88%;object-fit:cover;border-radius:12px;border:1px solid rgba(255,255,255,0.12);flex-shrink:0;" />` : ''}
+        </div>
+        ${footer}
+      `;
+    }
+
+    const head = `
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <div style="font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:${th.accent};">${ctx.escapeHtml(s.kicker || '')}</div>
+        <h3 style="margin:0;font-size:18.5px;font-weight:900;line-height:1.2;">${ctx.escapeHtml(s.title || '')}</h3>
+      </div>
+    `;
+
+    const lay = s.layout || (hasImg ? 'image_right' : 'bullets');
+    if (lay === 'stats' && Array.isArray(s.stats) && s.stats.length) {
+      return `
+        ${head}
+        <div style="display:grid;grid-template-columns:repeat(${Math.min(3, s.stats.length)},minmax(0,1fr));gap:10px;margin:4px 0;">
+          ${s.stats.map((st) => `<div style="padding:12px;border-radius:10px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);"><div style="font-size:20px;font-weight:900;color:${th.accent};">${ctx.escapeHtml(st.value)}</div><div style="font-size:11.5px;color:${th.sub};margin-top:3px;">${ctx.escapeHtml(st.label)}</div></div>`).join('')}
+        </div>
+        ${Array.isArray(s.bullets) && s.bullets.length ? `<ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:${th.sub};">${s.bullets.slice(0, 3).map((b) => `<li>${ctx.escapeHtml(b)}</li>`).join('')}</ul>` : ''}
+        ${footer}
+      `;
+    }
+
+    if (lay === 'two_col' && s.left && s.right) {
+      return `
+        ${head}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;min-height:0;align-items:stretch;">
+          ${[s.left, s.right].map((col) => `<div style="padding:12px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);display:flex;flex-direction:column;gap:6px;"><strong style="font-size:13px;color:${th.accent};">${ctx.escapeHtml(col.heading || '')}</strong><ul style="margin:0;padding-left:16px;display:flex;flex-direction:column;gap:4px;font-size:12px;color:${th.sub};">${(col.points || []).map((pt) => `<li>${ctx.escapeHtml(pt)}</li>`).join('')}</ul></div>`).join('')}
+        </div>
+        ${footer}
+      `;
+    }
+
+    if (lay === 'quote' && s.quote?.text) {
+      return `
+        ${head}
+        <div style="margin:auto 0;padding:16px 18px;border-left:4px solid ${th.accent};background:rgba(255,255,255,0.04);border-radius:0 10px 10px 0;">
+          <div style="font-size:15.5px;font-weight:700;font-style:italic;line-height:1.45;">&ldquo;${ctx.escapeHtml(s.quote.text)}&rdquo;</div>
+          ${s.quote.author ? `<div style="font-size:12px;color:${th.accent};margin-top:8px;font-weight:700;">&mdash; ${ctx.escapeHtml(s.quote.author)}</div>` : ''}
+        </div>
+        ${footer}
+      `;
+    }
+
+    if (lay === 'timeline' && Array.isArray(s.bullets) && s.bullets.length) {
+      return `
+        ${head}
+        <div style="display:flex;flex-direction:column;gap:8px;margin:4px 0;">
+          ${s.bullets.slice(0, 4).map((b, bi) => `<div style="display:flex;align-items:flex-start;gap:10px;"><span style="min-width:24px;height:24px;border-radius:999px;background:${th.accent};color:#09090b;font-size:11px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">0${bi + 1}</span><span style="font-size:12.5px;color:${th.sub};line-height:1.4;padding-top:2px;">${ctx.escapeHtml(b)}</span></div>`).join('')}
+        </div>
+        ${footer}
+      `;
+    }
+
+    if (hasImg) {
+      const imgFirst = lay === 'image_left';
+      const imgEl = `<img src="${ctx.escapeHtml(imgUrl)}" alt="" style="width:40%;height:100%;max-height:210px;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,0.12);flex-shrink:0;" />`;
+      const txtEl = `<ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:7px;font-size:12.5px;line-height:1.42;color:${th.sub};flex:1;min-width:0;">${(s.bullets || []).map((b) => `<li>${ctx.escapeHtml(b)}</li>`).join('')}</ul>`;
+      return `
+        ${head}
+        <div style="display:flex;align-items:center;gap:16px;flex:1;min-height:0;">
+          ${imgFirst ? imgEl + txtEl : txtEl + imgEl}
+        </div>
+        ${footer}
+      `;
+    }
+
+    return `
+      ${head}
+      <ul style="margin:4px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;line-height:1.45;color:${th.sub};">${(s.bullets || []).map((b) => `<li>${ctx.escapeHtml(b)}</li>`).join('')}</ul>
+      ${footer}
+    `;
+  }
+
+  async function fetchImgAsDataUri(url) {
+    if (!url) return '';
+    try {
+      const r = await fetch(url, { credentials: 'same-origin', signal: AbortSignal.timeout(3500) });
+      if (!r.ok) return '';
+      const blob = await r.blob();
+      if (!blob.type.startsWith('image/')) return '';
+      return await new Promise((resolve) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(typeof fr.result === 'string' ? fr.result : '');
+        fr.onerror = () => resolve('');
+        fr.readAsDataURL(blob);
+      });
+    } catch {
+      return '';
+    }
+  }
+
   async function exportDeckToPptx(deck, themeKey = 'dark') {
     const th = PPT_THEMES[themeKey] || PPT_THEMES.dark;
     try {
@@ -805,28 +910,76 @@ export async function mount(container, ctx) {
           await loadScript('https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js');
         }
       }
+      ctx.showToast('Embedding images & building .pptx...');
+      const [coverData, ...slideImgs] = await Promise.all([
+        fetchImgAsDataUri(deck.coverImage || ''),
+        ...(deck.slides || []).map((sl) => fetchImgAsDataUri(sl.imageUrl || ''))
+      ]);
       const pptx = new window.PptxGenJS();
       pptx.layout = 'LAYOUT_16x9';
       const bgHex = th.bg.replace('#', '');
       const fgHex = th.fg.replace('#', '');
       const accHex = th.accent.replace('#', '');
       const subHex = th.sub.replace('#', '');
+      const cardFill = themeKey === 'light' ? 'E2E8F0' : '1B2234';
+      const total = 1 + (deck.slides || []).length;
+
       const cover = pptx.addSlide();
       cover.background = { color: bgHex };
-      cover.addShape(pptx.ShapeType.rect, { x: 4.5, y: 1.9, w: 1.0, h: 0.08, fill: { color: accHex } });
-      cover.addText(deck.title || 'Presentation', { x: 0.8, y: 2.2, w: 8.4, h: 1.2, fontSize: 34, bold: true, color: fgHex, align: 'center' });
-      if (deck.subtitle) {
-        cover.addText(deck.subtitle, { x: 1.2, y: 3.4, w: 7.6, h: 0.8, fontSize: 16, color: subHex, align: 'center' });
+      if (coverData) {
+        cover.addShape(pptx.ShapeType.rect, { x: 0.7, y: 1.65, w: 0.9, h: 0.08, fill: { color: accHex } });
+        cover.addText(deck.title || 'Presentation', { x: 0.7, y: 1.85, w: 4.9, h: 1.5, fontSize: 30, bold: true, color: fgHex });
+        if (deck.subtitle) cover.addText(deck.subtitle, { x: 0.7, y: 3.4, w: 4.9, h: 1.0, fontSize: 15, color: subHex });
+        cover.addImage({ data: coverData, x: 5.9, y: 0.7, w: 3.5, h: 4.2, sizing: { type: 'cover', w: 3.5, h: 4.2 } });
+      } else {
+        cover.addShape(pptx.ShapeType.rect, { x: 4.5, y: 1.9, w: 1.0, h: 0.08, fill: { color: accHex } });
+        cover.addText(deck.title || 'Presentation', { x: 0.8, y: 2.2, w: 8.4, h: 1.2, fontSize: 34, bold: true, color: fgHex, align: 'center' });
+        if (deck.subtitle) cover.addText(deck.subtitle, { x: 1.2, y: 3.4, w: 7.6, h: 0.8, fontSize: 16, color: subHex, align: 'center' });
       }
-      for (const sl of (deck.slides || [])) {
+
+      (deck.slides || []).forEach((sl, idx) => {
         const slide = pptx.addSlide();
         slide.background = { color: bgHex };
-        slide.addShape(pptx.ShapeType.rect, { x: 0.7, y: 0.55, w: 0.8, h: 0.07, fill: { color: accHex } });
-        slide.addText(sl.title || '', { x: 0.7, y: 0.75, w: 8.6, h: 0.7, fontSize: 24, bold: true, color: fgHex });
-        const bullets = (Array.isArray(sl.bullets) ? sl.bullets : []).map((b) => ({ text: String(b), options: { bullet: true, color: subHex, fontSize: 16, breakLine: true } }));
-        if (bullets.length) slide.addText(bullets, { x: 0.7, y: 1.65, w: 8.6, h: 3.4, valign: 'top' });
+        const imgData = slideImgs[idx] || '';
+        slide.addText(String(sl.kicker || `SLIDE ${idx + 2}`).toUpperCase(), { x: 0.65, y: 0.35, w: 7.0, h: 0.3, fontSize: 10, bold: true, color: accHex });
+        slide.addText(sl.title || '', { x: 0.65, y: 0.62, w: 8.7, h: 0.6, fontSize: 23, bold: true, color: fgHex });
+        slide.addText(`${String(idx + 2).padStart(2, '0')} / ${String(total).padStart(2, '0')}`, { x: 8.4, y: 5.2, w: 1.0, h: 0.25, fontSize: 9, color: subHex, align: 'right' });
+
+        const lay = sl.layout || (imgData ? 'image_right' : 'bullets');
+        if (lay === 'stats' && Array.isArray(sl.stats) && sl.stats.length) {
+          const n = Math.min(3, sl.stats.length);
+          const cw = (8.7 - (n - 1) * 0.25) / n;
+          sl.stats.slice(0, 3).forEach((st, si) => {
+            const cx = 0.65 + si * (cw + 0.25);
+            slide.addShape(pptx.ShapeType.roundRect, { x: cx, y: 1.45, w: cw, h: 1.35, fill: { color: cardFill }, rectRadius: 0.12 });
+            slide.addText(String(st.value), { x: cx + 0.15, y: 1.58, w: cw - 0.3, h: 0.55, fontSize: 24, bold: true, color: accHex });
+            slide.addText(String(st.label), { x: cx + 0.15, y: 2.15, w: cw - 0.3, h: 0.5, fontSize: 12, color: subHex });
+          });
+          const bullets = (sl.bullets || []).slice(0, 3).map((b) => ({ text: String(b), options: { bullet: true, color: subHex, fontSize: 15, breakLine: true } }));
+          if (bullets.length) slide.addText(bullets, { x: 0.65, y: 3.1, w: 8.7, h: 2.0, valign: 'top' });
+        } else if (lay === 'two_col' && sl.left && sl.right) {
+          [sl.left, sl.right].forEach((col, ci) => {
+            const cx = 0.65 + ci * 4.48;
+            slide.addShape(pptx.ShapeType.roundRect, { x: cx, y: 1.45, w: 4.22, h: 3.5, fill: { color: cardFill }, rectRadius: 0.12 });
+            slide.addText(String(col.heading || ''), { x: cx + 0.2, y: 1.62, w: 3.82, h: 0.4, fontSize: 15, bold: true, color: accHex });
+            const pts = (col.points || []).map((pt) => ({ text: String(pt), options: { bullet: true, color: subHex, fontSize: 13.5, breakLine: true } }));
+            if (pts.length) slide.addText(pts, { x: cx + 0.2, y: 2.1, w: 3.82, h: 2.7, valign: 'top' });
+          });
+        } else if (lay === 'quote' && sl.quote?.text) {
+          slide.addShape(pptx.ShapeType.rect, { x: 0.65, y: 1.85, w: 0.1, h: 2.1, fill: { color: accHex } });
+          slide.addText(`"${sl.quote.text}"`, { x: 0.95, y: 1.85, w: 8.3, h: 1.5, fontSize: 20, italic: true, bold: true, color: fgHex });
+          if (sl.quote.author) slide.addText(`— ${sl.quote.author}`, { x: 0.95, y: 3.45, w: 8.3, h: 0.45, fontSize: 14, bold: true, color: accHex });
+        } else if (imgData) {
+          const leftImg = lay === 'image_left';
+          slide.addImage({ data: imgData, x: leftImg ? 0.65 : 5.75, y: 1.45, w: 3.6, h: 3.45, sizing: { type: 'cover', w: 3.6, h: 3.45 } });
+          const bullets = (sl.bullets || []).map((b) => ({ text: String(b), options: { bullet: true, color: subHex, fontSize: 15, breakLine: true } }));
+          if (bullets.length) slide.addText(bullets, { x: leftImg ? 4.55 : 0.65, y: 1.45, w: 4.8, h: 3.5, valign: 'top' });
+        } else {
+          const bullets = (sl.bullets || []).map((b) => ({ text: String(b), options: { bullet: true, color: subHex, fontSize: 16, breakLine: true } }));
+          if (bullets.length) slide.addText(bullets, { x: 0.65, y: 1.45, w: 8.7, h: 3.5, valign: 'top' });
+        }
         if (sl.notes) slide.addNotes(String(sl.notes));
-      }
+      });
       const fname = (deck.title || 'presentation').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'presentation';
       await pptx.writeFile({ fileName: `${fname}.pptx` });
       ctx.showToast('Downloaded .pptx!');
@@ -839,7 +992,7 @@ export async function mount(container, ctx) {
     if (!currentDeck || !pptPreviewWrap) return;
     const th = PPT_THEMES[pptThemeSelect?.value || 'dark'] || PPT_THEMES.dark;
     const allSlides = [
-      { title: currentDeck.title || 'Presentation', subtitle: currentDeck.subtitle || '', isCover: true, notes: '' },
+      { title: currentDeck.title || 'Presentation', subtitle: currentDeck.subtitle || '', coverImage: currentDeck.coverImage || '', isCover: true, notes: '' },
       ...(Array.isArray(currentDeck.slides) ? currentDeck.slides : [])
     ];
     currentSlideIdx = Math.max(0, Math.min(allSlides.length - 1, currentSlideIdx));
@@ -854,11 +1007,8 @@ export async function mount(container, ctx) {
         </div>
         <button type="button" class="btn btn-accent" id="pptDownloadBtn" style="height:30px;padding:0 14px;font-size:12px;font-weight:700;">Download .pptx</button>
       </div>
-      <div style="aspect-ratio:16/9;width:100%;border-radius:16px;background:${th.bg};color:${th.fg};border:1px solid var(--border-3);padding:34px 38px;display:flex;flex-direction:column;justify-content:${s.isCover ? 'center' : 'flex-start'};gap:14px;box-shadow:0 18px 42px rgba(0,0,0,0.5);">
-        <div style="width:48px;height:4px;border-radius:999px;background:${th.accent};${s.isCover ? 'margin:0 auto;' : ''}"></div>
-        <h3 style="margin:0;font-size:${s.isCover ? '28px' : '22px'};font-weight:900;line-height:1.2;${s.isCover ? 'text-align:center;' : ''}">${ctx.escapeHtml(s.title || '')}</h3>
-        ${s.isCover && s.subtitle ? `<div style="font-size:15px;color:${th.sub};text-align:center;">${ctx.escapeHtml(s.subtitle)}</div>` : ''}
-        ${!s.isCover && Array.isArray(s.bullets) ? `<ul style="margin:4px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:10px;font-size:14.5px;line-height:1.45;color:${th.sub};">${s.bullets.map((b) => `<li>${ctx.escapeHtml(b)}</li>`).join('')}</ul>` : ''}
+      <div style="aspect-ratio:16/9;width:100%;border-radius:16px;background:${th.bg};color:${th.fg};border:1px solid var(--border-3);padding:28px 32px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;box-shadow:0 18px 42px rgba(0,0,0,0.5);overflow:hidden;">
+        ${renderSlideBodyHtml(s, currentSlideIdx, allSlides.length, th)}
       </div>
       ${s.notes ? `<div style="padding:10px 14px;border-radius:12px;background:rgba(255,255,255,0.04);border:1px solid var(--border-4);font-size:12px;color:var(--text-muted);"><strong>Speaker Notes:</strong> ${ctx.escapeHtml(s.notes)}</div>` : ''}
     `;
