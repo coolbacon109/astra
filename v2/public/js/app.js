@@ -289,10 +289,10 @@ function openWorkspacesModal() {
         <div class="ws-card ${isAct ? 'active' : ''}" data-ws-id="${escapeHtml(w.id)}">
           <div>
             <div style="font-size:13.5px;font-weight:700;color:var(--bright-text);">${escapeHtml(w.name)}</div>
-            <div style="font-size:11.5px;color:var(--text-muted);">${count} tab${count === 1 ? '' : 's'} ${isAct ? '� Active' : ''}</div>
+            <div style="font-size:11.5px;color:var(--text-muted);">${count} tab${count === 1 ? '' : 's'} ${isAct ? '\u2022 Active' : ''}</div>
           </div>
           <div style="display:flex;align-items:center;gap:6px;">
-            ${appState.workspaces.length > 1 ? `<button type="button" class="tb-icon-btn" data-ws-del="${escapeHtml(w.id)}" title="Delete workspace">?</button>` : ''}
+            ${appState.workspaces.length > 1 ? `<button type="button" class="tb-icon-btn" data-ws-del="${escapeHtml(w.id)}" title="Delete workspace">\u2715</button>` : ''}
           </div>
         </div>
       `;
@@ -1230,14 +1230,14 @@ async function onAuthenticated(userData, srvCfg) {
         sessionStorage.setItem('astra.ads.noted', '1');
         setTimeout(() => {
           openModal(`
-            <div class="modal-head"><span>A quick note about ads</span><button type="button" class="tb-icon-btn" id="adNoteClose">?</button></div>
+            <div class="modal-head"><span>A quick note about ads</span><button type="button" class="tb-icon-btn" id="adNoteClose">\u2715</button></div>
             <div style="font-size:13.5px;line-height:1.58;color:var(--text);">
-              Ads help keep Astra fast, online, and unblocked � you can browse, play games, stream music, and do whatever you want here for free.
+              Ads help keep Astra fast, online, and unblocked \u2014 you can browse, play games, stream music, and do whatever you want here for free.
             </div>
             <div style="margin-top:4px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--accent) 10%,var(--bg-2-base));border:1px solid color-mix(in srgb,var(--accent) 32%,transparent);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
               <div>
                 <div style="font-size:13px;font-weight:700;color:var(--bright-text);">Be Ad-free with Astra-Plus</div>
-                <div style="font-size:11.5px;color:var(--text-muted);">Zero ads + unlimited Astra AI &amp; Screen Share</div>
+                <div style="font-size:11.5px;color:var(--text-muted);">Zero ads + 1,500 AI messages/day &amp; Screen Share</div>
               </div>
               <button type="button" class="btn btn-accent" id="adNotePlusBtn" style="height:30px;padding:0 12px;font-size:12px;">View Astra-Plus</button>
             </div>
