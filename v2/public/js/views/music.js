@@ -91,6 +91,19 @@ export async function mount(container, ctx) {
               </button>
             </div>
           </div>
+          <div class="music-lyrics-body" id="musicLyricsMount"></div>
+        </aside>
+      </div>
+
+      <footer class="music-bar">
+        <div class="music-np-left">
+          <img class="music-np-art" id="mpArt" alt="" />
+          <div class="music-np-meta">
+            <div class="music-np-title" id="mpTitle">Not playing</div>
+            <div class="music-np-artist" id="mpArtist">Select a track to play</div>
+          </div>
+          <button type="button" class="tb-icon-btn" id="mpLikeBtn" title="Like song"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
+        </div>
 
         <div class="music-np-center">
           <div class="music-ctrls">
