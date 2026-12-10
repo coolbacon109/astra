@@ -5411,7 +5411,7 @@ const server = http.createServer(async (req, res) => {
       return res.end('Bad URL');
     }
     const h = u.hostname.toLowerCase();
-    const ALLOWED_IMG_HOSTS = ['cdn.discordapp.com', 'media.tenor.com', 'media.giphy.com', 'i.ytimg.com', 'yt3.ggpht.com', 'lh3.googleusercontent.com', 'googleusercontent.com', 'ytimg.com', 'i1.sndcdn.com', 'i.scdn.co', 'resources.tidal.com', 'upload.wikimedia.org', 'commons.wikimedia.org'];
+    const ALLOWED_IMG_HOSTS = ['cdn.discordapp.com', 'media.tenor.com', 'media.giphy.com', 'i.ytimg.com', 'yt3.ggpht.com', 'lh3.googleusercontent.com', 'googleusercontent.com', 'ytimg.com', 'i1.sndcdn.com', 'i.scdn.co', 'resources.tidal.com', 'upload.wikimedia.org', 'commons.wikimedia.org', 'thumb.wikimedia.org'];
     if (u.protocol !== 'https:' || !ALLOWED_IMG_HOSTS.some((d) => h === d || h.endsWith('.' + d))) {
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('Disallowed image host');
