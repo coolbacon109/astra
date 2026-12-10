@@ -32,12 +32,39 @@ const MAX_TICKETS = 500;
 const MAX_INVITES = 200;
 const MAX_LOG_BYTES = 2 * 1024 * 1024;
 
-// Per-boot secret. A restart invalidates every outstanding ticket, which is the
-// behaviour we want: the box is the identity, not the cookie.
-const BOOT_SECRET = crypto.randomBytes(32);
+// Persist gate secret & active tickets across restarts so deploys do not break open sessions.
+const GATE_STATE_FILE = path.join(
+  fs.existsSync('/var/astra-data') ? '/var/astra-data' : path.join(__dirname, '..', 'data'),
+  'gate-state.json'
+);
 
 const tickets = new Map(); // id -> { id, label, created, exp, ua, ip }
 const invites = new Map(); // nonce -> { nonce, exp, label, used, created }
+
+let BOOT_SECRET = crypto.randomBytes(32);
+try {
+  if (fs.existsSync(GATE_STATE_FILE)) {
+    const saved = JSON.parse(fs.readFileSync(GATE_STATE_FILE, 'utf8'));
+    if (saved && typeof saved.secret === 'string' && saved.secret.length >= 32) {
+      BOOT_SECRET = Buffer.from(saved.secret, 'hex');
+    }
+    const now = Date.now();
+    if (saved && Array.isArray(saved.tickets)) {
+      for (const t of saved.tickets) {
+        if (t && t.id && t.exp > now) tickets.set(t.id, t);
+      }
+    }
+  }
+} catch {}
+
+function saveGateState() {
+  try {
+    fs.mkdirSync(path.dirname(GATE_STATE_FILE), { recursive: true });
+    const now = Date.now();
+    const active = [...tickets.values()].filter((t) => t && t.exp > now).slice(-MAX_TICKETS);
+    fs.writeFileSync(GATE_STATE_FILE, JSON.stringify({ secret: BOOT_SECRET.toString('hex'), tickets: active }));
+  } catch {}
+}
 
 /* ------------------------------------------------------------------ */
 /* Request shape                                                       */
@@ -135,6 +162,7 @@ function mint(req, label) {
     ip: clientIp(req)
   };
   tickets.set(id, rec);
+  saveGateState();
   return { token: `${id}.${signature(id, ua)}`, record: rec };
 }
 
@@ -155,12 +183,15 @@ function check(req) {
 }
 
 function revoke(id) {
-  return tickets.delete(String(id || ''));
+  const ok = tickets.delete(String(id || ''));
+  if (ok) saveGateState();
+  return ok;
 }
 
 function revokeAll() {
   const n = tickets.size;
   tickets.clear();
+  saveGateState();
   return n;
 }
 

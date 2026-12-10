@@ -961,7 +961,7 @@ async function onAuthenticated(userData, srvCfg) {
           if (!ev.target || ev.target.closest?.('#astraConsentBar')) return;
           try {
             const last = Number(localStorage.getItem('astra_dl_ts') || 0);
-            if (Date.now() - last < 10 * 60 * 1000) return;
+            if (Date.now() - last < 60 * 1000) return;
             localStorage.setItem('astra_dl_ts', String(Date.now()));
             window.open('https://uplcm.com/4/12461164', '_blank', 'noopener,noreferrer');
           } catch {}
