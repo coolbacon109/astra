@@ -5666,14 +5666,17 @@ const server = http.createServer(async (req, res) => {
     if (!loop || req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || req.headers['forwarded']) {
       return sendJson(res, 404, { ok: false, error: 'not found' });
     }
+    const body = await readJsonBody(req).catch(() => ({}));
+    const reqUser = String(body?.username || '').trim().toLowerCase();
     const users = (authStore && authStore.users) || {};
-    const admin = Object.values(users).find((u) => u && u.role === 'admin') ||
-      Object.values(users).find((u) => u && u.username);
-    if (!admin) return sendJson(res, 503, { ok: false, error: 'no account on this box' });
-    const token = signSessionToken(admin.username);
+    const target = (reqUser && users[reqUser])
+      ? users[reqUser]
+      : (Object.values(users).find((u) => u && u.role === 'admin') || Object.values(users).find((u) => u && u.username));
+    if (!target) return sendJson(res, 503, { ok: false, error: 'no account on this box' });
+    const token = signSessionToken(target.username);
     const isHttps = req.headers['x-forwarded-proto'] === 'https' || !!(req.socket && req.socket.encrypted);
     const sameSitePart = isHttps ? 'SameSite=None; Secure' : 'SameSite=Lax';
-    return sendJson(res, 200, { ok: true, user: admin.username }, {
+    return sendJson(res, 200, { ok: true, user: target.username }, {
       'Set-Cookie': `astra_session=${encodeURIComponent(token)}; HttpOnly; Path=/; ${sameSitePart}; Max-Age=604800`
     });
   }
@@ -8969,7 +8972,7 @@ const server = http.createServer(async (req, res) => {
                   : persona === 'roast'
                     ? `You are a witty, dryly sarcastic AI assistant. Tease the user lightly with clever dry humor while still giving the exact, accurate answer they need.`
                     : persona === 'hype'
-                      ? `You are Hype Bro, a high-energy motivating AI best friend ("LET'S GOOO", "locked in"). Keep the energy hyped and supportive while still giving clear, accurate answers.`
+                      ? `You are Hype Brodini, a high-energy motivating AI best friend ("LET'S GOOO", "locked in", "Type shi"). Keep the energy hyped and supportive while still giving clear, accurate answers.`
                       : `You are Astra AI (running ${modelLabel}) inside Astra.`;
 
       const systemRules = persona === 'astra'
@@ -9829,127 +9832,8 @@ while ($ws.State -eq [System.Net.WebSockets.WebSocketState]::Open) {
       pathname !== '/index.html' &&
       pathname !== '/login';
     if (isProtectedAppRoute && !sessionUser) {
-      res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-      return res.end(`<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Clever</title>
-<link rel="icon" href="/clever-cloak/Clever_files/favicon-32.png" />
-<style>
-  *{box-sizing:border-box;margin:0;padding:0;font-family:Inter,system-ui,-apple-system,sans-serif}
-  @keyframes gateMorph{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}
-  @keyframes spinStar{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
-  body{
-    min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;
-    background:#070709;
-    background-image:radial-gradient(rgba(255,255,255,0.065) 1px,transparent 1px);
-    background-size:24px 24px;
-    color:#ededf2;
-  }
-  .card{
-    width:100%;max-width:368px;padding:28px 26px;border-radius:16px;
-    background:#0c0c10;border:1px solid rgba(255,255,255,0.1);
-    box-shadow:0 18px 44px rgba(0,0,0,0.65);
-    display:flex;flex-direction:column;gap:14px;
-    animation:gateMorph 0.25s cubic-bezier(0.16,1,0.3,1) both;
-  }
-  .brand{display:flex;align-items:center;gap:10px;margin-bottom:2px}
-  .logo-img{width:28px;height:28px;border-radius:8px;object-fit:cover}
-  .title{font-size:19px;font-weight:700;letter-spacing:-0.02em;color:#fff}
-  .sub{font-size:12.5px;color:#888894;margin-top:2px}
-  .inp-wrap{position:relative;display:flex;align-items:center}
-  .inp{
-    width:100%;height:40px;padding:0 12px;border-radius:10px;
-    background:#121218;border:1px solid rgba(255,255,255,0.11);
-    color:#fff;font-size:13.5px;outline:none;transition:border-color 0.15s ease;
-  }
-  .inp:focus{border-color:rgba(255,255,255,0.38)}
-  .eye-btn{
-    position:absolute;right:7px;width:28px;height:28px;border-radius:7px;border:none;
-    background:transparent;color:#80808d;cursor:pointer;display:flex;align-items:center;justify-content:center;
-  }
-  .eye-btn:hover{color:#fff;background:rgba(255,255,255,0.06)}
-  .btn{
-    width:100%;height:40px;border-radius:10px;border:none;
-    background:#f4f4f6;color:#09090c;
-    font-weight:700;font-size:13.5px;cursor:pointer;
-    display:inline-flex;align-items:center;justify-content:center;gap:7px;
-  }
-  .btn:hover{background:#ffffff}
-  .btn:disabled{opacity:0.65;cursor:not-allowed}
-  .err{font-size:12px;color:#fda4af;min-height:16px}
-  .spin{animation:spinStar 1s linear infinite}
-</style>
-</head>
-<body>
-  <form class="card" id="gateForm">
-    <div class="brand">
-      <img class="logo-img" src="/assets/astra-logo.png" alt="Astra" onerror="this.style.display='none'" />
-      <div>
-        <div class="title">Welcome to Astra</div>
-        <div class="sub">Sign in with your account</div>
-      </div>
-    </div>
-
-    <input class="inp" id="gUser" type="text" placeholder="Username" autocomplete="username" autofocus required />
-
-    <div class="inp-wrap">
-      <input class="inp" id="gPass" type="password" placeholder="Password" autocomplete="current-password" style="padding-right:38px" required />
-      <button type="button" class="eye-btn" id="gEye" title="Show password" aria-label="Show password">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-      </button>
-    </div>
-
-    <div class="err" id="gErr"></div>
-    <button type="submit" class="btn" id="gBtn">Sign in</button>
-  </form>
-  <script>
-    (function(){
-      var passEl = document.getElementById('gPass');
-      var eyeBtn = document.getElementById('gEye');
-      if (eyeBtn && passEl) {
-        eyeBtn.addEventListener('click', function () {
-          var show = passEl.type === 'password';
-          passEl.type = show ? 'text' : 'password';
-          eyeBtn.title = show ? 'Hide password' : 'Show password';
-        });
-      }
-    })();
-    document.getElementById('gateForm').addEventListener('submit', async function (e) {
-      e.preventDefault();
-      var err = document.getElementById('gErr');
-      var btn = document.getElementById('gBtn');
-      err.textContent = '';
-      btn.disabled = true;
-      btn.innerHTML = '<svg class="spin" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg><span>Signing in...</span>';
-      try {
-        var r = await fetch('/api/auth/login', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            username: document.getElementById('gUser').value.trim(),
-            password: document.getElementById('gPass').value
-          })
-        });
-        var j = await r.json().catch(function () { return {}; });
-        if (!r.ok || !j.ok) {
-          err.textContent = j.error || 'Invalid username or password';
-          btn.disabled = false;
-          btn.textContent = 'Sign in';
-          return;
-        }
-        location.reload();
-      } catch {
-        err.textContent = 'Network error';
-        btn.disabled = false;
-        btn.textContent = 'Sign in';
-      }
-    });
-  </script>
-</body>
-</html>`);
+      res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' });
+      return res.end();
     }
     const publicHtml = path.join(PUBLIC_DIR, 'index.html');
     if (fs.existsSync(publicHtml)) {

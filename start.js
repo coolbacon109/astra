@@ -207,9 +207,9 @@ function clearLegacyGate(res) {
  * operator lands on /h already signed in. v2 checks the socket address and
  * refuses anything carrying proxy headers, so this cannot be reached from
  * outside even if the port were exposed. */
-function localAdminSession() {
+function localAdminSession(username) {
   return new Promise((resolve) => {
-    const payload = '{}';
+    const payload = JSON.stringify(username ? { username } : {});
     const reqUp = http.request(
       {
         host: '127.0.0.1',
@@ -703,12 +703,16 @@ const server = http.createServer(async (req, res) => {
       gate.logHit(req, master ? 'entry-master' : 'entry-account', account || 'master');
       const cookies = [gate.cookieHeader(req, minted.token), gate.clearLegacyCookieHeader()];
       if (!account) {
-        res.writeHead(200, {
-          'content-type': 'application/json; charset=utf-8',
-          'cache-control': 'no-store',
-          'set-cookie': cookies
+        localAdminSession().then((sessionCookie) => {
+          if (sessionCookie) cookies.push(cleanSessionCookie(sessionCookie));
+          res.writeHead(200, {
+            'content-type': 'application/json; charset=utf-8',
+            'cache-control': 'no-store',
+            'set-cookie': cookies
+          });
+          res.end(JSON.stringify({ ok: true, next: destination }));
         });
-        return res.end(JSON.stringify({ ok: true, next: destination }));
+        return;
       }
       loginSession(account, code).then((sessionCookie) => {
         if (sessionCookie) cookies.push(cleanSessionCookie(sessionCookie));
@@ -869,6 +873,22 @@ const server = http.createServer(async (req, res) => {
   if (p === '/v1' || p === '/v1.html' || p.startsWith('/v1/')) {
     res.writeHead(302, { Location: `/v2${search}` });
     return res.end();
+  }
+
+  /* Ensure gated users always have an astra_session so v2 never asks for a second sign-in */
+  const gateTicket = gate.check(req);
+  if (gateTicket && req.method === 'GET' && !cookieValue(req, 'astra_session') &&
+      !p.startsWith('/api/') && !p.startsWith('/assets/') && !p.startsWith('/css/') &&
+      !p.startsWith('/js/') && !p.startsWith('/vendor/') && !p.startsWith('/scramjet/')) {
+    const uname = String(gateTicket.label || '').startsWith('acct:') ? String(gateTicket.label).slice(5) : null;
+    localAdminSession(uname).then((sessionCookie) => {
+      if (sessionCookie) {
+        res.writeHead(302, { Location: req.url, 'Set-Cookie': cleanSessionCookie(sessionCookie), 'Cache-Control': 'no-store' });
+        return res.end();
+      }
+      proxyTo(req, res, p + search);
+    });
+    return;
   }
 
   /* everything else belongs to V2 */

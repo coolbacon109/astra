@@ -19,9 +19,9 @@ const PERSONAS = [
   { id: 'tsundere', label: 'Tsundere', desc: 'Hmph! Not like I care or anything', hero: "It's not like I wanted to help you!", icon: TSUNDERE_ICON_SVG, cursorHtml: '' },
   { id: 'tutor', label: 'Study Tutor', desc: 'Step-by-step teacher & quizzer', hero: 'Ready to learn something new?', icon: TUTOR_ICON_SVG, cursorHtml: '' },
   { id: 'coder', label: 'Code Wizard', desc: 'Sharp senior dev & debugger', hero: 'Show me the code.', icon: CODER_ICON_SVG, cursorHtml: '' },
-  { id: 'roast', label: 'Sarcastic', desc: 'Dry humor & witty roasts', hero: 'Oh, you again. What is it?', icon: ROAST_ICON_SVG, cursorHtml: '' },
-  { id: 'hype', label: 'Hype Bro', desc: 'Locked in & maximum energy', hero: "LET'S GOOO, WE LOCKED IN!", icon: HYPE_ICON_SVG, cursorHtml: '' },
-  { id: 'verity', label: 'Verity', desc: 'Personal Helper Friend', hero: "Hello!~ I'm Verity.", icon: VERITY_ICON_IMG, cursorHtml: VERITY_CURSOR_IMG },
+  { id: 'roast', label: 'Sarcastic', desc: 'Yea im not laughing.. Type shi', hero: 'Oh, you again. What is it?', icon: ROAST_ICON_SVG, cursorHtml: '' },
+  { id: 'hype', label: 'Hype Brodini', desc: 'Type shi', hero: "LET'S GOOO, WE LOCKED IN!", icon: HYPE_ICON_SVG, cursorHtml: '' },
+  { id: 'verity', label: 'Verity', desc: 'Verity verity verity.', hero: "Hello!~ I'm Verity.", icon: VERITY_ICON_IMG, cursorHtml: VERITY_CURSOR_IMG },
   { id: 'jarvis', label: 'Jarvis', desc: 'Stark British AI butler', hero: 'J.A.R.V.I.S. at your service.', icon: IRONMAN_ICON_IMG, cursorHtml: IRONMAN_CURSOR_IMG },
   { id: 'friday', label: 'Friday', desc: 'Tactical Stark AI', hero: 'F.R.I.D.A.Y. online, Boss.', icon: IRONMAN_ICON_IMG, cursorHtml: IRONMAN_CURSOR_IMG }
 ];

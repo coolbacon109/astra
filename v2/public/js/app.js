@@ -1323,6 +1323,6 @@ window.addEventListener('popstate', (e) => {
     }
   } catch {}
   clearTimeout(splashCap);
-  authGate?.classList.remove('hidden');
   hideSplash();
+  location.replace('/');
 })();
