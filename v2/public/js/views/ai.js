@@ -891,7 +891,7 @@ export async function mount(container, ctx) {
       wtResultBox.style.display = 'flex';
       wtResultBox.innerHTML = `<div style="display:flex;align-items:center;gap:8px;color:var(--text-muted);font-size:13px;"><span class="astra-star-spin">${STAR_SVG}</span><span id="wtStatusTxt">${isDet ? 'Analyzing writing patterns...' : 'Rewriting with flagship writing model...'}</span></div>`;
     }
-    const BEST_WRITING_MODEL = 'google/gemma-4-31b-it:free';
+    const BEST_WRITING_MODEL = 'deepseek/deepseek-v4.1-flash';
     const prompt = isDet
       ? `Analyze the following text for AI-generation likelihood. Return ONLY valid JSON with keys: "aiPercent" (integer 0-100), "verdict" (short label like "Likely Human", "Mixed / Edited", or "Likely AI-Generated"), "summary" (2 concise sentences explaining perplexity, burstiness, and phrasing), and "signals" (array of up to 4 short bullet strings citing specific patterns).\n\nTEXT:\n${text.slice(0, 5000)}`
       : `Rewrite the following text in a "${style}" style. Preserve all core facts and meaning, vary sentence length naturally, avoid cliché AI filler phrases, and return ONLY the rewritten text.\n\nTEXT:\n${text.slice(0, 5000)}`;

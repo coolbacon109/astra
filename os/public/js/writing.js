@@ -1,7 +1,7 @@
 // Writing tools: an AI-writing detector and a rewriter, both run by Claude on the server.
 import { h, api } from "./util.js";
 
-const TONES = ["clearer", "simpler", "more formal", "more casual", "shorter"];
+const TONES = ["humanize", "clearer", "simpler", "more formal", "more casual", "shorter"];
 
 export function writing(body, session) {
   let mode = "detect", tone = "clearer", busy = false;
