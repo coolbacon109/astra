@@ -339,6 +339,13 @@ function getSafeCurrentTime() {
   return d > 0 ? Math.min(t, d) : t;
 }
 
+export function getPlaybackTime() {
+  if (activeBackend === 'yt' && ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
+    try { return Number(ytPlayer.getCurrentTime()) || ytCurTime || 0; } catch {}
+  }
+  return getSafeCurrentTime();
+}
+
 export function getState() {
   const dur = getSafeDuration();
   const cur = getSafeCurrentTime();

@@ -3,7 +3,7 @@ import {
   subscribeMusic, formatTime, setQueueAndPlay, playAtIndex, togglePlayPause,
   nextTrack, prevTrack, seekPercent, setVolume, toggleShuffle, toggleRepeat,
   stopAndExitMusic, isSongLiked, toggleLikeSong, loadLibraryData, getState,
-  getAudioElement, clearRecentTracks, setSleepTimer
+  getAudioElement, getPlaybackTime, clearRecentTracks, setSleepTimer
 } from '/js/music-engine.js';
 import { getExtensions, openExtensionsModal } from '/js/extensions.js';
 
@@ -266,9 +266,7 @@ export async function mount(container, ctx) {
   }
 
   function lyricClock() {
-    const audio = getAudioElement();
-    if (audio && Number.isFinite(audio.currentTime)) return audio.currentTime;
-    return getState().currentTime || 0;
+    return getPlaybackTime();
   }
 
   // One rAF loop while the pane is open. Sampling the media clock per frame is
