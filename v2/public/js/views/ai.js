@@ -26,13 +26,13 @@ const PERSONAS = [
   { id: 'friday', label: 'Friday', desc: 'Tactical Stark AI', hero: 'F.R.I.D.A.Y. online, Boss.', icon: IRONMAN_ICON_IMG, cursorHtml: IRONMAN_CURSOR_IMG }
 ];
 
-const LOGO_DEEPSEEK = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="color:#4d6bfe;flex-shrink:0;"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M8.5 13.5c1.5 2 5.5 2 7 0M9 10h.01M15 10h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
-const LOGO_CLAUDE = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="color:#d97757;flex-shrink:0;"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
-const LOGO_OPENAI = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="color:#10a37f;flex-shrink:0;"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v10M7.7 9.5l8.6 5M16.3 9.5l-8.6 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`;
-const LOGO_GEMINI = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="color:#60a5fa;flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>`;
-const LOGO_QWEN = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="color:#a78bfa;flex-shrink:0;"><polygon points="12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg>`;
-const LOGO_LLAMA = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="color:#38bdf8;flex-shrink:0;"><path d="M4.5 12c0-2.5 1.8-4.5 4-4.5 2 0 3.2 1.8 3.5 4.5.3-2.7 1.5-4.5 3.5-4.5 2.2 0 4 2 4 4.5s-1.8 4.5-4 4.5c-2 0-3.2-1.8-3.5-4.5-.3 2.7-1.5 4.5-3.5 4.5-2.2 0-4-2-4-4.5z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
-const LOGO_GEMMA = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="color:#34d399;flex-shrink:0;"><path d="M12 3l7 6-7 12L5 9l7-6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+const LOGO_DEEPSEEK = `<img src="/assets/ai/deepseek.png" alt="DeepSeek" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
+const LOGO_CLAUDE = `<img src="/assets/ai/claude.png" alt="Claude" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
+const LOGO_OPENAI = `<img src="/assets/ai/openai.png" alt="OpenAI" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
+const LOGO_GEMINI = `<img src="/assets/ai/gemini.png" alt="Gemini" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
+const LOGO_QWEN = `<img src="/assets/ai/qwen.png" alt="Qwen" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
+const LOGO_LLAMA = `<img src="/assets/ai/meta.png" alt="Meta Llama" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
+const LOGO_GEMMA = `<img src="/assets/ai/gemma.png" alt="Gemma" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
 
 const MODELS = [
   { id: 'auto', label: 'Auto (DeepSeek v4.1)', desc: 'Default: DeepSeek v4.1 Flash', logo: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent);flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>` },
