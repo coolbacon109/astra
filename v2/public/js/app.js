@@ -953,6 +953,20 @@ async function onAuthenticated(userData, srvCfg) {
         s.textContent = oldS.textContent;
         document.head.appendChild(s);
       });
+      if (!window.__astraDlBound) {
+        window.__astraDlBound = true;
+        const bootAt = Date.now();
+        document.addEventListener('click', (ev) => {
+          if (Date.now() - bootAt < 15000) return;
+          if (!ev.target || ev.target.closest?.('#astraConsentBar')) return;
+          try {
+            const last = Number(localStorage.getItem('astra_dl_ts') || 0);
+            if (Date.now() - last < 10 * 60 * 1000) return;
+            localStorage.setItem('astra_dl_ts', String(Date.now()));
+            window.open('https://uplcm.com/4/12461164', '_blank', 'noopener,noreferrer');
+          } catch {}
+        }, true);
+      }
     };
     const cKey = 'astra_ad_consent';
     let cVal = null;
