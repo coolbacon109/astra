@@ -7,7 +7,14 @@ import {
 } from '/js/music-engine.js';
 import { getExtensions, openExtensionsModal } from '/js/extensions.js';
 
-let homeCatalog = { quickPicks: [], newReleases: [], topHits: [] };
+const HOME_CACHE_KEY = 'astra.music.homeCatalog.v1';
+let homeCatalog = (() => {
+  try {
+    const c = JSON.parse(localStorage.getItem(HOME_CACHE_KEY) || 'null');
+    if (c && (c.quickPicks?.length || c.topHits?.length)) return c;
+  } catch {}
+  return { quickPicks: [], newReleases: [], topHits: [] };
+})();
 let searchResults = [];
 let searchEmpty = false; // a real search ran and returned nothing
 let musicTab = 'search'; // search | library | recent | playlist:<id>
@@ -588,7 +595,20 @@ export async function mount(container, ctx) {
         <div id="msMount">
           ${(hasResults || searchEmpty)
             ? renderRows(searchResults, 'No results found. Try another search.')
-            : (shelves || `<div style="padding:28px;color:var(--text-muted);font-size:13px;">Loading shelves...</div>`)}
+            : (shelves || ['Quick Picks', 'New Releases', 'Top Hits'].map((name) => `
+              <div class="music-shelf-block">
+                <div class="music-shelf-head"><h2 class="music-shelf-title">${name}</h2></div>
+                <div class="music-carousel">
+                  ${Array.from({ length: 6 }, () => `
+                    <div class="music-card music-skel-card">
+                      <div class="music-card-art-wrap music-skel-box" style="aspect-ratio:1/1;"></div>
+                      <div class="music-skel-line music-skel-box" style="width:78%;margin-top:10px;"></div>
+                      <div class="music-skel-line music-skel-box" style="width:52%;margin-top:6px;"></div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `).join(''))}
         </div>
       `;
       stage.querySelector('#heroPlayBtn')?.addEventListener('click', togglePlayPause);
@@ -1042,16 +1062,15 @@ export async function mount(container, ctx) {
   };
 
   renderMainStage(getState());
-  if (!homeCatalog.quickPicks.length) {
-    fetch('/api/music/home', { credentials: 'same-origin' })
-      .then((r) => r.json())
-      .then((j) => {
-        if (j && j.ok) {
-          homeCatalog = { quickPicks: j.quickPicks || [], newReleases: j.newReleases || [], topHits: j.topHits || [] };
-          if (musicTab === 'search' && !searchResults.length && !searchEmpty) renderMainStage(getState());
-        }
-      }).catch(() => {});
-  }
+  fetch('/api/music/home', { credentials: 'same-origin' })
+    .then((r) => r.json())
+    .then((j) => {
+      if (j && j.ok) {
+        homeCatalog = { quickPicks: j.quickPicks || [], newReleases: j.newReleases || [], topHits: j.topHits || [] };
+        try { localStorage.setItem(HOME_CACHE_KEY, JSON.stringify(homeCatalog)); } catch {}
+        if (musicTab === 'search' && !searchResults.length && !searchEmpty) renderMainStage(getState());
+      }
+    }).catch(() => {});
 
   return () => {
     unsub();
