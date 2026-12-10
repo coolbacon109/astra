@@ -183,8 +183,9 @@ export function getState() {
 }
 
 // Bind authentic HTMLAudioElement events
-['loadedmetadata', 'durationchange', 'timeupdate', 'play', 'playing', 'pause', 'seeking', 'seeked'].forEach((ev) => {
+['loadedmetadata', 'loadeddata', 'canplay', 'durationchange', 'timeupdate', 'play', 'playing', 'pause', 'seeking', 'seeked'].forEach((ev) => {
   audioEl.addEventListener(ev, () => {
+    if (ev === 'loadeddata' || ev === 'canplay' || ev === 'playing') clearTimeout(window.__astraAudioWatchdog);
     if ((ev === 'loadedmetadata' || ev === 'durationchange') && pendingSeekRatio !== null && getSafeDuration() > 0) {
       audioEl.currentTime = pendingSeekRatio * getSafeDuration();
       pendingSeekRatio = null;
@@ -296,6 +297,7 @@ export function playTrack(track, pushToQueue = true) {
     }
   }
   try { audioEl.pause(); } catch {}
+  track._retriedBackup = false;
   currentTrack = track;
   recordRecent(track);
   pendingSeekRatio = null;
@@ -310,10 +312,10 @@ export function playTrack(track, pushToQueue = true) {
   emit();
   clearTimeout(window.__astraAudioWatchdog);
   window.__astraAudioWatchdog = setTimeout(async () => {
-    if (currentTrack && currentTrack.id === track.id && playbackStatus === 'loading' && !track._retriedBackup) {
+    if (currentTrack && currentTrack.id === track.id && playbackStatus === 'loading' && audioEl.readyState < 2 && !track._retriedBackup) {
       await tryBackupTrack(track);
     }
-  }, 5500);
+  }, 11500);
   // Pre-warm the next track in queue so Next / auto-advance starts instantly
   const nextItem = queue.length > 1 ? queue[(queueIndex + 1) % queue.length] : null;
   if (nextItem && nextItem.id && nextItem.id !== track.id) {

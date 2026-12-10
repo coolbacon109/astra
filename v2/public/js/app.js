@@ -885,8 +885,8 @@ subscribeMusic((st) => {
   if (!pill || !label || !playBtn) return;
   pill.classList.toggle('loaded', !!st.track);
   pill.classList.toggle('playing', !!st.track && !st.paused);
-  label.textContent = st.track ? `${st.track.title} � ${st.track.artist}` : 'Nothing playing';
-  playBtn.textContent = (!st.track || st.paused) ? '?' : '?';
+  label.textContent = st.track ? `${st.track.title} \u2022 ${st.track.artist}` : 'Nothing playing';
+  playBtn.textContent = (!st.track || st.paused) ? '\u25B6' : '\u23F8';
 });
 document.getElementById('miniMusicJumpBtn')?.addEventListener('click', () => navigateRoute('/music'));
 document.getElementById('miniPrevBtn')?.addEventListener('click', () => prevTrack());

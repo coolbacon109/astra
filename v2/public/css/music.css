@@ -1171,3 +1171,145 @@
   .music-lyrics-pane.open,
   .lyric-line { transition: none; animation: none; }
 }
+
+
+/* ------------------------------------------------------------------ */
+/* Spotify-Inspired Visual Polish                                     */
+/* ------------------------------------------------------------------ */
+.music-shell {
+  --sp-green: #1db954;
+  --sp-green-hi: #1ed760;
+  --mus-bg: #121212;
+  --mus-panel: #181818;
+  background: #000;
+  gap: 8px;
+  padding: 8px;
+}
+.music-shell::before {
+  display: none;
+}
+.music-workspace {
+  gap: 8px;
+}
+.music-subnav {
+  background: #121212;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+.music-nav-link.active {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-weight: 700;
+}
+.music-stage {
+  background:
+    linear-gradient(180deg, rgba(29, 185, 84, 0.16) 0%, rgba(18, 18, 18, 0.94) 240px, #121212 100%);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 20px 24px 28px;
+}
+.music-search-box {
+  background: #242424;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  padding: 0 14px;
+}
+.music-search-box:focus-within {
+  border-color: rgba(255, 255, 255, 0.5);
+  background: #2a2a2a;
+}
+.music-source-select {
+  background: #242424;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.music-chip {
+  background: rgba(255, 255, 255, 0.08);
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  font-weight: 600;
+}
+.music-chip:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.music-pill-tab.active,
+.music-dtab.active {
+  background: #fff;
+  color: #000;
+  font-weight: 700;
+}
+.music-card {
+  background: #181818;
+  border-radius: 10px;
+  padding: 14px;
+  border: 0;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+.music-card:hover {
+  background: #282828;
+}
+.music-card-art-wrap {
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.music-card-play {
+  background: var(--sp-green);
+  color: #000;
+  width: 44px;
+  height: 44px;
+  right: 8px;
+  bottom: 8px;
+  font-size: 15px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+}
+.music-card-play:hover {
+  background: var(--sp-green-hi);
+  transform: scale(1.06);
+}
+.music-card.playing .music-card-title,
+.music-row.playing .music-row-title {
+  color: var(--sp-green);
+}
+.music-row:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-radius: 6px;
+}
+.music-hero-card {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.music-hero-actions .btn-accent,
+#musicNewPlBtn,
+#msForm .btn-accent {
+  background: var(--sp-green);
+  color: #000;
+  border-color: var(--sp-green);
+  font-weight: 700;
+  border-radius: 999px;
+}
+.music-hero-actions .btn-accent:hover,
+#musicNewPlBtn:hover,
+#msForm .btn-accent:hover {
+  background: var(--sp-green-hi);
+  border-color: var(--sp-green-hi);
+}
+.music-np-bar {
+  background: #000;
+  border-top: 0;
+  border-radius: 10px;
+  padding: 10px 16px;
+}
+.music-play-btn {
+  background: #fff;
+  color: #000;
+  width: 34px;
+  height: 34px;
+}
+.music-play-btn:hover {
+  background: #e5e5e5;
+  transform: scale(1.06);
+}
+.music-range:hover {
+  accent-color: var(--sp-green);
+}
