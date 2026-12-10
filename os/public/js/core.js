@@ -314,11 +314,11 @@ function initAdConsent(loadFn) {
   if (choice || document.getElementById("astraConsentBar")) return;
   const bar = document.createElement("div");
   bar.id = "astraConsentBar";
-  bar.style.cssText = "position:fixed;left:16px;right:16px;bottom:16px;max-width:520px;margin:0 auto;z-index:99999;background:rgba(18,18,24,.96);color:#f2f2f5;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;font:13px/1.4 system-ui,sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.45)";
-  bar.innerHTML = '<span>We use cookies &amp; ad partners (Monetag) to keep free access running. <a href="/privacy" target="_blank" style="color:#93c5fd;text-decoration:underline">Privacy Policy</a></span>' +
-    '<div style="display:flex;gap:8px;flex-shrink:0">' +
-    '<button type="button" data-c="declined" style="background:transparent;color:#cbd5e1;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit">Decline</button>' +
-    '<button type="button" data-c="accepted" style="background:#fff;color:#09090b;border:0;border-radius:8px;padding:6px 12px;cursor:pointer;font:600 13px system-ui,sans-serif">Accept</button></div>';
+  bar.style.cssText = "position:fixed;right:18px;bottom:18px;width:min(380px,calc(100vw - 36px));z-index:99999;background:rgba(16,16,22,.92);backdrop-filter:blur(14px);color:#f2f2f5;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;font:12.5px/1.45 system-ui,sans-serif;box-shadow:0 14px 36px rgba(0,0,0,.5)";
+  bar.innerHTML = '<span>We use cookies &amp; advertising partners to keep free access running. <a href="/privacy" target="_blank" style="color:#93c5fd;text-decoration:underline">Privacy Policy</a></span>' +
+    '<div style="display:flex;justify-content:flex-end;gap:8px">' +
+    '<button type="button" data-c="declined" style="background:transparent;color:#cbd5e1;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:5px 11px;cursor:pointer;font:inherit">Decline</button>' +
+    '<button type="button" data-c="accepted" style="background:#fff;color:#09090b;border:0;border-radius:8px;padding:5px 12px;cursor:pointer;font:600 12.5px system-ui,sans-serif">Accept</button></div>';
   bar.querySelectorAll("button").forEach((b) => {
     b.onclick = () => {
       const v = b.dataset.c;

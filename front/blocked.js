@@ -464,8 +464,8 @@ footer{border-top:1px solid #e6e8ee;padding:20px 0;color:#8b91a1;font-size:13px}
 <li><strong>Technical Logs:</strong> Standard request metadata (such as IP address for rate limiting and abuse prevention) may be processed temporarily in memory or server logs. We do not sell personal email addresses or account credentials.</li>
 </ul>
 
-<h2>2. Cookies, Local Storage &amp; Third-Party Advertising (Monetag)</h2>
-<p>To keep free access available, we partner with third-party advertising networks, including <strong>Monetag</strong>. Third-party advertisers may place and read cookies, web beacons, local shared objects, or service-worker storage (<code>/sw.js</code>) on your browser to deliver advertisements, cap ad frequency, prevent fraud, and measure campaign performance.</p>
+<h2>2. Cookies, Local Storage &amp; Third-Party Advertising</h2>
+<p>To keep free access available, we partner with third-party advertising networks. Third-party advertisers may place and read cookies, web beacons, local shared objects, or service-worker storage on your browser to deliver advertisements, cap ad frequency, prevent fraud, and measure campaign performance.</p>
 <p>Paid or ad-free accounts do not load third-party advertising scripts.</p>
 
 <h2>3. EU / EEA Visitors (Directive 2002/58/EC &amp; GDPR Consent)</h2>
