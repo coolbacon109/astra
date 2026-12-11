@@ -189,9 +189,14 @@ export async function mount(container, ctx) {
       .ai-suggest-card { padding:13px 15px; border-radius:14px; border:1px solid rgba(255,255,255,0.08); background:rgba(20,21,31,0.68); backdrop-filter:blur(12px); cursor:pointer; display:flex; flex-direction:column; gap:4px; transition:all 0.16s ease; text-align:left; }
       .ai-suggest-card:hover { background:rgba(28,30,44,0.86); border-color:color-mix(in srgb, var(--accent) 45%, rgba(255,255,255,0.16)); transform:translateY(-2px); box-shadow:0 10px 24px rgba(0,0,0,0.32); }
       .ai-user-bubble { align-self:flex-end; max-width:74%; padding:11px 16px; border-radius:18px 18px 4px 18px; background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, #1c1f2e), rgba(168,85,247,0.16)); border:1px solid color-mix(in srgb, var(--accent) 32%, rgba(255,255,255,0.12)); color:var(--bright-text); font-size:14px; line-height:1.52; word-break:break-word; white-space:pre-wrap; box-shadow:0 6px 20px rgba(0,0,0,0.22); }
-      .ai-bot-row { align-self:flex-start; width:100%; display:flex; align-items:flex-start; gap:13px; padding:6px 2px; color:var(--bright-text); font-size:14.2px; line-height:1.65; word-break:break-word; }
-      .ai-bot-avatar { width:30px; height:30px; border-radius:50%; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:2px; overflow:hidden; }
+      .ai-bot-row { align-self:flex-start; width:100%; display:flex; align-items:flex-start; gap:13px; padding:10px 12px; border-radius:16px; color:var(--bright-text); font-size:14.5px; line-height:1.7; word-break:break-word; transition:background 0.15s ease; }
+      .ai-bot-row:hover { background:rgba(255,255,255,0.025); }
+      .ai-bot-avatar { width:34px; height:34px; border-radius:50%; border:1.5px solid rgba(255,255,255,0.16); background:rgba(255,255,255,0.05); box-shadow:0 3px 12px rgba(0,0,0,0.4); display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:2px; overflow:hidden; }
       .ai-bot-avatar.is-char img { width:100% !important; height:100% !important; border-radius:50%; object-fit:cover; }
+      .ai-msg-actions { display:flex; align-items:center; gap:4px; margin-top:6px; opacity:0.75; transition:opacity 0.15s ease; }
+      .ai-bot-row:hover .ai-msg-actions { opacity:1; }
+      .ai-msg-act { display:inline-flex; align-items:center; gap:5px; height:26px; padding:0 8px; border:none; border-radius:8px; background:transparent; color:var(--text-muted); font-size:11.5px; font-weight:600; cursor:pointer; transition:background 0.14s ease, color 0.14s ease; }
+      .ai-msg-act:hover { background:rgba(255,255,255,0.08); color:var(--bright-text); }
       .ai-main .astra-dd-menu { bottom:108px; backdrop-filter:blur(18px); background:rgba(16,17,26,0.96); }
       .ai-composer-form { display:flex; flex-direction:column; gap:8px; padding:12px 14px 10px; border-radius:22px; background:rgba(18,19,28,0.88); backdrop-filter:blur(20px); border:1px solid rgba(255,255,255,0.11); box-shadow:0 14px 40px rgba(0,0,0,0.52); transition:border-color 0.16s ease, box-shadow 0.16s ease; }
       .ai-composer-form:focus-within { border-color:color-mix(in srgb, var(--accent) 55%, rgba(255,255,255,0.22)); box-shadow:0 14px 42px rgba(0,0,0,0.55), 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent); }
@@ -724,7 +729,8 @@ export async function mount(container, ctx) {
       const meta = getModelMeta(m.model || selectedModel);
       const pMeta = getPersonaMeta(m.persona || selectedPersona);
       const msgAvatar = pMeta.id !== 'astra' ? pMeta.icon : meta.logo;
-      const msgAuthor = pMeta.id !== 'astra' ? `${pMeta.label} · ${meta.label}` : meta.label;
+      const msgAuthor = pMeta.id !== 'astra' ? pMeta.label : meta.label;
+      const msgModelSub = pMeta.id !== 'astra' ? meta.label : '';
       const isLast = idx === msgs.length - 1;
       const thoughtSec = m.elapsedMs ? `${(m.elapsedMs / 1000).toFixed(1)}s` : '';
       const reasoningTxt = Array.isArray(m.reasoning_details)
@@ -733,9 +739,10 @@ export async function mount(container, ctx) {
       return `<div class="ai-bot-row">
         <div class="ai-bot-avatar${pMeta.id !== 'astra' ? ' is-char' : ''}" title="${ctx.escapeHtml(msgAuthor)}">${msgAvatar}</div>
         <div style="flex:1;min-width:0;">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
-            <span style="font-size:12.5px;font-weight:700;color:var(--bright-text);">${ctx.escapeHtml(msgAuthor)}</span>
-            ${thoughtSec ? `<span style="padding:1px 7px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.09);font-size:10.5px;color:var(--text-muted);">${thoughtSec}</span>` : ''}
+          <div style="display:flex;align-items:center;gap:7px;margin-bottom:4px;flex-wrap:wrap;">
+            <span style="font-size:13.5px;font-weight:700;color:var(--bright-text);letter-spacing:-0.01em;">${ctx.escapeHtml(msgAuthor)}</span>
+            ${msgModelSub ? `<span style="font-size:11.5px;font-weight:500;color:var(--text-muted);">${ctx.escapeHtml(msgModelSub)}</span>` : ''}
+            ${thoughtSec ? `<span style="padding:1px 7px;border-radius:999px;background:rgba(255,255,255,0.055);font-family:var(--font-mono);font-size:10.5px;color:var(--text-muted);">${thoughtSec}</span>` : ''}
           </div>
           ${reasoningTxt ? `<details style="margin-bottom:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-4);font-size:12px;color:var(--text-muted);"><summary style="cursor:pointer;font-weight:600;color:var(--text);">Thinking process</summary><div style="margin-top:6px;white-space:pre-wrap;line-height:1.45;">${ctx.escapeHtml(reasoningTxt)}</div></details>` : ''}
           <div class="astra-ai-answer" style="white-space:pre-wrap;">${formatAiText(m.text)}</div>
@@ -769,9 +776,9 @@ export async function mount(container, ctx) {
               </div>
             `;
           })() : ''}
-          <div style="display:flex;align-items:center;gap:6px;margin-top:8px;">
-            <button type="button" class="btn" data-copy-msg="${idx}" style="height:25px;padding:0 9px;font-size:11px;gap:4px;border-radius:999px;opacity:0.82;">${COPY_SVG}<span>Copy</span></button>
-            ${isLast && !busy ? `<button type="button" class="btn" data-regen-last style="height:25px;padding:0 9px;font-size:11px;gap:4px;border-radius:999px;opacity:0.82;">${REGEN_SVG}<span>Regenerate</span></button>` : ''}
+          <div class="ai-msg-actions">
+            <button type="button" class="ai-msg-act" data-copy-msg="${idx}" title="Copy response">${COPY_SVG}<span>Copy</span></button>
+            ${isLast && !busy ? `<button type="button" class="ai-msg-act" data-regen-last title="Regenerate response">${REGEN_SVG}<span>Regenerate</span></button>` : ''}
           </div>
         </div>
       </div>`;

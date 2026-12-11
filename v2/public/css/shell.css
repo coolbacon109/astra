@@ -1295,12 +1295,11 @@ html.xmas-theme .home-motd {
   filter: drop-shadow(0 0 18px rgba(226, 240, 255, 0.35));
 }
 
-/* Glowing AI Answers */
+/* Clean AI Answers */
 .astra-ai-answer {
-  padding: 10px 14px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--accent) 6%, rgba(255, 255, 255, 0.03));
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, 0.08));
-  box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 18%, transparent), inset 0 0 14px color-mix(in srgb, var(--accent) 6%, transparent);
-  text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 32%, transparent);
+  padding: 2px 0;
+  color: rgba(244, 245, 250, 0.94);
+  font-size: 14.5px;
+  line-height: 1.7;
+  letter-spacing: -0.005em;
 }
