@@ -991,7 +991,7 @@ export async function mount(container, ctx) {
     lastRenderedDay = lastDay;
     lastRenderedMsg = prevMsg;
     feedEl.innerHTML = chunks.join('');
-    feedEl.scrollTop = feedEl.scrollHeight;
+    requestAnimationFrame(() => { feedEl.scrollTop = feedEl.scrollHeight; });
   }
 
   function appendSingleMessage(m) {
@@ -999,12 +999,12 @@ export async function mount(container, ctx) {
     const searchQ = (container.querySelector('#chatSearchInput')?.value || '').trim();
     if (searchQ) return renderMessages();
     rebuildMemberMap();
-    const atBottom = (feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight) < 140;
+    const atBottom = (feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight) < 160;
     const built = buildMsgHtml(m, lastRenderedMsg, lastRenderedDay);
     lastRenderedDay = built.nextDay;
     lastRenderedMsg = built.nextPrev;
     feedEl.insertAdjacentHTML('beforeend', built.html);
-    if (atBottom) feedEl.scrollTop = feedEl.scrollHeight;
+    if (atBottom) requestAnimationFrame(() => { feedEl.scrollTop = feedEl.scrollHeight; });
   }
 
   const toggleReact = async (messageId, emoji) => {
@@ -1341,7 +1341,7 @@ export async function mount(container, ctx) {
         gifGrid.innerHTML = '<div style="grid-column:1/-1;padding:18px;text-align:center;color:#949ba4;font-size:12px;">No GIFs found</div>';
         return;
       }
-      gifGrid.innerHTML = urls.map((u) => `<img src="/api/img?url=${encodeURIComponent(u)}" data-send-gif="${ctx.escapeHtml(u)}" loading="lazy" alt="GIF" />`).join('');
+      gifGrid.innerHTML = urls.map((u) => `<img src="/api/img?url=${encodeURIComponent(u)}" data-send-gif="${ctx.escapeHtml(u)}" loading="lazy" decoding="async" alt="GIF" onerror="this.style.display='none';" />`).join('');
     } catch {
       gifGrid.innerHTML = '<div style="grid-column:1/-1;padding:18px;text-align:center;color:#949ba4;font-size:12px;">Failed to load GIFs</div>';
     }
@@ -1400,6 +1400,10 @@ export async function mount(container, ctx) {
     replyStrip.classList.remove('visible');
     const j = await r.json();
     if (!r.ok || !j.ok) return ctx.showToast(j.error || 'Failed to save message');
+    if (j.cleared) {
+      await loadChannel(activeChannel);
+      return;
+    }
     if (j.message && !messages.some((m) => m.id === j.message.id)) {
       messages.push(j.message);
       appendSingleMessage(j.message);
@@ -1409,6 +1413,16 @@ export async function mount(container, ctx) {
       appendSingleMessage(j.botMessage);
     }
   };
+
+  const closePopoversOnOutside = (e) => {
+    if (gifPop && !e.target.closest('#chatGifPop') && !e.target.closest('#chatGifBtn')) {
+      gifPop.classList.remove('visible');
+    }
+    if (emojiPop && !e.target.closest('#chatEmojiPop') && !e.target.closest('#chatEmojiBtn')) {
+      emojiPop.classList.remove('visible');
+    }
+  };
+  document.addEventListener('click', closePopoversOnOutside);
 
   container.querySelector('#chatMeBar')?.addEventListener('click', () => openEditProfileModal());
   container.querySelector('#chatEditProfileBtn')?.addEventListener('click', () => openEditProfileModal());
@@ -1455,6 +1469,7 @@ export async function mount(container, ctx) {
 
   return () => {
     unmounted = true;
+    document.removeEventListener('click', closePopoversOnOutside);
     clearTimeout(wsRetryTimer);
     clearTimeout(gifTimer);
     clearInterval(typingPruneTimer);

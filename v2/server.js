@@ -5427,7 +5427,7 @@ const server = http.createServer(async (req, res) => {
       return res.end('Bad URL');
     }
     const h = u.hostname.toLowerCase();
-    const ALLOWED_IMG_HOSTS = ['cdn.discordapp.com', 'media.tenor.com', 'media.giphy.com', 'i.ytimg.com', 'yt3.ggpht.com', 'lh3.googleusercontent.com', 'googleusercontent.com', 'ytimg.com', 'i1.sndcdn.com', 'i.scdn.co', 'resources.tidal.com', 'upload.wikimedia.org', 'commons.wikimedia.org', 'thumb.wikimedia.org', 'raw.githubusercontent.com', 'cdn.jsdelivr.net'];
+    const ALLOWED_IMG_HOSTS = ['cdn.discordapp.com', 'tenor.com', 'giphy.com', 'i.ytimg.com', 'yt3.ggpht.com', 'lh3.googleusercontent.com', 'googleusercontent.com', 'ytimg.com', 'i1.sndcdn.com', 'i.scdn.co', 'resources.tidal.com', 'upload.wikimedia.org', 'commons.wikimedia.org', 'thumb.wikimedia.org', 'raw.githubusercontent.com', 'cdn.jsdelivr.net'];
     if (u.protocol !== 'https:' || !ALLOWED_IMG_HOSTS.some((d) => h === d || h.endsWith('.' + d))) {
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('Disallowed image host');
@@ -7744,9 +7744,20 @@ const server = http.createServer(async (req, res) => {
         headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0.0.0' }
       }).then((r) => r.text());
       clearTimeout(timer);
-      const urls = [...new Set([...html.matchAll(/https:\/\/media\.tenor\.com\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.gif/g)].map((m) => m[0]))].slice(0, 24);
-      chatGifSearchCache.set(cacheKey, { gifs: urls, expires: Date.now() + 10 * 60 * 1000 });
-      return sendJson(res, 200, { ok: true, gifs: urls });
+      const webpUrls = [...new Set([...html.matchAll(/https:\/\/media\d*\.tenor\.com\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.webp/g)].map((m) => m[0]))];
+      const gifUrls = [...new Set([...html.matchAll(/https:\/\/media\d*\.tenor\.com\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\.gif/g)].map((m) => m[0]))];
+      // Prefer compact Tenor animated .webp (5x-10x smaller & faster) with .gif fallback
+      const combined = [];
+      const seenSlug = new Set();
+      for (const u of [...webpUrls, ...gifUrls]) {
+        const slug = u.split('/').pop().replace(/\.(webp|gif)$/i, '');
+        if (seenSlug.has(slug)) continue;
+        seenSlug.add(slug);
+        combined.push(u);
+        if (combined.length >= 16) break;
+      }
+      chatGifSearchCache.set(cacheKey, { gifs: combined, expires: Date.now() + 10 * 60 * 1000 });
+      return sendJson(res, 200, { ok: true, gifs: combined });
     } catch {
       return sendJson(res, 200, { ok: true, gifs: [] });
     }
@@ -8371,7 +8382,7 @@ const server = http.createServer(async (req, res) => {
         const rawMediaUrl = String((body && body.mediaUrl) || '').trim();
         const validMediaUrl =
           rawMediaUrl && (
-            /^https:\/\/(?:media\.tenor\.com|media\.giphy\.com|cdn\.discordapp\.com)\/[^\s"'<>]+$/i.test(rawMediaUrl) ||
+            /^https:\/\/(?:media\d*\.tenor\.com|c\.tenor\.com|media\d*\.giphy\.com|cdn\.discordapp\.com)\/[^\s"'<>]+$/i.test(rawMediaUrl) ||
             /^\/assets\/chat\/[A-Za-z0-9_.-]+$/.test(rawMediaUrl) ||
             /^\/api\/chat\/uploads\/[A-Za-z0-9._-]+$/.test(rawMediaUrl) ||
             /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(rawMediaUrl)
@@ -8451,43 +8462,187 @@ const server = http.createServer(async (req, res) => {
         };
         data[channel].push(entry);
 
-        if (/^!(?:updates|whatsnew|bot|help|ping)$/i.test(text) || /@astra[\s-]*bot/i.test(text)) {
-          const isPing = /^!ping$/i.test(text);
-          const isHelp = /^!help$/i.test(text);
-          const botTitle = isPing ? 'Astra Bot - Pong' : (isHelp ? 'Astra Bot - Commands' : 'Astra Bot - Latest Updates');
-          const botIntro = isPing
-            ? 'Online and ready!'
-            : (isHelp ? 'Available chat commands:' : 'Here is what was just added to Astra:');
-          const botBullets = isPing
-            ? [`Latency: ${Math.max(1, Date.now() - nowTs)}ms`, 'Type !updates or !help anytime']
-            : (isHelp
-              ? ['!updates — Latest Astra features & changelog', '!ping — Check bot status', '@astra-bot — Mention me anywhere']
-              : [
-                  'Profile Pictures, Custom Statuses, Bios, Banners & Real Discord Decorations',
-                  'Direct Messages (1-on-1 DMs), @Pings & Mention Autocomplete',
-                  'Astra AI with Live Model Logos, Thinking Timer & Pop-Out Screen Share',
-                  '200 AI Messages/Day, Custom Extensions & New Wallpapers'
-                ]);
-          const botReply = hydrateChatMessage(buildAstraBotMessage(
-            channel,
-            botTitle,
-            botIntro,
-            botBullets
-          ));
+        const isBotCmd = /^!(?:update|updates|up|whatsnew|bot|help|commands|ping|8ball|coin|flip|roll|roast|hype|poll|userinfo|serverinfo|purge|clear|ai)(?:\s|$)/i.test(text);
+        const isBotMention = /@astra[\s-]*bot/i.test(text);
+        if (isBotCmd || isBotMention) {
+          const cmdMatch = text.match(/^!([a-z0-9]+)(?:\s+([\s\S]+))?$/i);
+          const cmd = cmdMatch ? cmdMatch[1].toLowerCase() : 'ai';
+          const arg = cmdMatch ? String(cmdMatch[2] || '').trim() : text.replace(/@astra[\s-]*bot/ig, '').trim();
+          let botTitle = 'Astra Bot';
+          let botIntro = '';
+          let botBullets = [];
+          let botReactions = null;
+
+          if (cmd === 'ping') {
+            const upMin = Math.floor(process.uptime() / 60);
+            const onlineCnt = getChatMembersList().filter((m) => m.online).length;
+            botTitle = 'Astra Bot · Pong!';
+            botIntro = 'Online and locked in.';
+            botBullets = [`Latency: ${Math.max(1, Date.now() - nowTs)}ms`, `Uptime: ${upMin}m`, `Online right now: ${onlineCnt}`];
+          } else if (cmd === 'help' || cmd === 'commands') {
+            botTitle = 'Astra Bot · Commands';
+            botIntro = 'Available Discord commands & utilities:';
+            botBullets = [
+              '!ai <question> or @Astra Bot <question> — Ask DeepSeek AI right in chat',
+              '!updates / !update — Latest Astra drops & patch notes',
+              '!poll Question | Opt 1 | Opt 2 — Create a live reaction poll',
+              '!8ball <question>, !roll [NdM], !coin — Fun RNG tools',
+              '!roast [@user] / !hype [@user] — Roast or hype someone up',
+              '!userinfo [@user] / !serverinfo — Inspect user or server stats',
+              '!purge <1-50> — (Admin) Delete recent messages in this channel'
+            ];
+          } else if (cmd === 'update' || cmd === 'updates' || cmd === 'up' || cmd === 'whatsnew') {
+            botTitle = 'Astra Bot · Latest Updates';
+            botIntro = 'Here is what is live on Astra right now:';
+            botBullets = [
+              '1:1 Discord Chat UI with Typing Indicators, Spoilers, Pins, Roles & Fast GIFs',
+              'AI PowerPoint Generator with Real Images + DeepSeek v4.1 Flash Default',
+              'Global @Ping Notifications with Chime & Red Sidebar Badge',
+              'Bypass-Code-Only Login & Link Generator (/links)'
+            ];
+          } else if (cmd === '8ball') {
+            const answers = ['It is certain.', 'Without a doubt.', 'Locked in, yes.', 'Ask again later.', 'Outlook not so good.', 'No cap, definitely yes.', 'Don\'t count on it.', 'Very doubtful.'];
+            botTitle = 'Magic 8-Ball';
+            botIntro = arg ? `Question: "${arg.slice(0, 120)}"` : 'Shake result:';
+            botBullets = [answers[Math.floor(Math.random() * answers.length)]];
+          } else if (cmd === 'coin' || cmd === 'flip') {
+            botTitle = 'Coin Flip';
+            botIntro = Math.random() < 0.5 ? 'Landed on **Heads**!' : 'Landed on **Tails**!';
+          } else if (cmd === 'roll') {
+            const mRoll = (arg || '1d6').match(/^(\d{1,2})?d(\d{1,4})$/i);
+            const cnt = Math.max(1, Math.min(20, mRoll ? Number(mRoll[1] || 1) : 1));
+            const sides = Math.max(2, Math.min(1000, mRoll ? Number(mRoll[2]) : (Number(arg) || 6)));
+            const rolls = Array.from({ length: cnt }, () => Math.floor(Math.random() * sides) + 1);
+            const sum = rolls.reduce((a, b) => a + b, 0);
+            botTitle = `Rolled ${cnt}d${sides}`;
+            botIntro = `Result: **${sum}**`;
+            if (cnt > 1) botBullets = [`Rolls: ${rolls.join(', ')}`];
+          } else if (cmd === 'roast') {
+            const target = arg || `@${sessionUser.username}`;
+            const roasts = [
+              `${target} looks like they type google.com into Bing.`,
+              `${target} brings a spoon to a coding fight and still loses to CSS.`,
+              `${target}'s Wi-Fi moves slower than a Chromebook on 1% battery.`,
+              `${target} asked ChatGPT what 2+2 was and still got it wrong.`
+            ];
+            botTitle = 'Astra Bot · Roast';
+            botIntro = roasts[Math.floor(Math.random() * roasts.length)];
+          } else if (cmd === 'hype') {
+            const target = arg || `@${sessionUser.username}`;
+            const hypes = [
+              `${target} IS LOCKED IN RIGHT NOW. Type shi.`,
+              `W ${target} — undefeated, carrying the whole server fr.`,
+              `${target} woke up today and chose pure greatness.`
+            ];
+            botTitle = 'Astra Bot · Hype';
+            botIntro = hypes[Math.floor(Math.random() * hypes.length)];
+          } else if (cmd === 'poll') {
+            const parts = arg.split('|').map((s) => s.trim()).filter(Boolean);
+            const qText = parts[0] || 'Quick Poll';
+            const opts = parts.slice(1, 5);
+            const emojis = ['1️⃣', '2️⃣', '3️⃣', '4️⃣'];
+            botTitle = `Poll: ${qText}`;
+            botIntro = opts.length ? 'Vote using the reactions below:' : 'Vote 👍 or 👎 below!';
+            botBullets = opts.length ? opts.map((o, i) => `${emojis[i]} ${o}`) : [];
+            botReactions = {};
+            if (opts.length) {
+              opts.forEach((_, i) => { botReactions[emojis[i]] = ['astra-bot']; });
+            } else {
+              botReactions['👍'] = ['astra-bot'];
+              botReactions['👎'] = ['astra-bot'];
+            }
+          } else if (cmd === 'userinfo') {
+            const targetName = (arg || sessionUser.username).replace(/^@/, '').toLowerCase();
+            const uRec = authStore?.users?.[targetName];
+            botTitle = uRec ? `User Info · ${uRec.displayName || uRec.username}` : 'User Not Found';
+            botIntro = uRec ? `@${uRec.username} (${uRec.role || 'user'})` : `No user named @${targetName}`;
+            if (uRec) {
+              botBullets = [
+                `Status: ${uRec.customStatus || 'None'}`,
+                `Bio: ${uRec.bio || 'No bio set'}`,
+                `Roles: ${resolveUserVisualRoles(uRec).map((r) => r.name).join(', ') || 'None'}`
+              ];
+            }
+          } else if (cmd === 'serverinfo') {
+            const allMembers = getChatMembersList();
+            const onlineCnt = allMembers.filter((m) => m.online).length;
+            botTitle = 'Astra Server Info';
+            botIntro = `Channel: #${channel}`;
+            botBullets = [
+              `Members: ${allMembers.length} (${onlineCnt} online)`,
+              `Channels: ${(data._channels || []).length}`,
+              `Messages in #${channel}: ${data[channel].length}`
+            ];
+          } else if ((cmd === 'purge' || cmd === 'clear') && sessionUser.role === 'admin') {
+            const nDel = Math.max(1, Math.min(50, Number(arg) || 5));
+            const removed = data[channel].splice(Math.max(0, data[channel].length - (nDel + 1)), nDel + 1);
+            writeChatStore(data);
+            for (const rm of removed) {
+              if (rm && rm.id) broadcastChatWs({ type: 'message-delete', channel, messageId: rm.id });
+            }
+            const purgeNote = hydrateChatMessage(buildAstraBotMessage(channel, 'Purge Complete', `Cleared ${removed.length} message(s).`, []));
+            data[channel].push(purgeNote);
+            writeChatStore(data);
+            broadcastChatWs({ type: 'chat-message', channel, message: purgeNote });
+            return sendJson(res, 200, { ok: true, cleared: removed.length, botMessage: purgeNote });
+          } else if (cmd === 'ai' || isBotMention || cmd === 'bot') {
+            const aiQ = arg || 'Say hi in one cool sentence!';
+            botTitle = 'Astra Bot · DeepSeek AI';
+            botIntro = 'Thinking...';
+            try {
+              const keyPool = [
+                ...(String(process.env.OPENROUTER_API_KEYS || '').split(/[\s,;]+/)),
+                ...(String(serverConfig.openrouterApiKeys || '').split(/[\s,;]+/)),
+                process.env.OPENROUTER_API_KEY || '',
+                serverConfig.openrouterApiKey || ''
+              ].map((k) => k.trim()).filter(Boolean);
+              if (keyPool.length) {
+                const aiRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${keyPool[0]}`,
+                    'HTTP-Referer': 'https://astra.local',
+                    'X-Title': 'Astra'
+                  },
+                  body: JSON.stringify({
+                    model: 'deepseek/deepseek-v4.1-flash',
+                    max_tokens: 420,
+                    messages: [
+                      { role: 'system', content: 'You are Astra Bot, a chill, witty Discord bot in the Astra server. Answer concisely (under 4 sentences unless asked for more).' },
+                      { role: 'user', content: aiQ }
+                    ]
+                  }),
+                  signal: AbortSignal.timeout(9000)
+                });
+                const aiJ = await aiRes.json().catch(() => null);
+                const replyTxt = String(aiJ?.choices?.[0]?.message?.content || '').trim();
+                botIntro = replyTxt || 'Could not generate a reply right now.';
+              } else {
+                botIntro = 'No OpenRouter API key configured on the server.';
+              }
+            } catch {
+              botIntro = 'AI timed out — try again in a second.';
+            }
+          }
+
+          const rawBot = buildAstraBotMessage(channel, botTitle, botIntro, botBullets);
+          if (botReactions) rawBot.reactions = botReactions;
+          const botReply = hydrateChatMessage(rawBot);
           data[channel].push(botReply);
           if (data[channel].length > 2000) data[channel] = data[channel].slice(-2000);
           writeChatStore(data);
           const hydratedEntry = hydrateChatMessage(entry);
           broadcastChatWs({ type: 'chat-message', channel, message: hydratedEntry });
           broadcastChatWs({ type: 'chat-message', channel, message: botReply });
-          return sendJson(res, 200, { ok: true, message: hydratedEntry, botMessage: botReply, messages: data[channel].slice(-120).map(hydrateChatMessage) });
+          return sendJson(res, 200, { ok: true, message: hydratedEntry, botMessage: botReply });
         }
 
         if (data[channel].length > 2000) data[channel] = data[channel].slice(-2000);
         writeChatStore(data);
         const hydratedEntry = hydrateChatMessage(entry);
         broadcastChatWs({ type: 'chat-message', channel, message: hydratedEntry });
-        return sendJson(res, 200, { ok: true, message: hydratedEntry, messages: data[channel].slice(-120).map(hydrateChatMessage) });
+        return sendJson(res, 200, { ok: true, message: hydratedEntry });
       } catch (e) {
         return sendJson(res, 500, { ok: false, error: e.message || 'failed to save message' });
       }
