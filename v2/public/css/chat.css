@@ -349,9 +349,8 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 12px 0 26px;
-  display: flex;
-  flex-direction: column;
+  padding: 12px 0 28px;
+  display: block;
 }
 
 .dc-welcome-hero {
@@ -400,6 +399,7 @@
 
 .chat-msg {
   display: flex;
+  flex-shrink: 0;
   padding: 4px 48px 4px 72px;
   min-height: 44px;
   position: relative;
@@ -753,6 +753,7 @@
 .chat-composer-wrap {
   padding: 0 16px 20px;
   position: relative;
+  flex-shrink: 0;
 }
 .chat-composer {
   display: flex;
