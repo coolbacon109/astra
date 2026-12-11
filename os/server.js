@@ -785,6 +785,7 @@ async function api(req, res, url) {
     const list = await freeModels();
     let kind = "general", model = FREE_FALLBACK;
     if (body.model && body.model !== "auto" && (body.model === "deepseek/deepseek-v4.1-flash" || list.some((m) => m.id === body.model) || body.model === FREE_FALLBACK) && (!image || list.find((m) => m.id === body.model)?.vision)) { model = body.model; kind = "chosen"; }
+    else if (!image && (!body.model || body.model === "auto")) { model = "deepseek/deepseek-v4.1-flash"; kind = "auto-fast"; }
     else { kind = await routeKind(msgs[msgs.length - 1].content, !!image, list, apiKey); model = pickModel(kind, list); }
     const last = msgs[msgs.length - 1];
     const wire = msgs.map((m) => m === last && image ? { role: "user", content: [{ type: "text", text: m.content }, ...image.map((url) => ({ type: "image_url", image_url: { url } }))] } : m);
@@ -793,7 +794,7 @@ async function api(req, res, url) {
     const ask = (id, key) => fetch(OR_URL(), {
       method: "POST",
       headers: { "content-type": "application/json", authorization: "Bearer " + key, "x-title": "AstraOS" },
-      body: JSON.stringify({ model: id, stream: true, max_tokens: 1200, temperature: 0.3,
+      body: JSON.stringify({ model: id, stream: true, max_tokens: 1200, temperature: 0.3, provider: { sort: "latency" }, ...(!/^openrouter\/free$/i.test(id) ? { reasoning: { effort: "none", exclude: true } } : {}),
         messages: [{ role: "system", content: "You are Astra, the assistant inside AstraOS. Answer straight away with the answer itself. No greeting, no preamble, no restating the question, no filler, no apologies, no sign-off, no offers of more help. Use the fewest words that fully answer. Plain sentences by default; a list or code block only when it is clearly better. Never use emojis. If a screenshot is attached it shows the user's screen: use it only when relevant. If you don't know, say so in one sentence." }, ...wire] }),
       signal: ctl.signal,
     }).catch(() => null);

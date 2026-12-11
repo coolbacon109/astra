@@ -1725,6 +1725,7 @@ export async function mount(container, ctx) {
             mode: selectedMode,
             persona: selectedPersona,
             history: priorHistory,
+            stream: true,
             imageBase64: imgPayload ? imgPayload.base64 : '',
             mimeType: imgPayload ? imgPayload.mimeType : ''
           })
@@ -1734,21 +1735,95 @@ export async function mount(container, ctx) {
             stageEl.innerHTML = `<span class="astra-fix-row"><span>Failed to fetch, automatically fixing<span class="astra-fix-dots"><span>.</span><span>.</span><span>.</span></span></span></span>`;
           }
         });
-        const j = await r.json().catch(() => ({}));
-        const elapsedMs = Math.max(100, Math.round(performance.now() - thinkStartMs));
-        if (r.status === 401) ctx.showToast('Session expired — reload and sign in again');
-        if (j && j.usage) updateUsageUi(j.usage);
-        const reply = (r.ok && j && j.ok && j.reply)
-          ? j.reply
-          : (r.status === 401 ? 'Your session expired after a server update. Reload the page and sign back in to continue.' : (j.error || `Error (${r.status})`));
-        cur.messages.push({ role: 'model', text: reply, model: (j.routedModel || selectedModel), persona: selectedPersona, elapsedMs, reasoning_details: j.reasoning_details || undefined });
-        cur.updatedAt = Date.now();
-        saveThreadsToServer();
+        const ct = String(r.headers.get('content-type') || '').toLowerCase();
+        if (r.ok && ct.includes('text/event-stream') && r.body) {
+          const reader = r.body.getReader();
+          const dec = new TextDecoder();
+          let buf = '';
+          let streamMsg = null;
+          let liveAnswerEl = null;
+          let rafId = 0;
+          let doneMeta = null;
+          const flushStreamDom = () => {
+            rafId = 0;
+            if (!streamMsg) return;
+            if (!liveAnswerEl) {
+              const allAns = msgsEl.querySelectorAll('.astra-ai-answer');
+              liveAnswerEl = allAns[allAns.length - 1] || null;
+            }
+            if (liveAnswerEl) {
+              liveAnswerEl.innerHTML = formatAiText(streamMsg.text);
+              msgsEl.scrollTop = msgsEl.scrollHeight;
+            }
+          };
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            const lines = buf.split('\n');
+            buf = lines.pop() || '';
+            for (const rawLine of lines) {
+              const line = rawLine.trim();
+              if (!line.startsWith('data:')) continue;
+              const payload = line.slice(5).trim();
+              if (!payload) continue;
+              try {
+                const ev = JSON.parse(payload);
+                if (ev.delta) {
+                  if (!streamMsg) {
+                    clearInterval(thinkTimerId);
+                    thinkTimerId = null;
+                    streamMsg = { role: 'model', text: ev.delta, model: selectedModel, persona: selectedPersona };
+                    cur.messages.push(streamMsg);
+                    renderMessages();
+                    const thinkRow = msgsEl.querySelector('#aiThinkingRow');
+                    if (thinkRow) thinkRow.style.display = 'none';
+                    const allAns = msgsEl.querySelectorAll('.astra-ai-answer');
+                    liveAnswerEl = allAns[allAns.length - 1] || null;
+                  } else {
+                    streamMsg.text += ev.delta;
+                    if (!rafId) rafId = requestAnimationFrame(flushStreamDom);
+                  }
+                } else if (ev.done) {
+                  doneMeta = ev;
+                }
+              } catch {}
+            }
+          }
+          if (rafId) { cancelAnimationFrame(rafId); flushStreamDom(); }
+          const elapsedMs = Math.max(100, Math.round(performance.now() - thinkStartMs));
+          if (doneMeta?.usage) updateUsageUi(doneMeta.usage);
+          if (streamMsg) {
+            streamMsg.elapsedMs = elapsedMs;
+            streamMsg.model = doneMeta?.routedModel || selectedModel;
+            if (!streamMsg.text.trim()) streamMsg.text = 'No response generated.';
+          } else {
+            cur.messages.push({ role: 'model', text: 'No response generated.', model: doneMeta?.routedModel || selectedModel, persona: selectedPersona, elapsedMs });
+          }
+          cur.updatedAt = Date.now();
+          saveThreadsToServer();
+        } else {
+          const j = await r.json().catch(() => ({}));
+          const elapsedMs = Math.max(100, Math.round(performance.now() - thinkStartMs));
+          if (r.status === 401) ctx.showToast('Session expired — reload and sign in again');
+          if (j && j.usage) updateUsageUi(j.usage);
+          const reply = (r.ok && j && j.ok && j.reply)
+            ? j.reply
+            : (r.status === 401 ? 'Your session expired after a server update. Reload the page and sign back in to continue.' : (j.error || `Error (${r.status})`));
+          cur.messages.push({ role: 'model', text: reply, model: (j.routedModel || selectedModel), persona: selectedPersona, elapsedMs, reasoning_details: j.reasoning_details || undefined });
+          cur.updatedAt = Date.now();
+          saveThreadsToServer();
+        }
       }
     } catch (err) {
       const elapsedMs = Math.max(100, Math.round(performance.now() - thinkStartMs));
       const stopped = err?.name === 'AbortError';
-      cur.messages.push({ role: 'model', text: stopped ? 'Generation stopped.' : 'Failed to fetch via direct, Scramjet, and Ultraviolet. Check your connection and retry.', model: selectedModel, persona: selectedPersona, elapsedMs });
+      const lastMsg = cur.messages[cur.messages.length - 1];
+      if (stopped && lastMsg && lastMsg.role === 'model') {
+        lastMsg.elapsedMs = elapsedMs;
+      } else {
+        cur.messages.push({ role: 'model', text: stopped ? 'Generation stopped.' : 'Failed to fetch via direct, Scramjet, and Ultraviolet. Check your connection and retry.', model: selectedModel, persona: selectedPersona, elapsedMs });
+      }
     } finally {
       clearInterval(thinkTimerId);
       thinkTimerId = null;

@@ -9253,8 +9253,9 @@ const server = http.createServer(async (req, res) => {
         ? ['deepseek/deepseek-v4.1-flash', 'google/gemini-2.5-flash-lite', 'openai/gpt-5-nano', 'qwen/qwen3.8-flash']
         : ['deepseek/deepseek-v4.1-flash', 'qwen/qwen3.8-flash', 'openai/gpt-5-nano', 'google/gemini-2.5-flash-lite', 'google/gemma-4-31b-it:free'];
       const modelChain = [model, ...fallbackList.filter((m) => m !== model)];
+      const wantStream = !!body.stream;
 
-      const callOpenRouter = async (targetModel, chain, timeoutMs = 12000) => {
+      const callOpenRouter = async (targetModel, chain, timeoutMs = 15000, streamMode = false) => {
         let lastRes = { upstream: { ok: false, status: 504 }, data: { error: { message: 'Upstream timeout' } } };
         for (const candidateKey of orderedKeys) {
           apiKey = candidateKey;
@@ -9262,11 +9263,15 @@ const server = http.createServer(async (req, res) => {
             const bodyPayload = {
               model: targetModel,
               messages,
-              max_tokens: 2048
+              max_tokens: 2048,
+              provider: { sort: 'latency' }
             };
+            if (streamMode) bodyPayload.stream = true;
             if (Array.isArray(chain) && chain.length > 1) bodyPayload.models = chain.slice(0, 3);
-            if (mode !== 'step-by-step' && !/^openrouter\/free$/i.test(targetModel)) {
-              bodyPayload.reasoning = { effort: 'low', exclude: true };
+            if (!/^openrouter\/free$/i.test(targetModel)) {
+              bodyPayload.reasoning = mode === 'step-by-step'
+                ? { effort: 'low' }
+                : { effort: 'none', exclude: true };
             }
             const up = await fetch('https://openrouter.ai/api/v1/chat/completions', {
               method: 'POST',
@@ -9279,9 +9284,12 @@ const server = http.createServer(async (req, res) => {
               body: JSON.stringify(bodyPayload),
               signal: AbortSignal.timeout(timeoutMs)
             });
+            if (streamMode && up.ok && up.body) {
+              return { upstream: up, data: null, stream: true };
+            }
             const d = await up.json().catch(() => null);
             lastRes = { upstream: up, data: d };
-            if (up.ok && d && !d.error) return lastRes;
+            if (!streamMode && up.ok && d && !d.error) return lastRes;
             if (up.status === 401 || up.status === 402 || up.status === 403 || up.status === 429) {
               orCooldowns.set(apiKey, Date.now() + (up.status === 429 ? 60000 : 900000));
               continue;
@@ -9302,22 +9310,82 @@ const server = http.createServer(async (req, res) => {
       };
 
       let usedModel = model;
-      let { upstream, data } = await callOpenRouter(model, modelChain, 14000);
-      if (!hasUsableReply(upstream, data)) {
+      let { upstream, data, stream: isStreamRes } = await callOpenRouter(model, modelChain, 15000, wantStream);
+      const needsRetry = wantStream ? !(isStreamRes && upstream?.ok && upstream?.body) : !hasUsableReply(upstream, data);
+      if (needsRetry) {
         const fallbacks = rawImg
           ? ['deepseek/deepseek-v4.1-flash', 'google/gemini-2.5-flash-lite', 'openai/gpt-5-nano', 'google/gemma-4-31b-it:free']
           : ['deepseek/deepseek-v4.1-flash', 'qwen/qwen3.8-flash', 'openai/gpt-5-nano', 'google/gemini-2.5-flash-lite', 'google/gemma-4-31b-it:free'];
         for (const fb of fallbacks) {
           if (fb === model) continue;
-          const retry = await callOpenRouter(fb);
-          if (hasUsableReply(retry.upstream, retry.data)) {
+          const retry = await callOpenRouter(fb, null, 15000, wantStream);
+          const okRetry = wantStream ? !!(retry.stream && retry.upstream?.ok && retry.upstream?.body) : hasUsableReply(retry.upstream, retry.data);
+          if (okRetry) {
             upstream = retry.upstream;
             data = retry.data;
+            isStreamRes = !!retry.stream;
             usedModel = fb;
             break;
           }
         }
       }
+
+      if (wantStream && isStreamRes && upstream?.ok && upstream?.body) {
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          'Connection': 'keep-alive',
+          'X-Accel-Buffering': 'no'
+        });
+        const reader = upstream.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        let reportedModel = '';
+        let fullText = '';
+        let closed = false;
+        req.on('close', () => {
+          closed = true;
+          try { reader.cancel(); } catch {}
+        });
+        try {
+          while (!closed) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            const lines = buf.split('\n');
+            buf = lines.pop() || '';
+            for (const rawLine of lines) {
+              const line = rawLine.trim();
+              if (!line.startsWith('data:')) continue;
+              const payload = line.slice(5).trim();
+              if (!payload || payload === '[DONE]') continue;
+              try {
+                const parsed = JSON.parse(payload);
+                if (parsed.model) reportedModel = parsed.model;
+                const delta = parsed?.choices?.[0]?.delta?.content;
+                if (delta) {
+                  fullText += delta;
+                  if (!closed) res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+                }
+              } catch {}
+            }
+          }
+        } catch {}
+        if (!closed) {
+          const nextUsage = fullText.trim() ? recordAiUsageForUser(sessionUser) : usageBefore;
+          res.write(`data: ${JSON.stringify({
+            done: true,
+            ok: true,
+            model: reportedModel || usedModel,
+            routedModel: usedModel,
+            routedLabel: MODEL_LABELS[usedModel] || usedModel,
+            usage: nextUsage
+          })}\n\n`);
+          res.end();
+        }
+        return;
+      }
+
       if (!hasUsableReply(upstream, data)) {
         const raw = String(data?.error?.message || data?.message || '').trim();
         const friendly = /provider returned error|no endpoints|rate.?limit|overload|busy|capacity/i.test(raw) || !raw
