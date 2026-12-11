@@ -89,16 +89,13 @@ const MODELS = [
   { id: 'openai/gpt-6-luna', label: 'GPT-6 Luna', desc: 'Fast next-gen OpenAI all-rounder', logo: LOGO_OPENAI },
   { id: 'openai/gpt-6-luna-pro', label: 'GPT-6 Luna Pro', desc: 'High-accuracy OpenAI Luna chat', logo: LOGO_OPENAI },
   { id: 'anthropic/claude-haiku-5.5', label: 'Claude Haiku 5.5', desc: 'Fast sharp writing, analysis & coding', logo: LOGO_CLAUDE },
-  { id: 'google/gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite', desc: 'Ultra-fast Google multimodal chat', logo: LOGO_GEMINI },
   { id: 'google/gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite', desc: 'Fast Google multimodal chat', logo: LOGO_GEMINI },
   { id: 'openai/gpt-5-nano', label: 'GPT-5 Nano', desc: 'Fast OpenAI lightweight chat & vision', logo: LOGO_OPENAI },
-  { id: 'openai/gpt-5-mini', label: 'GPT-5 Mini', desc: 'Balanced OpenAI everyday reasoning', logo: LOGO_OPENAI },
   { id: 'qwen/qwen4-35b-a3b', label: 'Qwen 4 35B', desc: 'Ultra-fast lightweight all-rounder', logo: LOGO_QWEN },
   { id: 'qwen/qwen3.8-flash', label: 'Qwen 3.8 Flash', desc: 'Fast coding, math & vision', logo: LOGO_QWEN },
   { id: 'meta-llama/llama-4-scout', label: 'Llama 4 Scout', desc: 'Ultra-fast open-weight chat & vision', logo: LOGO_LLAMA },
   { id: 'z-ai/glm-5.3-flash', label: 'GLM 5.3 Flash', desc: 'Snappy multilingual chat & coding', logo: LOGO_FLASH },
   { id: 'minimax/minimax-m3.1-flash', label: 'MiniMax M3.1 Flash', desc: 'Fast creative & everyday assistant', logo: LOGO_FLASH },
-  { id: 'moonshotai/kimi-k3.1-pro', label: 'Kimi K3.1 Pro', desc: 'Strong reasoning & writing assistant', logo: LOGO_FLASH },
   { id: 'nvidia/nemotron-3.5-super-vl', label: 'Nemotron 3.5 Super VL', desc: 'Vision, math & structured tasks', logo: LOGO_NVIDIA }
 ];
 

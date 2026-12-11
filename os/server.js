@@ -763,11 +763,12 @@ async function api(req, res, url) {
       { id: "openai/gpt-6-luna", name: "GPT-6 Luna", note: "Fast next-gen OpenAI all-rounder", vision: false },
       { id: "openai/gpt-6-luna-pro", name: "GPT-6 Luna Pro", note: "High-accuracy OpenAI Luna chat", vision: false },
       { id: "anthropic/claude-haiku-5.5", name: "Claude Haiku 5.5", note: "Fast sharp writing, analysis & coding", vision: false },
-      { id: "google/gemini-3.5-flash-lite", name: "Gemini 3.5 Flash Lite", note: "Ultra-fast Google multimodal chat", vision: true },
+      { id: "google/gemini-2.5-flash-lite", name: "Gemini 2.5 Flash Lite", note: "Fast Google multimodal chat", vision: true },
+      { id: "openai/gpt-5-nano", name: "GPT-5 Nano", note: "Fast OpenAI lightweight chat & vision", vision: true },
       { id: "qwen/qwen4-35b-a3b", name: "Qwen 4 35B", note: "Ultra-fast lightweight all-rounder", vision: false },
+      { id: "qwen/qwen3.8-flash", name: "Qwen 3.8 Flash", note: "Fast coding, math & vision", vision: true },
       { id: "z-ai/glm-5.3-flash", name: "GLM 5.3 Flash", note: "Snappy multilingual chat & coding", vision: false },
       { id: "minimax/minimax-m3.1-flash", name: "MiniMax M3.1 Flash", note: "Fast creative & everyday assistant", vision: false },
-      { id: "moonshotai/kimi-k3.1-pro", name: "Kimi K3.1 Pro", note: "Strong reasoning & writing assistant", vision: false },
       { id: "nvidia/nemotron-3.5-super-vl", name: "Nemotron 3.5 Super VL", note: "Vision, math & structured tasks", vision: true }
     ];
     const extra = (own.length ? own : all.slice(0, 8)).map((m) => ({ id: m.id, name: m.name, note: m.note || "", vision: m.vision }));
@@ -793,7 +794,7 @@ async function api(req, res, url) {
     if (pictures.reduce((n, v) => n + v.length, 0) > 4200000) throw new HttpError(413, "Those pictures are too big. Try smaller ones.");
     const image = pictures.length ? pictures : null;
     const list = await freeModels();
-    const OS_PAID_ALLOW = new Set(["deepseek/deepseek-v4.1-flash", "openai/gpt-6-luna", "openai/gpt-6-luna-pro", "anthropic/claude-haiku-5.5", "google/gemini-3.5-flash-lite", "qwen/qwen4-35b-a3b", "z-ai/glm-5.3-flash", "minimax/minimax-m3.1-flash", "moonshotai/kimi-k3.1-pro", "nvidia/nemotron-3.5-super-vl"]);
+    const OS_PAID_ALLOW = new Set(["deepseek/deepseek-v4.1-flash", "openai/gpt-6-luna", "openai/gpt-6-luna-pro", "anthropic/claude-haiku-5.5", "google/gemini-2.5-flash-lite", "openai/gpt-5-nano", "qwen/qwen4-35b-a3b", "qwen/qwen3.8-flash", "z-ai/glm-5.3-flash", "minimax/minimax-m3.1-flash", "nvidia/nemotron-3.5-super-vl"]);
     let kind = "general", model = FREE_FALLBACK;
     if (body.model && body.model !== "auto" && (OS_PAID_ALLOW.has(body.model) || list.some((m) => m.id === body.model) || body.model === FREE_FALLBACK) && (!image || list.find((m) => m.id === body.model)?.vision)) { model = body.model; kind = "chosen"; }
     else if (!image && (!body.model || body.model === "auto")) { model = "deepseek/deepseek-v4.1-flash"; kind = "auto-fast"; }
@@ -803,7 +804,7 @@ async function api(req, res, url) {
     const ctl = new AbortController();
     res.on("close", () => ctl.abort());
     const ask = (id, key) => {
-      const mustLow = /gemini-3\.|glm-5\.3|minimax-m3\.1/i.test(id);
+      const mustLow = /glm-5\.3|minimax-m3\.1/i.test(id);
       return fetch(OR_URL(), {
         method: "POST",
         headers: { "content-type": "application/json", authorization: "Bearer " + key, "x-title": "AstraOS" },

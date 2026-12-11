@@ -9126,22 +9126,19 @@ const server = http.createServer(async (req, res) => {
         'openai/gpt-6-luna': 'GPT-6 Luna',
         'openai/gpt-6-luna-pro': 'GPT-6 Luna Pro',
         'anthropic/claude-haiku-5.5': 'Claude Haiku 5.5',
-        'google/gemini-3.5-flash-lite': 'Gemini 3.5 Flash Lite',
         'google/gemini-2.5-flash-lite': 'Gemini 2.5 Flash Lite',
         'openai/gpt-5-nano': 'GPT-5 Nano',
-        'openai/gpt-5-mini': 'GPT-5 Mini',
         'qwen/qwen4-35b-a3b': 'Qwen 4 35B',
         'qwen/qwen3.8-flash': 'Qwen 3.8 Flash',
         'meta-llama/llama-4-scout': 'Llama 4 Scout',
         'z-ai/glm-5.3-flash': 'GLM 5.3 Flash',
         'minimax/minimax-m3.1-flash': 'MiniMax M3.1 Flash',
-        'moonshotai/kimi-k3.1-pro': 'Kimi K3.1 Pro',
         'nvidia/nemotron-3.5-super-vl': 'Nemotron 3.5 Super VL'
       };
       const prompt = String(body.prompt || '').trim();
       const rawImg = String(body.imageBase64 || '').trim();
       const mimeType = String(body.mimeType || 'image/jpeg').trim() || 'image/jpeg';
-      const history = Array.isArray(body.history) ? body.history.slice(-12) : [];
+      const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
       if (!prompt && !rawImg) {
         return sendJson(res, 400, { ok: false, error: 'Prompt or image required.' });
       }
@@ -9256,11 +9253,11 @@ const server = http.createServer(async (req, res) => {
        * retrying one model at a time — that serial retry is what surfaced as a
        * bare "Provider returned error" while it burned through the list. */
       const fallbackList = rawImg
-        ? ['deepseek/deepseek-v4.1-flash', 'google/gemini-3.5-flash-lite', 'openai/gpt-6-luna', 'google/gemini-2.5-flash-lite']
-        : ['deepseek/deepseek-v4.1-flash', 'openai/gpt-6-luna', 'google/gemini-3.5-flash-lite', 'anthropic/claude-haiku-5.5', 'qwen/qwen4-35b-a3b'];
+        ? ['deepseek/deepseek-v4.1-flash', 'google/gemini-2.5-flash-lite', 'openai/gpt-5-nano', 'qwen/qwen3.8-flash']
+        : ['deepseek/deepseek-v4.1-flash', 'qwen/qwen4-35b-a3b', 'openai/gpt-6-luna', 'google/gemini-2.5-flash-lite', 'anthropic/claude-haiku-5.5'];
       const modelChain = [model, ...fallbackList.filter((m) => m !== model)];
       const wantStream = !!body.stream;
-      const needsMandatoryReasoning = (m) => /gemini-3\.|glm-5\.3|minimax-m3\.1/i.test(String(m || ''));
+      const needsMandatoryReasoning = (m) => /glm-5\.3|minimax-m3\.1/i.test(String(m || ''));
 
       const callOpenRouter = async (targetModel, chain, timeoutMs = 15000, streamMode = false, forceLowReasoning = false) => {
         let lastRes = { upstream: { ok: false, status: 504 }, data: { error: { message: 'Upstream timeout' } } };
@@ -9270,7 +9267,7 @@ const server = http.createServer(async (req, res) => {
             const bodyPayload = {
               model: targetModel,
               messages,
-              max_tokens: 2048,
+              max_tokens: (mode === 'code' || mode === 'step-by-step') ? 1600 : 1024,
               provider: { sort: 'latency' }
             };
             if (streamMode) bodyPayload.stream = true;
@@ -9325,8 +9322,8 @@ const server = http.createServer(async (req, res) => {
       const needsRetry = wantStream ? !(isStreamRes && upstream?.ok && upstream?.body) : !hasUsableReply(upstream, data);
       if (needsRetry) {
         const fallbacks = rawImg
-          ? ['deepseek/deepseek-v4.1-flash', 'google/gemini-3.5-flash-lite', 'openai/gpt-6-luna', 'google/gemini-2.5-flash-lite']
-          : ['deepseek/deepseek-v4.1-flash', 'openai/gpt-6-luna', 'google/gemini-3.5-flash-lite', 'anthropic/claude-haiku-5.5', 'qwen/qwen4-35b-a3b'];
+          ? ['deepseek/deepseek-v4.1-flash', 'google/gemini-2.5-flash-lite', 'openai/gpt-5-nano', 'qwen/qwen3.8-flash']
+          : ['deepseek/deepseek-v4.1-flash', 'qwen/qwen4-35b-a3b', 'openai/gpt-6-luna', 'google/gemini-2.5-flash-lite', 'anthropic/claude-haiku-5.5'];
         for (const fb of fallbacks) {
           if (fb === model) continue;
           const retry = await callOpenRouter(fb, null, 15000, wantStream);
@@ -9452,7 +9449,7 @@ const server = http.createServer(async (req, res) => {
       const userMsg = `Create a rich, detailed ${count}-slide PowerPoint presentation about "${topic}".`;
       const requestedModel = String(body.model || '').trim();
       const primaryModel = (requestedModel && requestedModel !== 'auto') ? requestedModel : 'deepseek/deepseek-v4.1-flash';
-      const models = [...new Set([primaryModel, 'deepseek/deepseek-v4.1-flash', 'qwen/qwen3.8-flash', 'openai/gpt-5-nano'])];
+      const models = [...new Set([primaryModel, 'deepseek/deepseek-v4.1-flash', 'openai/gpt-6-luna', 'openai/gpt-5-nano'])];
       let deck = null;
       let lastErr = 'Could not generate slides right now.';
       for (const key of uniqueKeys) {
@@ -9467,9 +9464,9 @@ const server = http.createServer(async (req, res) => {
           body: JSON.stringify({
             model: models[0],
             models,
-            max_tokens: 4200,
+            max_tokens: 3200,
             temperature: 0.35,
-            reasoning: { effort: 'low', exclude: true },
+            reasoning: { effort: 'none', exclude: true },
             messages: [{ role: 'system', content: sys }, { role: 'user', content: userMsg }]
           }),
           signal: AbortSignal.timeout(25000)
