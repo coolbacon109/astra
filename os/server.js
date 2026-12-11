@@ -758,11 +758,23 @@ async function api(req, res, url) {
 
   if (route === "GET /api/ai/models") {
     const all = await freeModels(), own = curated(all);
-    const base = (own.length ? own : all.slice(0, 14)).map((m) => ({ id: m.id, name: m.name, note: m.note || "", vision: m.vision }));
-    if (!base.some((m) => m.id === "deepseek/deepseek-v4.1-flash")) {
-      base.unshift({ id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek v4.1 Flash", note: "Ultra-fast flagship reasoning & chat", vision: false });
-    }
-    return send(res, 200, { models: base });
+    const paidCurated = [
+      { id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek v4.1 Flash", note: "Ultra-fast flagship reasoning & chat", vision: false },
+      { id: "openai/gpt-6-luna", name: "GPT-6 Luna", note: "Fast next-gen OpenAI all-rounder", vision: false },
+      { id: "openai/gpt-6-luna-pro", name: "GPT-6 Luna Pro", note: "High-accuracy OpenAI Luna reasoning", vision: false },
+      { id: "openai/gpt-6.1-terra", name: "GPT-6.1 Terra", note: "Next-gen OpenAI writing & coding", vision: false },
+      { id: "openai/gpt-6.2-sol", name: "GPT-6.2 Sol", note: "Flagship OpenAI Sol intelligence", vision: false },
+      { id: "anthropic/claude-haiku-5.5", name: "Claude Haiku 5.5", note: "Fast sharp writing, analysis & coding", vision: false },
+      { id: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5", note: "Flagship Anthropic coding & prose", vision: false },
+      { id: "google/gemini-3.5-flash-lite", name: "Gemini 3.5 Flash Lite", note: "Ultra-fast Google multimodal chat", vision: true },
+      { id: "google/gemini-3.8-flash", name: "Gemini 3.8 Flash", note: "Latest Google flagship Flash model", vision: true },
+      { id: "x-ai/grok-4.7", name: "Grok 4.7", note: "Latest xAI Grok flagship model", vision: false },
+      { id: "deepseek/deepseek-v4-pro-0813", name: "DeepSeek V4 Pro", note: "Deep DeepSeek reasoning & coding", vision: false },
+      { id: "qwen/qwen4-max", name: "Qwen 4 Max", note: "Flagship Alibaba Qwen reasoning & code", vision: false }
+    ];
+    const extra = (own.length ? own : all.slice(0, 8)).map((m) => ({ id: m.id, name: m.name, note: m.note || "", vision: m.vision }));
+    const seen = new Set(paidCurated.map((m) => m.id));
+    return send(res, 200, { models: [...paidCurated, ...extra.filter((m) => !seen.has(m.id))] });
   }
 
   if (route === "POST /api/ai") {
@@ -783,21 +795,25 @@ async function api(req, res, url) {
     if (pictures.reduce((n, v) => n + v.length, 0) > 4200000) throw new HttpError(413, "Those pictures are too big. Try smaller ones.");
     const image = pictures.length ? pictures : null;
     const list = await freeModels();
+    const OS_PAID_ALLOW = new Set(["deepseek/deepseek-v4.1-flash", "openai/gpt-6-luna", "openai/gpt-6-luna-pro", "openai/gpt-6.1-terra", "openai/gpt-6.2-sol", "anthropic/claude-haiku-5.5", "anthropic/claude-sonnet-5.5", "google/gemini-3.5-flash-lite", "google/gemini-3.8-flash", "x-ai/grok-4.7", "deepseek/deepseek-v4-pro-0813", "qwen/qwen4-max"]);
     let kind = "general", model = FREE_FALLBACK;
-    if (body.model && body.model !== "auto" && (body.model === "deepseek/deepseek-v4.1-flash" || list.some((m) => m.id === body.model) || body.model === FREE_FALLBACK) && (!image || list.find((m) => m.id === body.model)?.vision)) { model = body.model; kind = "chosen"; }
+    if (body.model && body.model !== "auto" && (OS_PAID_ALLOW.has(body.model) || list.some((m) => m.id === body.model) || body.model === FREE_FALLBACK) && (!image || list.find((m) => m.id === body.model)?.vision)) { model = body.model; kind = "chosen"; }
     else if (!image && (!body.model || body.model === "auto")) { model = "deepseek/deepseek-v4.1-flash"; kind = "auto-fast"; }
     else { kind = await routeKind(msgs[msgs.length - 1].content, !!image, list, apiKey); model = pickModel(kind, list); }
     const last = msgs[msgs.length - 1];
     const wire = msgs.map((m) => m === last && image ? { role: "user", content: [{ type: "text", text: m.content }, ...image.map((url) => ({ type: "image_url", image_url: { url } }))] } : m);
     const ctl = new AbortController();
     res.on("close", () => ctl.abort());
-    const ask = (id, key) => fetch(OR_URL(), {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: "Bearer " + key, "x-title": "AstraOS" },
-      body: JSON.stringify({ model: id, stream: true, max_tokens: 1200, temperature: 0.3, provider: { sort: "latency" }, ...(!/^openrouter\/free$/i.test(id) ? { reasoning: { effort: "none", exclude: true } } : {}),
-        messages: [{ role: "system", content: "You are Astra, the assistant inside AstraOS. Answer straight away with the answer itself. No greeting, no preamble, no restating the question, no filler, no apologies, no sign-off, no offers of more help. Use the fewest words that fully answer. Plain sentences by default; a list or code block only when it is clearly better. Never use emojis. If a screenshot is attached it shows the user's screen: use it only when relevant. If you don't know, say so in one sentence." }, ...wire] }),
-      signal: ctl.signal,
-    }).catch(() => null);
+    const ask = (id, key) => {
+      const mustLow = /gpt-6\.2|claude-sonnet-5\.5|claude-opus-5\.5|gemini-3\.|grok-4|glm-5\.3/i.test(id);
+      return fetch(OR_URL(), {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer " + key, "x-title": "AstraOS" },
+        body: JSON.stringify({ model: id, stream: true, max_tokens: 1200, temperature: 0.3, provider: { sort: "latency" }, ...(!/^openrouter\/free$/i.test(id) ? { reasoning: { effort: mustLow ? "low" : "none", exclude: true } } : {}),
+          messages: [{ role: "system", content: "You are Astra, the assistant inside AstraOS. Answer straight away with the answer itself. No greeting, no preamble, no restating the question, no filler, no apologies, no sign-off, no offers of more help. Use the fewest words that fully answer. Plain sentences by default; a list or code block only when it is clearly better. Never use emojis. If a screenshot is attached it shows the user's screen: use it only when relevant. If you don't know, say so in one sentence." }, ...wire] }),
+        signal: ctl.signal,
+      }).catch(() => null);
+    };
     let up = await ask(model, apiKey);
     if (up && !up.ok && (up.status === 401 || up.status === 402 || up.status === 403 || up.status === 429)) {
       coolOrKey(apiKey, up.status);

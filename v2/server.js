@@ -9123,14 +9123,23 @@ const server = http.createServer(async (req, res) => {
       const MODEL_LABELS = {
         'auto': 'Auto (DeepSeek v4.1)',
         'deepseek/deepseek-v4.1-flash': 'DeepSeek v4.1 Flash',
+        'openai/gpt-6-luna': 'GPT-6 Luna',
+        'openai/gpt-6-luna-pro': 'GPT-6 Luna Pro',
+        'openai/gpt-6.1-terra': 'GPT-6.1 Terra',
+        'openai/gpt-6.2-sol': 'GPT-6.2 Sol',
         'anthropic/claude-haiku-5.5': 'Claude Haiku 5.5',
-        'openai/gpt-5-nano': 'GPT-5 Nano',
-        'openai/gpt-5-mini': 'GPT-5 Mini',
+        'anthropic/claude-sonnet-5.5': 'Claude Sonnet 5.5',
+        'google/gemini-3.5-flash-lite': 'Gemini 3.5 Flash Lite',
+        'google/gemini-3.8-flash': 'Gemini 3.8 Flash',
         'google/gemini-2.5-flash-lite': 'Gemini 2.5 Flash Lite',
+        'deepseek/deepseek-v4-pro-0813': 'DeepSeek V4 Pro',
+        'x-ai/grok-4.7': 'Grok 4.7',
+        'qwen/qwen4-max': 'Qwen 4 Max',
         'qwen/qwen3.8-flash': 'Qwen 3.8 Flash',
         'qwen/qwen4-35b-a3b': 'Qwen 4 35B',
         'meta-llama/llama-4-scout': 'Llama 4 Scout',
-        'google/gemma-4-31b-it:free': 'Gemma 4 31B'
+        'openai/gpt-5-nano': 'GPT-5 Nano',
+        'openai/gpt-5-mini': 'GPT-5 Mini'
       };
       const prompt = String(body.prompt || '').trim();
       const rawImg = String(body.imageBase64 || '').trim();
@@ -9250,12 +9259,13 @@ const server = http.createServer(async (req, res) => {
        * retrying one model at a time — that serial retry is what surfaced as a
        * bare "Provider returned error" while it burned through the list. */
       const fallbackList = rawImg
-        ? ['deepseek/deepseek-v4.1-flash', 'google/gemini-2.5-flash-lite', 'openai/gpt-5-nano', 'qwen/qwen3.8-flash']
-        : ['deepseek/deepseek-v4.1-flash', 'qwen/qwen3.8-flash', 'openai/gpt-5-nano', 'google/gemini-2.5-flash-lite', 'google/gemma-4-31b-it:free'];
+        ? ['deepseek/deepseek-v4.1-flash', 'google/gemini-3.5-flash-lite', 'openai/gpt-6-luna', 'google/gemini-2.5-flash-lite']
+        : ['deepseek/deepseek-v4.1-flash', 'openai/gpt-6-luna', 'google/gemini-3.5-flash-lite', 'anthropic/claude-haiku-5.5', 'qwen/qwen4-35b-a3b'];
       const modelChain = [model, ...fallbackList.filter((m) => m !== model)];
       const wantStream = !!body.stream;
+      const needsMandatoryReasoning = (m) => /gpt-6\.2|claude-sonnet-5\.5|claude-opus-5\.5|gemini-3\.|grok-4|glm-5\.3/i.test(String(m || ''));
 
-      const callOpenRouter = async (targetModel, chain, timeoutMs = 15000, streamMode = false) => {
+      const callOpenRouter = async (targetModel, chain, timeoutMs = 15000, streamMode = false, forceLowReasoning = false) => {
         let lastRes = { upstream: { ok: false, status: 504 }, data: { error: { message: 'Upstream timeout' } } };
         for (const candidateKey of orderedKeys) {
           apiKey = candidateKey;
@@ -9269,8 +9279,9 @@ const server = http.createServer(async (req, res) => {
             if (streamMode) bodyPayload.stream = true;
             if (Array.isArray(chain) && chain.length > 1) bodyPayload.models = chain.slice(0, 3);
             if (!/^openrouter\/free$/i.test(targetModel)) {
-              bodyPayload.reasoning = mode === 'step-by-step'
-                ? { effort: 'low' }
+              const mustLow = forceLowReasoning || mode === 'step-by-step' || needsMandatoryReasoning(targetModel);
+              bodyPayload.reasoning = mustLow
+                ? (mode === 'step-by-step' ? { effort: 'low' } : { effort: 'low', exclude: true })
                 : { effort: 'none', exclude: true };
             }
             const up = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -9290,6 +9301,9 @@ const server = http.createServer(async (req, res) => {
             const d = await up.json().catch(() => null);
             lastRes = { upstream: up, data: d };
             if (!streamMode && up.ok && d && !d.error) return lastRes;
+            if (up.status === 400 && !forceLowReasoning && /reasoning.*mandatory|cannot be disabled/i.test(String(d?.error?.message || ''))) {
+              return callOpenRouter(targetModel, chain, timeoutMs, streamMode, true);
+            }
             if (up.status === 401 || up.status === 402 || up.status === 403 || up.status === 429) {
               orCooldowns.set(apiKey, Date.now() + (up.status === 429 ? 60000 : 900000));
               continue;
@@ -9314,8 +9328,8 @@ const server = http.createServer(async (req, res) => {
       const needsRetry = wantStream ? !(isStreamRes && upstream?.ok && upstream?.body) : !hasUsableReply(upstream, data);
       if (needsRetry) {
         const fallbacks = rawImg
-          ? ['deepseek/deepseek-v4.1-flash', 'google/gemini-2.5-flash-lite', 'openai/gpt-5-nano', 'google/gemma-4-31b-it:free']
-          : ['deepseek/deepseek-v4.1-flash', 'qwen/qwen3.8-flash', 'openai/gpt-5-nano', 'google/gemini-2.5-flash-lite', 'google/gemma-4-31b-it:free'];
+          ? ['deepseek/deepseek-v4.1-flash', 'google/gemini-3.5-flash-lite', 'openai/gpt-6-luna', 'google/gemini-2.5-flash-lite']
+          : ['deepseek/deepseek-v4.1-flash', 'openai/gpt-6-luna', 'google/gemini-3.5-flash-lite', 'anthropic/claude-haiku-5.5', 'qwen/qwen4-35b-a3b'];
         for (const fb of fallbacks) {
           if (fb === model) continue;
           const retry = await callOpenRouter(fb, null, 15000, wantStream);
