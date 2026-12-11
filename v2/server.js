@@ -9125,21 +9125,18 @@ const server = http.createServer(async (req, res) => {
         'deepseek/deepseek-v4.1-flash': 'DeepSeek v4.1 Flash',
         'openai/gpt-6-luna': 'GPT-6 Luna',
         'openai/gpt-6-luna-pro': 'GPT-6 Luna Pro',
-        'openai/gpt-6.1-terra': 'GPT-6.1 Terra',
-        'openai/gpt-6.2-sol': 'GPT-6.2 Sol',
         'anthropic/claude-haiku-5.5': 'Claude Haiku 5.5',
-        'anthropic/claude-sonnet-5.5': 'Claude Sonnet 5.5',
         'google/gemini-3.5-flash-lite': 'Gemini 3.5 Flash Lite',
-        'google/gemini-3.8-flash': 'Gemini 3.8 Flash',
         'google/gemini-2.5-flash-lite': 'Gemini 2.5 Flash Lite',
-        'deepseek/deepseek-v4-pro-0813': 'DeepSeek V4 Pro',
-        'x-ai/grok-4.7': 'Grok 4.7',
-        'qwen/qwen4-max': 'Qwen 4 Max',
-        'qwen/qwen3.8-flash': 'Qwen 3.8 Flash',
-        'qwen/qwen4-35b-a3b': 'Qwen 4 35B',
-        'meta-llama/llama-4-scout': 'Llama 4 Scout',
         'openai/gpt-5-nano': 'GPT-5 Nano',
-        'openai/gpt-5-mini': 'GPT-5 Mini'
+        'openai/gpt-5-mini': 'GPT-5 Mini',
+        'qwen/qwen4-35b-a3b': 'Qwen 4 35B',
+        'qwen/qwen3.8-flash': 'Qwen 3.8 Flash',
+        'meta-llama/llama-4-scout': 'Llama 4 Scout',
+        'z-ai/glm-5.3-flash': 'GLM 5.3 Flash',
+        'minimax/minimax-m3.1-flash': 'MiniMax M3.1 Flash',
+        'moonshotai/kimi-k3.1-pro': 'Kimi K3.1 Pro',
+        'nvidia/nemotron-3.5-super-vl': 'Nemotron 3.5 Super VL'
       };
       const prompt = String(body.prompt || '').trim();
       const rawImg = String(body.imageBase64 || '').trim();
@@ -9263,7 +9260,7 @@ const server = http.createServer(async (req, res) => {
         : ['deepseek/deepseek-v4.1-flash', 'openai/gpt-6-luna', 'google/gemini-3.5-flash-lite', 'anthropic/claude-haiku-5.5', 'qwen/qwen4-35b-a3b'];
       const modelChain = [model, ...fallbackList.filter((m) => m !== model)];
       const wantStream = !!body.stream;
-      const needsMandatoryReasoning = (m) => /gpt-6\.2|claude-sonnet-5\.5|claude-opus-5\.5|gemini-3\.|grok-4|glm-5\.3/i.test(String(m || ''));
+      const needsMandatoryReasoning = (m) => /gemini-3\.|glm-5\.3|minimax-m3\.1/i.test(String(m || ''));
 
       const callOpenRouter = async (targetModel, chain, timeoutMs = 15000, streamMode = false, forceLowReasoning = false) => {
         let lastRes = { upstream: { ok: false, status: 504 }, data: { error: { message: 'Upstream timeout' } } };

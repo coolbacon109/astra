@@ -80,28 +80,26 @@ const LOGO_GEMINI = `<img src="/assets/ai/gemini.png" alt="Gemini" style="width:
 const LOGO_QWEN = `<img src="/assets/ai/qwen.png" alt="Qwen" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
 const LOGO_LLAMA = `<img src="/assets/ai/meta.png" alt="Meta Llama" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
 const LOGO_GEMMA = `<img src="/assets/ai/gemma.png" alt="Gemma" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
-const LOGO_GROK = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="color:#fff;flex-shrink:0;"><path d="M4 4l16 16M20 4L13 11M4 20l7-7"/><circle cx="12" cy="12" r="9" stroke-opacity="0.35"/></svg>`;
+const LOGO_NVIDIA = `<img src="/assets/ai/nvidia.png" alt="NVIDIA" style="width:15px;height:15px;border-radius:4px;object-fit:contain;flex-shrink:0;" />`;
+const LOGO_FLASH = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="color:#38bdf8;flex-shrink:0;"><path d="M13 2L4.5 13.5H11l-1 8.5L19.5 10.5H13L13 2Z"/></svg>`;
 
 const MODELS = [
   { id: 'auto', label: 'Auto (DeepSeek v4.1)', desc: 'Default: DeepSeek v4.1 Flash', logo: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="color:var(--accent);flex-shrink:0;"><path d="M12 2 Q12 12 22 12 Q12 12 12 22 Q12 12 2 12 Q12 12 12 2 Z"/></svg>` },
   { id: 'deepseek/deepseek-v4.1-flash', label: 'DeepSeek v4.1 Flash', desc: 'Ultra-fast flagship reasoning, code & vision', logo: LOGO_DEEPSEEK },
   { id: 'openai/gpt-6-luna', label: 'GPT-6 Luna', desc: 'Fast next-gen OpenAI all-rounder', logo: LOGO_OPENAI },
-  { id: 'openai/gpt-6-luna-pro', label: 'GPT-6 Luna Pro', desc: 'High-accuracy OpenAI Luna reasoning', logo: LOGO_OPENAI },
-  { id: 'openai/gpt-6.1-terra', label: 'GPT-6.1 Terra', desc: 'Next-gen OpenAI writing & coding', logo: LOGO_OPENAI },
-  { id: 'openai/gpt-6.2-sol', label: 'GPT-6.2 Sol', desc: 'Flagship OpenAI Sol intelligence', logo: LOGO_OPENAI },
+  { id: 'openai/gpt-6-luna-pro', label: 'GPT-6 Luna Pro', desc: 'High-accuracy OpenAI Luna chat', logo: LOGO_OPENAI },
   { id: 'anthropic/claude-haiku-5.5', label: 'Claude Haiku 5.5', desc: 'Fast sharp writing, analysis & coding', logo: LOGO_CLAUDE },
-  { id: 'anthropic/claude-sonnet-5.5', label: 'Claude Sonnet 5.5', desc: 'Flagship Anthropic coding & prose', logo: LOGO_CLAUDE },
   { id: 'google/gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite', desc: 'Ultra-fast Google multimodal chat', logo: LOGO_GEMINI },
-  { id: 'google/gemini-3.8-flash', label: 'Gemini 3.8 Flash', desc: 'Latest Google flagship Flash model', logo: LOGO_GEMINI },
   { id: 'google/gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite', desc: 'Fast Google multimodal chat', logo: LOGO_GEMINI },
-  { id: 'deepseek/deepseek-v4-pro-0813', label: 'DeepSeek V4 Pro', desc: 'Deep DeepSeek reasoning & coding', logo: LOGO_DEEPSEEK },
-  { id: 'x-ai/grok-4.7', label: 'Grok 4.7', desc: 'Latest xAI Grok flagship model', logo: LOGO_GROK },
-  { id: 'qwen/qwen4-max', label: 'Qwen 4 Max', desc: 'Flagship Alibaba Qwen reasoning & code', logo: LOGO_QWEN },
-  { id: 'qwen/qwen3.8-flash', label: 'Qwen 3.8 Flash', desc: 'Fast coding, math & vision', logo: LOGO_QWEN },
-  { id: 'qwen/qwen4-35b-a3b', label: 'Qwen 4 35B', desc: 'Ultra-fast lightweight all-rounder', logo: LOGO_QWEN },
-  { id: 'meta-llama/llama-4-scout', label: 'Llama 4 Scout', desc: 'Ultra-fast open-weight chat & vision', logo: LOGO_LLAMA },
   { id: 'openai/gpt-5-nano', label: 'GPT-5 Nano', desc: 'Fast OpenAI lightweight chat & vision', logo: LOGO_OPENAI },
-  { id: 'openai/gpt-5-mini', label: 'GPT-5 Mini', desc: 'Balanced OpenAI everyday reasoning', logo: LOGO_OPENAI }
+  { id: 'openai/gpt-5-mini', label: 'GPT-5 Mini', desc: 'Balanced OpenAI everyday reasoning', logo: LOGO_OPENAI },
+  { id: 'qwen/qwen4-35b-a3b', label: 'Qwen 4 35B', desc: 'Ultra-fast lightweight all-rounder', logo: LOGO_QWEN },
+  { id: 'qwen/qwen3.8-flash', label: 'Qwen 3.8 Flash', desc: 'Fast coding, math & vision', logo: LOGO_QWEN },
+  { id: 'meta-llama/llama-4-scout', label: 'Llama 4 Scout', desc: 'Ultra-fast open-weight chat & vision', logo: LOGO_LLAMA },
+  { id: 'z-ai/glm-5.3-flash', label: 'GLM 5.3 Flash', desc: 'Snappy multilingual chat & coding', logo: LOGO_FLASH },
+  { id: 'minimax/minimax-m3.1-flash', label: 'MiniMax M3.1 Flash', desc: 'Fast creative & everyday assistant', logo: LOGO_FLASH },
+  { id: 'moonshotai/kimi-k3.1-pro', label: 'Kimi K3.1 Pro', desc: 'Strong reasoning & writing assistant', logo: LOGO_FLASH },
+  { id: 'nvidia/nemotron-3.5-super-vl', label: 'Nemotron 3.5 Super VL', desc: 'Vision, math & structured tasks', logo: LOGO_NVIDIA }
 ];
 
 const MODES = [
