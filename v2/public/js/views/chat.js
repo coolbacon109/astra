@@ -96,6 +96,10 @@ export async function mount(container, ctx) {
   let mentionStartIdx = -1;
   let micMuted = false;
   let deafened = false;
+  let voicePeers = [];
+  let activeVoiceChannel = '';
+  let hasMoreMessages = false;
+  let oldestTs = 0;
   let collapseState = { text: false, dm: false, voice: false };
   const typingPeers = new Map(); // username -> { displayName, until }
 
@@ -117,6 +121,15 @@ export async function mount(container, ctx) {
           </div>
         </div>
         <div class="chat-ch-scroll" id="chatChList"></div>
+        <div id="chatVoiceBar" style="display:none;padding:8px 10px;background:#232428;border-bottom:1px solid rgba(255,255,255,0.06);align-items:center;justify-content:space-between;gap:8px;">
+          <div style="min-width:0;">
+            <div style="font-size:12px;font-weight:700;color:#23a55a;">Voice Connected</div>
+            <div id="chatVoiceName" style="font-size:11px;color:#949ba4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Voice Lounge</div>
+          </div>
+          <button type="button" class="dc-icon-btn" id="chatVoiceLeaveBtn" title="Disconnect" style="color:#f23f42;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08a.956.956 0 0 1-.29-.7c0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.5-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/></svg>
+          </button>
+        </div>
         <div class="chat-me-bar">
           <div class="chat-me-card" id="chatMeBar" title="Click to edit profile, PFP, banner &amp; decorations">
             <div id="chatMeAv" class="chat-av-wrap" style="width:32px;height:32px;"></div>
@@ -747,13 +760,17 @@ export async function mount(container, ctx) {
     const chBtn = (c) => {
       const uc = Number(unreadCounts[c.id] || 0);
       const isAct = c.id === activeChannel;
+      const canDel = !c.locked && (ctx.appState.user?.role === 'admin' || c.createdBy === meName);
       return `
         <button type="button" class="chat-ch-btn ${isAct ? 'active' : ''} ${!isAct && uc > 0 ? 'unread' : ''}" data-ch="${ctx.escapeHtml(c.id)}">
           <span class="chat-ch-left">
             <span class="chat-ch-hash">${c.type === 'voice' ? SVG_SPEAKER(17) : SVG_HASH(17)}</span>
             <span class="chat-ch-name">${ctx.escapeHtml(c.name)}</span>
           </span>
-          ${!isAct && uc > 0 ? `<span class="chat-unread-pill">${uc > 99 ? '99+' : uc}</span>` : ''}
+          <span style="display:inline-flex;align-items:center;gap:4px;">
+            ${!isAct && uc > 0 ? `<span class="chat-unread-pill">${uc > 99 ? '99+' : uc}</span>` : ''}
+            ${canDel ? `<span data-del-ch="${ctx.escapeHtml(c.id)}" title="Delete channel" style="opacity:0.55;font-size:13px;padding:0 3px;line-height:1;">&times;</span>` : ''}
+          </span>
         </button>
       `;
     };
@@ -786,17 +803,52 @@ export async function mount(container, ctx) {
       <div class="chat-cat-row">
         <button type="button" class="chat-cat-toggle ${collapseState.voice ? 'collapsed' : ''}" data-cat="voice">${SVG_CHEVRON}<span>Voice Channels</span></button>
       </div>
-      ${collapseState.voice ? '' : voiceChannels.map((v) => `
-        <button type="button" class="chat-ch-btn" data-voice-join="${ctx.escapeHtml(v.id)}">
-          <span class="chat-ch-left"><span class="chat-ch-hash">${SVG_SPEAKER(17)}</span><span class="chat-ch-name">${ctx.escapeHtml(v.name)}</span></span>
-        </button>
-      `).join('')}
+      ${collapseState.voice ? '' : voiceChannels.map((v) => {
+        const peersHere = voicePeers.filter((p) => (p.voiceChannel || 'voice-lounge') === v.id);
+        return `
+          <button type="button" class="chat-ch-btn ${activeVoiceChannel === v.id ? 'active' : ''}" data-voice-join="${ctx.escapeHtml(v.id)}">
+            <span class="chat-ch-left"><span class="chat-ch-hash">${SVG_SPEAKER(17)}</span><span class="chat-ch-name">${ctx.escapeHtml(v.name)}</span></span>
+          </button>
+          ${peersHere.map((p) => `
+            <div style="display:flex;align-items:center;gap:7px;padding:3px 8px 3px 28px;font-size:12.5px;color:#b5bac1;">
+              ${renderAvatarHtml({ size: 20, name: cleanDisplay(p), avatar: memberMap.get(p.username)?.avatar || '', showDot: true, online: true, uid: 'vp_' + p.peerId })}
+              <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(cleanDisplay(p))}</span>
+              ${p.muted ? '<span style="color:#f23f42;font-size:10px;">MUTED</span>' : ''}
+            </div>
+          `).join('')}
+        `;
+      }).join('')}
     ` : '';
 
     chListEl.innerHTML = textHtml + voiceHtml + dmHtml;
   }
 
+  function syncVoiceBar() {
+    const vb = container.querySelector('#chatVoiceBar');
+    const vn = container.querySelector('#chatVoiceName');
+    if (!vb) return;
+    vb.style.display = activeVoiceChannel ? 'flex' : 'none';
+    if (vn && activeVoiceChannel) {
+      const vc = channels.find((c) => c.id === activeVoiceChannel);
+      vn.textContent = vc?.name || activeVoiceChannel;
+    }
+  }
+
   chListEl.addEventListener('click', async (e) => {
+    const delCh = e.target.closest('[data-del-ch]');
+    if (delCh) {
+      e.stopPropagation();
+      const targetId = delCh.dataset.delCh;
+      if (!confirm(`Delete #${targetId}?`)) return;
+      const r = await fetch(`/api/chat/channels?id=${encodeURIComponent(targetId)}`, { method: 'DELETE', credentials: 'same-origin' });
+      const j = await r.json();
+      if (r.ok && j.ok) {
+        channels = j.channels || channels;
+        if (activeChannel === targetId) await loadChannel('general');
+        else renderChannels();
+      } else ctx.showToast(j.error || 'Delete failed');
+      return;
+    }
     const newBtn = e.target.closest('#chatNewChBtn');
     if (newBtn) {
       const name = prompt('Channel name (e.g. study-group):');
@@ -820,7 +872,15 @@ export async function mount(container, ctx) {
     }
     const voiceBtn = e.target.closest('[data-voice-join]');
     if (voiceBtn) {
-      ctx.showToast('Voice status joined #' + voiceBtn.dataset.voiceJoin);
+      const vId = voiceBtn.dataset.voiceJoin;
+      activeVoiceChannel = activeVoiceChannel === vId ? '' : vId;
+      syncVoiceBar();
+      if (chatWs && chatWs.readyState === 1) {
+        chatWs.send(JSON.stringify(activeVoiceChannel
+          ? { type: 'voice-join', channel: activeVoiceChannel, muted: micMuted, deafened }
+          : { type: 'voice-leave' }));
+      }
+      renderChannels();
       return;
     }
     const b = e.target.closest('[data-ch]');
@@ -908,6 +968,9 @@ export async function mount(container, ctx) {
           if (/^image\//i.test(a.mimeType || '')) {
             return `<img class="chat-attach-img" src="${ctx.escapeHtml(a.url)}" alt="${ctx.escapeHtml(a.filename || 'image')}" loading="lazy" decoding="async" />`;
           }
+          if (/^video\//i.test(a.mimeType || '')) {
+            return `<video class="chat-attach-img" controls playsinline preload="metadata" src="${ctx.escapeHtml(a.url)}"></video>`;
+          }
           return `<a href="${ctx.escapeHtml(a.url)}" target="_blank" rel="noopener" class="chat-link" style="display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:13px;">${ctx.escapeHtml(a.filename || 'Attachment')}</a>`;
         }).join('')
       : '';
@@ -961,6 +1024,8 @@ export async function mount(container, ctx) {
         <div class="dc-welcome-circle">${SVG_HASH(36)}</div>
         <h2 class="dc-welcome-title">Welcome to ${ctx.escapeHtml(title)}!</h2>
         <p class="dc-welcome-sub">${isDm ? 'This is the beginning of your direct message history.' : `This is the start of the ${ctx.escapeHtml(title)} channel.${chObj?.topic ? ' ' + ctx.escapeHtml(chObj.topic) : ''}`}</p>
+        ${activeChannel === 'roles' ? `<button type="button" class="btn btn-accent" id="chatHeroRolesBtn" style="margin-top:10px;height:32px;font-size:12.5px;">Browse &amp; Equip Visual Roles</button>` : ''}
+        ${hasMoreMessages ? `<button type="button" class="btn" id="chatLoadMoreBtn" style="margin-top:10px;height:30px;font-size:12px;">Load older messages</button>` : ''}
       </div>
     `;
   }
@@ -1021,6 +1086,33 @@ export async function mount(container, ctx) {
   };
 
   feedEl.addEventListener('click', async (e) => {
+    if (e.target.closest('#chatHeroRolesBtn')) { openRolesModal(); return; }
+    if (e.target.closest('#chatLoadMoreBtn')) {
+      const btn = e.target.closest('#chatLoadMoreBtn');
+      btn.disabled = true; btn.textContent = 'Loading...';
+      try {
+        const r = await fetch(`/api/chat/messages?channel=${encodeURIComponent(activeChannel)}&limit=120&before=${oldestTs}`, { credentials: 'same-origin' });
+        const j = await r.json();
+        if (j && j.ok && Array.isArray(j.messages) && j.messages.length) {
+          const prevH = feedEl.scrollHeight;
+          messages = [...j.messages, ...messages];
+          hasMoreMessages = !!j.hasMore;
+          oldestTs = j.oldestTs || oldestTs;
+          renderMessages();
+          requestAnimationFrame(() => { feedEl.scrollTop = Math.max(0, feedEl.scrollHeight - prevH); });
+        } else { hasMoreMessages = false; renderMessages(); }
+      } catch { btn.disabled = false; btn.textContent = 'Load older messages'; }
+      return;
+    }
+    const imgClick = e.target.closest('img.chat-attach-img');
+    if (imgClick) {
+      ctx.openModal(`
+        <div class="modal-head"><span>Image Preview</span><button type="button" class="dc-icon-btn" id="mClose">${SVG_CLOSE}</button></div>
+        <img src="${ctx.escapeHtml(imgClick.src)}" alt="" style="max-width:100%;max-height:74vh;border-radius:8px;object-fit:contain;display:block;margin:0 auto;" />
+      `);
+      document.getElementById('mClose')?.addEventListener('click', ctx.closeModal);
+      return;
+    }
     const spoiler = e.target.closest('[data-spoiler]');
     if (spoiler) { spoiler.classList.toggle('revealed'); return; }
     const jumpRef = e.target.closest('[data-jump-msg]');
@@ -1038,7 +1130,11 @@ export async function mount(container, ctx) {
     const userEl = e.target.closest('[data-open-user]');
     if (userEl) { openUserCard(userEl.dataset.openUser); return; }
     const pingEl = e.target.closest('[data-ping-user]');
-    if (pingEl) { openUserCard(pingEl.dataset.pingUser.replace(/^@/, '')); return; }
+    if (pingEl) {
+      const handle = pingEl.dataset.pingUser.replace(/^@/, '').toLowerCase();
+      if (handle !== 'everyone') openUserCard(handle);
+      return;
+    }
     const qReact = e.target.closest('[data-quick-react]');
     if (qReact) {
       const msgId = qReact.closest('[data-msg-id]')?.dataset.msgId;
@@ -1121,9 +1217,26 @@ export async function mount(container, ctx) {
         channels = j.channels || channels;
         messages = j.messages || [];
         pinnedMessages = j.pinnedMessages || [];
+        hasMoreMessages = !!j.hasMore;
+        oldestTs = j.oldestTs || 0;
+        if (Array.isArray(j.voicePeers)) voicePeers = j.voicePeers;
         members = j.members || members;
-        if (j.unreadCounts) unreadCounts = j.unreadCounts;
+        if (j.unreadCounts) {
+          unreadCounts = j.unreadCounts;
+          const meLower = (ctx.appState.user?.username || '').toLowerCase();
+          for (const k of Object.keys(unreadCounts)) {
+            if (k.startsWith('dm:') && Number(unreadCounts[k]) > 0) {
+              const peer = k.slice(3).split(':').find((x) => x !== meLower);
+              if (peer && !dmPeers.includes(peer)) { dmPeers.unshift(peer); saveDmPeers(); }
+            }
+          }
+        }
         unreadCounts[ch] = 0;
+        const canPost = j.canPost !== false;
+        if (chatInput) {
+          chatInput.disabled = !canPost;
+          if (!canPost) chatInput.placeholder = `You do not have permission to message #${ch}`;
+        }
         if (!isDm) {
           const curObj = channels.find((x) => x.id === ch);
           container.querySelector('#chatChTitle').textContent = curObj?.name || ch;
@@ -1199,6 +1312,17 @@ export async function mount(container, ctx) {
     updateMentionAutocomplete();
     if (chatInput.value.trim()) sendTypingFrame();
   });
+  chatInput?.addEventListener('keydown', (e) => {
+    if (mentionPop?.classList.contains('visible') && (e.key === 'Tab' || e.key === 'Enter')) {
+      const firstOpt = mentionPop.querySelector('[data-pick-mention]');
+      if (firstOpt) { e.preventDefault(); firstOpt.click(); }
+    } else if (e.key === 'Escape') {
+      mentionPop?.classList.remove('visible');
+      emojiPop?.classList.remove('visible');
+      gifPop?.classList.remove('visible');
+      if (replyTarget) { replyTarget = null; replyStrip.classList.remove('visible'); }
+    }
+  });
   container.querySelector('#chatPingBtn')?.addEventListener('click', () => {
     if (!chatInput) return;
     const cur = chatInput.value;
@@ -1229,6 +1353,11 @@ export async function mount(container, ctx) {
         if ((d.type === 'message' || d.type === 'chat-message') && d.message) {
           typingPeers.delete(d.message.username);
           renderTypingIndicator();
+          const meLower = (ctx.appState.user?.username || '').toLowerCase();
+          if (d.channel && d.channel.startsWith('dm:') && d.channel.toLowerCase().split(':').includes(meLower)) {
+            const peer = d.channel.slice(3).split(':').find((x) => x !== meLower);
+            if (peer && !dmPeers.includes(peer)) { dmPeers.unshift(peer); saveDmPeers(); renderChannels(); }
+          }
           if (d.channel === activeChannel && !messages.some((m) => m.id === d.message.id)) {
             messages.push(d.message);
             appendSingleMessage(d.message);
@@ -1236,6 +1365,9 @@ export async function mount(container, ctx) {
             unreadCounts[d.channel] = (Number(unreadCounts[d.channel] || 0)) + 1;
             renderChannels();
           }
+        } else if ((d.type === 'welcome' || d.type === 'voice-peers') && Array.isArray(d.voicePeers)) {
+          voicePeers = d.voicePeers;
+          renderChannels();
         } else if (d.type === 'typing' && d.username && d.username !== ctx.appState.user?.username) {
           typingPeers.set(d.username, { displayName: d.displayName || d.username, channel: d.channel, until: Date.now() + 3500 });
           renderTypingIndicator();
@@ -1433,8 +1565,19 @@ export async function mount(container, ctx) {
 
   const micBtn = container.querySelector('#chatMicBtn');
   const deafBtn = container.querySelector('#chatDeafBtn');
-  micBtn?.addEventListener('click', () => { micMuted = !micMuted; micBtn.innerHTML = SVG_MIC(micMuted); });
-  deafBtn?.addEventListener('click', () => { deafened = !deafened; deafBtn.innerHTML = SVG_HEADPHONES(deafened); });
+  const sendVoiceState = () => {
+    if (activeVoiceChannel && chatWs && chatWs.readyState === 1) {
+      chatWs.send(JSON.stringify({ type: 'voice-state', muted: micMuted, deafened }));
+    }
+  };
+  micBtn?.addEventListener('click', () => { micMuted = !micMuted; micBtn.innerHTML = SVG_MIC(micMuted); sendVoiceState(); });
+  deafBtn?.addEventListener('click', () => { deafened = !deafened; deafBtn.innerHTML = SVG_HEADPHONES(deafened); sendVoiceState(); });
+  container.querySelector('#chatVoiceLeaveBtn')?.addEventListener('click', () => {
+    activeVoiceChannel = '';
+    syncVoiceBar();
+    if (chatWs && chatWs.readyState === 1) chatWs.send(JSON.stringify({ type: 'voice-leave' }));
+    renderChannels();
+  });
 
   container.querySelector('#chatCancelReply').onclick = () => {
     replyTarget = null;
