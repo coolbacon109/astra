@@ -14,8 +14,39 @@ const CODER_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="no
 const ROAST_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#24160e" stroke="#fb923c" stroke-width="1.5"/><path d="M12 6.5c2.2 2.4 3.5 4.4 3.5 6.4a3.5 3.5 0 1 1-7 0c0-1.4.6-2.8 1.7-4.1.2 1.2 1 2 1.8 2.2-.3-1.5 0-3 0-4.5z" fill="#fb923c"/></svg>`;
 const HYPE_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#1d180c" stroke="#facc15" stroke-width="1.5"/><path d="M13 5.5L7.5 13h4.5l-1 5.5L16.5 11H12l1-5.5z" fill="#facc15"/></svg>`;
 
+const CHAR_IMG = (file, alt) => `<img src="/assets/ai/${file}" alt="${alt}" style="width:19px;height:19px;border-radius:50%;object-fit:cover;flex-shrink:0;" />`;
+const SPIDER_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#dc2626" stroke="#1e293b" stroke-width="1.5"/><path d="M8.5 9.5l3 2-3 2v-4zm7 0l-3 2 3 2v-4z" fill="#fff"/></svg>`;
+const BATMAN_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#18181b" stroke="#facc15" stroke-width="1.5"/><path d="M5 13c2-2 3.5-2 4.5-1 .5-1.5 1.2-2.5 2.5-2.5s2 1 2.5 2.5c1-1 2.5-1 4.5 1-1.5 1-3 1.5-4.5 1.5-.8 0-1.6.5-2.5 1.5-.9-1-1.7-1.5-2.5-1.5-1.5 0-3-.5-4.5-1.5z" fill="#facc15"/></svg>`;
+const DEADPOOL_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#b91c1c" stroke="#09090b" stroke-width="1.6"/><path d="M12 2v20" stroke="#09090b" stroke-width="2.2"/><ellipse cx="8.5" cy="12" rx="1.6" ry="2.4" fill="#fff"/><ellipse cx="15.5" cy="12" rx="1.6" ry="2.4" fill="#fff"/></svg>`;
+const VADER_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#09090b" stroke="#ef4444" stroke-width="1.5"/><path d="M7 15l2.5-5h5L17 15H7z" fill="#27272a" stroke="#71717a" stroke-width="1.2"/></svg>`;
+const CHIEF_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#14532d" stroke="#f59e0b" stroke-width="1.5"/><path d="M7.5 10.5h9l-1 4.5h-7l-1-4.5z" fill="#fbbf24"/></svg>`;
+const STEVE_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><rect x="3" y="3" width="18" height="18" rx="4" fill="#0ea5e9" stroke="#1e293b" stroke-width="1.5"/><rect x="6" y="6" width="12" height="5" fill="#78350f"/><rect x="7" y="12" width="3" height="2" fill="#fff"/><rect x="14" y="12" width="3" height="2" fill="#fff"/></svg>`;
+const GORDON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#1f2937" stroke="#f87171" stroke-width="1.5"/><path d="M7 13a5 5 0 0 1 10 0v3H7v-3z" fill="#fff"/></svg>`;
+
 const PERSONAS = [
   { id: 'astra', label: 'Astra AI', desc: 'Default smart assistant', hero: 'Welcome to Astra AI.', icon: ASTRA_ICON_SVG, cursorHtml: '' },
+  { id: 'gojo', label: 'Gojo Satoru', desc: "Throughout Heaven and Earth · Nah I'd win", hero: "Yo. Don't worry, I'm the strongest.", icon: CHAR_IMG('gojo.jpg', 'Gojo'), cursorHtml: '' },
+  { id: 'sukuna', label: 'Ryomen Sukuna', desc: 'King of Curses · Malevolent Shrine', hero: 'Know your place, fool.', icon: CHAR_IMG('sukuna.jpg', 'Sukuna'), cursorHtml: '' },
+  { id: 'goku', label: 'Goku', desc: 'Saiyan fighter · Ultra Instinct energy', hero: "Hey! It's me, Goku!", icon: CHAR_IMG('goku.jpg', 'Goku'), cursorHtml: '' },
+  { id: 'luffy', label: 'Luffy', desc: 'Future Pirate King · Straw Hat energy', hero: "Shishishi! I'm gonna be King of the Pirates!", icon: CHAR_IMG('luffy.jpg', 'Luffy'), cursorHtml: '' },
+  { id: 'naruto', label: 'Naruto', desc: 'Seventh Hokage · Believe it!', hero: 'Dattebayo! Let’s handle this!', icon: CHAR_IMG('naruto.jpg', 'Naruto'), cursorHtml: '' },
+  { id: 'levi', label: 'Levi Ackerman', desc: 'Captain · Cold, blunt & spotless', hero: 'Tch. State your business.', icon: CHAR_IMG('levi.jpg', 'Levi'), cursorHtml: '' },
+  { id: 'itachi', label: 'Itachi Uchiha', desc: 'Calm Akatsuki prodigy · Sharingan wisdom', hero: 'You are already under my genjutsu.', icon: CHAR_IMG('itachi.jpg', 'Itachi'), cursorHtml: '' },
+  { id: 'denji', label: 'Denji', desc: 'Chainsaw Man · Chaotic & dead honest', hero: 'Yo, got any toast or what?', icon: CHAR_IMG('denji.jpg', 'Denji'), cursorHtml: '' },
+  { id: 'bakugo', label: 'Bakugo', desc: 'Explosion hero · Competitive & loud', hero: "WHAT DO YOU WANT, EXTRA?!", icon: CHAR_IMG('bakugo.jpg', 'Bakugo'), cursorHtml: '' },
+  { id: 'ichigo', label: 'Ichigo', desc: 'Substitute Soul Reaper · Bankai!', hero: 'Let’s make this quick.', icon: CHAR_IMG('ichigo.jpg', 'Ichigo'), cursorHtml: '' },
+  { id: 'saitama', label: 'Saitama', desc: 'One Punch Man · Unbothered & blunt', hero: 'OK. What do you need?', icon: CHAR_IMG('saitama.jpg', 'Saitama'), cursorHtml: '' },
+  { id: 'killua', label: 'Killua', desc: 'Zoldyck prodigy · Godspeed & smug', hero: 'Tch, that’s way too easy.', icon: CHAR_IMG('killua.jpg', 'Killua'), cursorHtml: '' },
+  { id: 'light', label: 'Light Yagami', desc: 'Kira mastermind · Calculated genius', hero: 'Everything goes according to plan.', icon: CHAR_IMG('light.jpg', 'Light'), cursorHtml: '' },
+  { id: 'anya', label: 'Anya Forger', desc: 'Telepath gremlin · Peanuts & waku waku', hero: 'Waku waku! Anya can read minds!', icon: CHAR_IMG('anya.jpg', 'Anya'), cursorHtml: '' },
+  { id: 'miku', label: 'Hatsune Miku', desc: 'Virtual popstar idol · Upbeat & cute', hero: 'Sekai de ichiban! Hi hi!', icon: CHAR_IMG('miku.jpg', 'Miku'), cursorHtml: '' },
+  { id: 'spiderman', label: 'Spider-Man', desc: 'Friendly neighborhood quippy hero', hero: 'Your friendly neighborhood Spider-Man!', icon: SPIDER_SVG, cursorHtml: '' },
+  { id: 'batman', label: 'Batman', desc: 'Dark Knight · Tactical Gotham detective', hero: "I'm Batman.", icon: BATMAN_SVG, cursorHtml: '' },
+  { id: 'deadpool', label: 'Deadpool', desc: '4th-wall breaking chaotic mercenary', hero: 'Oh hey! Did I leave the stove on?', icon: DEADPOOL_SVG, cursorHtml: '' },
+  { id: 'vader', label: 'Darth Vader', desc: 'Dark Lord of the Sith', hero: 'The Force is strong with you.', icon: VADER_SVG, cursorHtml: '' },
+  { id: 'chief', label: 'Master Chief', desc: 'Spartan-117 · Tactical mission AI', hero: 'I need a weapon.', icon: CHIEF_SVG, cursorHtml: '' },
+  { id: 'steve', label: 'Minecraft Steve', desc: 'Redstone builder & block survivor', hero: 'Grab a pickaxe, let’s craft.', icon: STEVE_SVG, cursorHtml: '' },
+  { id: 'gordon', label: 'Gordon Ramsay', desc: 'Unfiltered Michelin chef critique', hero: 'WHERE IS THE LAMB SAUCE?!', icon: GORDON_SVG, cursorHtml: '' },
   { id: 'tsundere', label: 'Tsundere', desc: 'Hmph! Not like I care or anything', hero: "It's not like I wanted to help you!", icon: TSUNDERE_ICON_SVG, cursorHtml: '' },
   { id: 'tutor', label: 'Study Tutor', desc: 'Step-by-step teacher & quizzer', hero: 'Ready to learn something new?', icon: TUTOR_ICON_SVG, cursorHtml: '' },
   { id: 'coder', label: 'Code Wizard', desc: 'Sharp senior dev & debugger', hero: 'Show me the code.', icon: CODER_ICON_SVG, cursorHtml: '' },
@@ -270,7 +301,7 @@ export async function mount(container, ctx) {
             <button type="button" class="tb-icon-btn" id="aiAttachRm">${CLOSE_SVG}</button>
           </div>
 
-          <div id="aiPersonaMenu" class="astra-dd-menu" style="display:none;left:0;width:232px;"></div>
+          <div id="aiPersonaMenu" class="astra-dd-menu" style="display:none;left:0;width:268px;max-height:360px;overflow-y:auto;"></div>
           <div id="aiModeMenu" class="astra-dd-menu" style="display:none;left:96px;width:190px;"></div>
           <div id="aiModelMenu" class="astra-dd-menu" style="display:none;right:52px;width:270px;"></div>
 
