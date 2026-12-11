@@ -191,7 +191,8 @@ export async function mount(container, ctx) {
       .ai-user-bubble { align-self:flex-end; max-width:74%; padding:11px 16px; border-radius:18px 18px 4px 18px; background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, #1c1f2e), rgba(168,85,247,0.16)); border:1px solid color-mix(in srgb, var(--accent) 32%, rgba(255,255,255,0.12)); color:var(--bright-text); font-size:14px; line-height:1.52; word-break:break-word; white-space:pre-wrap; box-shadow:0 6px 20px rgba(0,0,0,0.22); }
       .ai-bot-row { align-self:flex-start; width:100%; display:flex; align-items:flex-start; gap:13px; padding:6px 2px; color:var(--bright-text); font-size:14.2px; line-height:1.65; word-break:break-word; }
       .ai-bot-avatar { width:30px; height:30px; border-radius:50%; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:2px; overflow:hidden; }
-      .ai-bot-avatar img { width:100% !important; height:100% !important; border-radius:50%; }
+      .ai-bot-avatar.is-char img { width:100% !important; height:100% !important; border-radius:50%; object-fit:cover; }
+      .ai-main .astra-dd-menu { bottom:108px; backdrop-filter:blur(18px); background:rgba(16,17,26,0.96); }
       .ai-composer-form { display:flex; flex-direction:column; gap:8px; padding:12px 14px 10px; border-radius:22px; background:rgba(18,19,28,0.88); backdrop-filter:blur(20px); border:1px solid rgba(255,255,255,0.11); box-shadow:0 14px 40px rgba(0,0,0,0.52); transition:border-color 0.16s ease, box-shadow 0.16s ease; }
       .ai-composer-form:focus-within { border-color:color-mix(in srgb, var(--accent) 55%, rgba(255,255,255,0.22)); box-shadow:0 14px 42px rgba(0,0,0,0.55), 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent); }
       .ai-persona-menu { display:none; left:0; width:300px; max-height:410px; padding:0; overflow:hidden; flex-direction:column; }
@@ -730,7 +731,7 @@ export async function mount(container, ctx) {
         ? m.reasoning_details.map((r) => r?.text || r?.summary || '').filter(Boolean).join('\n')
         : (typeof m.reasoning_details === 'string' ? m.reasoning_details : '');
       return `<div class="ai-bot-row">
-        <div class="ai-bot-avatar" title="${ctx.escapeHtml(msgAuthor)}">${msgAvatar}</div>
+        <div class="ai-bot-avatar${pMeta.id !== 'astra' ? ' is-char' : ''}" title="${ctx.escapeHtml(msgAuthor)}">${msgAvatar}</div>
         <div style="flex:1;min-width:0;">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
             <span style="font-size:12.5px;font-weight:700;color:var(--bright-text);">${ctx.escapeHtml(msgAuthor)}</span>
