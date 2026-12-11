@@ -477,6 +477,22 @@ async function api(req, res, url) {
     return send(res, 200, out);
   }
 
+  if (route === "POST /api/internal/usage-reset") {
+    const addr = String(req.socket?.remoteAddress || "");
+    const loop = addr === "127.0.0.1" || addr === "::1" || addr === "::ffff:127.0.0.1";
+    if (!loop || req.headers["x-forwarded-for"] || req.headers["x-real-ip"]) {
+      throw new HttpError(404, "Not found.");
+    }
+    const body = await readBody(req, 4096);
+    if (body.all) {
+      db.usage = {};
+    } else if (body.username) {
+      delete db.usage[String(body.username).trim().toLowerCase()];
+    }
+    save();
+    return send(res, 200, { ok: true });
+  }
+
   if (route === "POST /api/register" || route === "POST /api/login") {
     limit("auth:" + clientIp(req), 12, 300000);
     const body = await readBody(req);
@@ -756,6 +772,15 @@ async function api(req, res, url) {
     return send(res, 200, { ok: true });
   }
 
+  if (route === "POST /api/admin/usage-reset") {
+    if (!me.admin) throw new HttpError(403, "Only the admin can reset usage.");
+    const body = await readBody(req, 2000);
+    if (body.all) db.usage = {};
+    else if (body.username) delete db.usage[String(body.username).trim().toLowerCase()];
+    save();
+    return send(res, 200, { ok: true });
+  }
+
   if (route === "GET /api/ai/models") {
     const all = await freeModels(), own = curated(all);
     const paidCurated = [
@@ -866,13 +891,13 @@ async function api(req, res, url) {
     if (!topic) throw new HttpError(400, "Enter a presentation topic first.");
     const sys = 'You are a presentation designer. Reply with ONLY valid JSON (no markdown fences, no commentary): {"title":string,"subtitle":string,"slides":[{"title":string,"bullets":[string],"notes":string}]}.';
     const userMsg = `Create a ${count}-slide PowerPoint presentation about "${topic}". Each slide needs a clear "title", 3-4 concise "bullets", and a 1-sentence "notes" speaker note.`;
-    const models = ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "openrouter/free"];
+    const models = ["deepseek/deepseek-v4.1-flash", "openai/gpt-6-luna", "openai/gpt-5-nano"];
     let deck = null, lastErr = "Could not generate slides right now.";
     for (const key of keys) {
       const r = await fetch(OR_URL(), {
         method: "POST",
         headers: { "content-type": "application/json", authorization: "Bearer " + key, "x-title": "AstraOS" },
-        body: JSON.stringify({ model: models[0], models, max_tokens: 3000, temperature: 0.3, reasoning: { effort: "low", exclude: true },
+        body: JSON.stringify({ model: models[0], models, max_tokens: 3000, temperature: 0.3, reasoning: { effort: "none", exclude: true },
           messages: [{ role: "system", content: sys }, { role: "user", content: userMsg }] }),
         signal: AbortSignal.timeout(20000)
       }).catch(() => null);

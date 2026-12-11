@@ -90,18 +90,25 @@ export async function mount(container, ctx) {
       </div>
 
       <div class="surface-card">
-        <strong style="font-size:15px;color:var(--bright-text);">Users (${users.length}) &amp; Ad-Free VIP Access</strong>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <strong style="font-size:15px;color:var(--bright-text);">Users (${users.length}) &amp; Ad-Free VIP / AI Usage</strong>
+          <button type="button" class="btn" id="admResetAllUsageBtn" style="height:28px;padding:0 12px;font-size:11.5px;">Reset All AI Usage</button>
+        </div>
         <div style="display:flex;flex-direction:column;gap:6px;">
-          ${users.map((u) => `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;border-radius:8px;background:var(--bg-base);">
-              <span><strong>${ctx.escapeHtml(u.displayName)}</strong> <span style="color:var(--text-muted);">@${ctx.escapeHtml(u.username)} &bull; ${ctx.escapeHtml(u.role)}</span></span>
+          ${users.map((u) => {
+            const au = u.aiUsage || {};
+            const usageTxt = au.unlimited ? 'Unlimited' : `${au.used || 0} / ${au.limit || 100}`;
+            return `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;border-radius:8px;background:var(--bg-base);flex-wrap:wrap;">
+              <span><strong>${ctx.escapeHtml(u.displayName)}</strong> <span style="color:var(--text-muted);">@${ctx.escapeHtml(u.username)} &bull; ${ctx.escapeHtml(u.role)} &bull; <span data-usage-label="${ctx.escapeHtml(u.username)}" style="color:var(--text);">${ctx.escapeHtml(usageTxt)}</span></span></span>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn" data-reset-usage="${ctx.escapeHtml(u.username)}" style="height:26px;padding:0 10px;font-size:11.5px;">Reset Usage</button>
                 <button type="button" class="btn ${u.adFree ? 'btn-accent' : ''}" data-toggle-adfree="${ctx.escapeHtml(u.username)}" data-cur-adfree="${u.adFree ? '1' : '0'}" style="height:26px;padding:0 10px;font-size:11.5px;">${u.adFree ? 'Ad-Free ✓' : 'Free (Ads)'}</button>
                 <button type="button" class="btn" data-reset-pass="${ctx.escapeHtml(u.username)}" style="height:26px;padding:0 10px;font-size:11.5px;">New Pass</button>
                 ${u.username !== 'coolbacon' ? `<button type="button" class="btn" data-del-user="${ctx.escapeHtml(u.username)}" style="height:26px;padding:0 10px;font-size:11.5px;">Delete</button>` : ''}
               </div>
-            </div>
-          `).join('')}
+            </div>`;
+          }).join('')}
         </div>
       </div>
 
@@ -238,6 +245,42 @@ export async function mount(container, ctx) {
         mount(container, ctx);
       } else {
         ctx.showToast(j.error || 'Failed to delete user');
+      }
+    };
+  });
+
+  const resetAllBtn = container.querySelector('#admResetAllUsageBtn');
+  if (resetAllBtn) {
+    resetAllBtn.onclick = async () => {
+      const r = await fetch('/api/admin/usage-reset', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ all: true })
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ok) {
+        ctx.showToast('Reset AI usage for all users!');
+        mount(container, ctx);
+      } else {
+        ctx.showToast(j.error || 'Failed to reset usage');
+      }
+    };
+  }
+
+  container.querySelectorAll('[data-reset-usage]').forEach((b) => {
+    b.onclick = async () => {
+      const username = b.dataset.resetUsage;
+      const r = await fetch('/api/admin/usage-reset', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username })
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ok) {
+        ctx.showToast(`Reset AI usage for @${username}`);
+        mount(container, ctx);
+      } else {
+        ctx.showToast(j.error || 'Failed to reset usage');
       }
     };
   });

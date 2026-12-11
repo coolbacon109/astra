@@ -1299,6 +1299,53 @@ function saveAuthStore() {
   } catch {}
 }
 
+const FREE_AI_DAILY_LIMIT = 100;
+const PAID_AI_DAILY_LIMIT = 1500;
+const aiUsageFile = path.join(DATA_DIR, 'ai-usage.json');
+const todayKey = () => new Date().toISOString().slice(0, 10);
+
+function getAiUsageForUser(user) {
+  const uname = String(user?.username || '');
+  const unlimited = uname.toLowerCase() === 'coolbacon';
+  const paid = !unlimited && isUserAdFree(user);
+  const limit = unlimited ? null : (paid ? PAID_AI_DAILY_LIMIT : FREE_AI_DAILY_LIMIT);
+  const store = readJsonStoreSafe(aiUsageFile, {});
+  const day = todayKey();
+  const rec = store[uname] || store[uname.toLowerCase()];
+  const used = (rec && rec.day === day) ? (Number(rec.count) || 0) : 0;
+  return {
+    used,
+    limit,
+    remaining: limit === null ? null : Math.max(0, limit - used),
+    unlimited,
+    day
+  };
+}
+
+function recordAiUsageForUser(user) {
+  const store = readJsonStoreSafe(aiUsageFile, {});
+  const day = todayKey();
+  const uname = String(user?.username || '');
+  const rec = store[uname] || store[uname.toLowerCase()];
+  const used = (rec && rec.day === day) ? (Number(rec.count) || 0) + 1 : 1;
+  store[uname] = { day, count: used };
+  writeJsonStoreAtomic(aiUsageFile, store);
+  return getAiUsageForUser(user);
+}
+
+function resetAiUsage(targetUsername, resetAll = false) {
+  const store = readJsonStoreSafe(aiUsageFile, {});
+  if (resetAll) {
+    for (const k of Object.keys(store)) delete store[k];
+  } else {
+    const clean = String(targetUsername || '').trim().toLowerCase();
+    for (const k of Object.keys(store)) {
+      if (k.toLowerCase() === clean) delete store[k];
+    }
+  }
+  writeJsonStoreAtomic(aiUsageFile, store);
+}
+
 const TOUR_PREFS_FILE = migrateLegacyStoreFile('tour-prefs.json');
 
 function loadTourPrefs() {
@@ -6070,6 +6117,7 @@ const server = http.createServer(async (req, res) => {
         displayName: u.displayName || u.username,
         role: u.role,
         adFree: isUserAdFree(u),
+        aiUsage: getAiUsageForUser(u),
         tourCompleted: !shouldShowUserTour(u),
         tourNeverShowAgain: !shouldShowUserTour(u)
       }));
@@ -6096,6 +6144,33 @@ const server = http.createServer(async (req, res) => {
         u.adFree = !!body.adFree;
         saveAuthStore();
         return sendJson(res, 200, { ok: true, username: uname, adFree: isUserAdFree(u) });
+      } catch (e) {
+        return sendJson(res, 400, { ok: false, error: e.message || 'bad payload' });
+      }
+    }
+    if (pathname === '/api/admin/usage-reset' && req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const resetAll = !!body.all;
+        const uname = String(body.username || '').trim().toLowerCase();
+        if (!resetAll && !uname) return sendJson(res, 400, { ok: false, error: 'username or all required' });
+        if (!resetAll && (!authStore?.users || !authStore.users[uname])) {
+          return sendJson(res, 404, { ok: false, error: 'user not found' });
+        }
+        resetAiUsage(uname, resetAll);
+        const osPort = Number(process.env.OS_PORT || 6743);
+        fetch(`http://127.0.0.1:${osPort}/api/internal/usage-reset`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(resetAll ? { all: true } : { username: uname }),
+          signal: AbortSignal.timeout(1500)
+        }).catch(() => {});
+        return sendJson(res, 200, {
+          ok: true,
+          resetAll,
+          username: resetAll ? null : uname,
+          aiUsage: resetAll ? null : getAiUsageForUser(authStore.users[uname])
+        });
       } catch (e) {
         return sendJson(res, 400, { ok: false, error: e.message || 'bad payload' });
       }
@@ -9046,36 +9121,6 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  const FREE_AI_DAILY_LIMIT = 100;
-  const PAID_AI_DAILY_LIMIT = 1500;
-  const aiUsageFile = path.join(DATA_DIR, 'ai-usage.json');
-  const todayKey = () => new Date().toISOString().slice(0, 10);
-  const getAiUsageForUser = (user) => {
-    const unlimited = String(user?.username || '').toLowerCase() === 'coolbacon';
-    const paid = !unlimited && isUserAdFree(user);
-    const limit = unlimited ? null : (paid ? PAID_AI_DAILY_LIMIT : FREE_AI_DAILY_LIMIT);
-    const store = readJsonStoreSafe(aiUsageFile, {});
-    const day = todayKey();
-    const rec = store[user.username];
-    const used = (rec && rec.day === day) ? (Number(rec.count) || 0) : 0;
-    return {
-      used,
-      limit,
-      remaining: limit === null ? null : Math.max(0, limit - used),
-      unlimited,
-      day
-    };
-  };
-  const recordAiUsageForUser = (user) => {
-    const store = readJsonStoreSafe(aiUsageFile, {});
-    const day = todayKey();
-    const rec = store[user.username];
-    const used = (rec && rec.day === day) ? (Number(rec.count) || 0) + 1 : 1;
-    store[user.username] = { day, count: used };
-    writeJsonStoreAtomic(aiUsageFile, store);
-    return getAiUsageForUser(user);
-  };
-
   if (pathname === '/api/ai/usage' && req.method === 'GET') {
     if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
     return sendJson(res, 200, { ok: true, usage: getAiUsageForUser(sessionUser) });
@@ -9148,7 +9193,8 @@ const server = http.createServer(async (req, res) => {
         return 'deepseek/deepseek-v4.1-flash';
       };
 
-      const model = requestedModel === 'auto' ? pickAutoModel() : requestedModel;
+      const safeRequested = Object.prototype.hasOwnProperty.call(MODEL_LABELS, requestedModel) ? requestedModel : 'auto';
+      const model = safeRequested === 'auto' ? pickAutoModel() : safeRequested;
       const modelLabel = MODEL_LABELS[model] || model.replace(/:free$/i, '').split('/').pop() || 'Astra AI';
       const modeHint = mode === 'concise'
         ? ' Keep the response ultra-concise and to the point.'
@@ -9448,7 +9494,8 @@ const server = http.createServer(async (req, res) => {
       ].join(' ');
       const userMsg = `Create a rich, detailed ${count}-slide PowerPoint presentation about "${topic}".`;
       const requestedModel = String(body.model || '').trim();
-      const primaryModel = (requestedModel && requestedModel !== 'auto') ? requestedModel : 'deepseek/deepseek-v4.1-flash';
+      const ALLOWED_SLIDE_MODELS = new Set(['deepseek/deepseek-v4.1-flash', 'openai/gpt-6-luna', 'openai/gpt-6-luna-pro', 'anthropic/claude-haiku-5.5', 'google/gemini-2.5-flash-lite', 'openai/gpt-5-nano', 'qwen/qwen4-35b-a3b', 'qwen/qwen3.8-flash', 'meta-llama/llama-4-scout', 'z-ai/glm-5.3-flash']);
+      const primaryModel = ALLOWED_SLIDE_MODELS.has(requestedModel) ? requestedModel : 'deepseek/deepseek-v4.1-flash';
       const models = [...new Set([primaryModel, 'deepseek/deepseek-v4.1-flash', 'openai/gpt-6-luna', 'openai/gpt-5-nano'])];
       let deck = null;
       let lastErr = 'Could not generate slides right now.';
