@@ -3884,6 +3884,14 @@ importScripts('/uv/uv.sw.js');
  * controller registered, so Astra's /scramjet/ and /uv/ prefixes are
  * untouched. Its listener is registered before Astra's below so it wins. */
 importScripts('/scram3/controller3.sw.js');
+self.addEventListener('message', (event) => {
+  try {
+    if (event.data && event.data.type === 'astra-ping' && event.ports && event.ports[0]) {
+      event.ports[0].postMessage({ ok: true, sw: 'proxy' });
+    }
+  } catch (e) {}
+});
+
 try {
   self.addEventListener('fetch', (event) => {
     try {
@@ -5411,7 +5419,7 @@ const server = http.createServer(async (req, res) => {
       return res.end('Bad URL');
     }
     const h = u.hostname.toLowerCase();
-    const ALLOWED_IMG_HOSTS = ['cdn.discordapp.com', 'media.tenor.com', 'media.giphy.com', 'i.ytimg.com', 'yt3.ggpht.com', 'lh3.googleusercontent.com', 'googleusercontent.com', 'ytimg.com', 'i1.sndcdn.com', 'i.scdn.co', 'resources.tidal.com', 'upload.wikimedia.org', 'commons.wikimedia.org', 'thumb.wikimedia.org'];
+    const ALLOWED_IMG_HOSTS = ['cdn.discordapp.com', 'media.tenor.com', 'media.giphy.com', 'i.ytimg.com', 'yt3.ggpht.com', 'lh3.googleusercontent.com', 'googleusercontent.com', 'ytimg.com', 'i1.sndcdn.com', 'i.scdn.co', 'resources.tidal.com', 'upload.wikimedia.org', 'commons.wikimedia.org', 'thumb.wikimedia.org', 'raw.githubusercontent.com', 'cdn.jsdelivr.net'];
     if (u.protocol !== 'https:' || !ALLOWED_IMG_HOSTS.some((d) => h === d || h.endsWith('.' + d))) {
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('Disallowed image host');
@@ -9456,10 +9464,7 @@ const server = http.createServer(async (req, res) => {
       if (!gr.ok) return sendJson(res, 502, { ok: false, error: `Upstream ${gr.status}` });
       let html = await gr.text();
       html = html.replace(/<script[^>]*googletagmanager\.com\/gtag\/js[^>]*><\/script>\s*<script>[\s\S]*?gtag\([\s\S]*?<\/script>/gi, '');
-      if (!/<base\s/i.test(html)) {
-        const baseDir = fetchUrl.replace(/[^/]*$/, '');
-        html = html.replace(/<head([^>]*)>/i, `<head$1><base href="${baseDir}">`);
-      }
+      html = rewriteHtml(html, fetchUrl, true, 'scramjet');
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'private, max-age=300'
@@ -9824,7 +9829,52 @@ while ($ws.State -eq [System.Net.WebSockets.WebSocketState]::Open) {
     return res.end(ps1);
   }
 
-  const SPA_APP_ROUTES = new Set(['/', '/index.html', '/h', '/b', '/g', '/m', '/a', '/music', '/chat', '/roblox', '/pc', '/ai', '/plans', '/byod', '/s', '/admin', '/login']);
+  if (pathname === '/api/linkgen/quota' && req.method === 'GET') {
+    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
+    try {
+      const r = await fetch(`http://127.0.0.1:8787/api/quota?user=${encodeURIComponent(sessionUser.username)}&adFree=${sessionUser.adFree ? '1' : '0'}`, { signal: AbortSignal.timeout(4000) });
+      const d = await r.json().catch(() => ({ ok: false, error: 'linkgen unavailable' }));
+      return sendJson(res, r.status, d);
+    } catch {
+      return sendJson(res, 502, { ok: false, error: 'Link generator service offline' });
+    }
+  }
+
+  if (pathname === '/api/linkgen/history' && req.method === 'GET') {
+    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
+    try {
+      const scope = sessionUser.role === 'admin' ? '' : `&user=${encodeURIComponent(sessionUser.username)}`;
+      const r = await fetch(`http://127.0.0.1:8787/api/history?limit=100${scope}`, { signal: AbortSignal.timeout(4000) });
+      const d = await r.json().catch(() => ({ ok: false, error: 'linkgen unavailable' }));
+      return sendJson(res, r.status, d);
+    } catch {
+      return sendJson(res, 502, { ok: false, error: 'Link generator service offline' });
+    }
+  }
+
+  if (pathname === '/api/linkgen/gen' && req.method === 'POST') {
+    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
+    try {
+      const body = await readJsonBody(req);
+      const r = await fetch('http://127.0.0.1:8787/api/gen', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': String(req.headers['user-agent'] || '') },
+        body: JSON.stringify({
+          user: sessionUser.username,
+          adFree: !!sessionUser.adFree,
+          count: Math.max(1, Math.min(5, Number(body.count) || 1)),
+          temporary: body.temporary === true
+        }),
+        signal: AbortSignal.timeout(6000)
+      });
+      const d = await r.json().catch(() => ({ ok: false, error: 'linkgen unavailable' }));
+      return sendJson(res, r.status, d);
+    } catch {
+      return sendJson(res, 502, { ok: false, error: 'Link generator service offline' });
+    }
+  }
+
+  const SPA_APP_ROUTES = new Set(['/', '/index.html', '/h', '/b', '/g', '/m', '/a', '/music', '/chat', '/roblox', '/pc', '/plans', '/byod', '/links', '/ai', '/s', '/admin', '/login']);
   // deep links like /v2a (ai) or /v2b (browse) open the same app shell
   if (SPA_APP_ROUTES.has(pathname) || pathname === '/v2' || /^\/v2[a-z0-9]*$/i.test(pathname)) {
     const isProtectedAppRoute =
@@ -9906,11 +9956,10 @@ server.on('upgrade', (req, socket, head) => {
       if (req.headers.origin) {
         try {
           const originHost = new URL(req.headers.origin).hostname.replace(/^www\./i, '').toLowerCase();
-          const reqHostRaw = req.headers['x-forwarded-host']
-            ? String(req.headers['x-forwarded-host']).split(',')[0].trim()
-            : String(req.headers.host || '').trim();
-          const reqHost = reqHostRaw.split(':')[0].replace(/^www\./i, '').toLowerCase();
-          if (reqHost && originHost && originHost !== reqHost) {
+          const hostHdr = String(req.headers.host || '').split(',')[0].trim().split(':')[0].replace(/^www\./i, '').toLowerCase();
+          const fwdHdr = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim().split(':')[0].replace(/^www\./i, '').toLowerCase();
+          const matchesHost = (hostHdr && originHost === hostHdr) || (fwdHdr && originHost === fwdHdr);
+          if (originHost && (hostHdr || fwdHdr) && !matchesHost) {
             socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
             socket.destroy();
             return;

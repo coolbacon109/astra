@@ -79,6 +79,7 @@ const ROUTE_TITLES = {
   '/pc': 'PC Viewer',
   '/plans': 'Plans & TOS',
   '/byod': 'The Basement',
+  '/links': 'Link Generator',
   '/ai': 'AI',
   '/s': 'Settings',
   '/admin': 'Admin'
@@ -638,11 +639,16 @@ export async function syncActiveTabView(forceReload = false) {
     '/pc': 'pc',
     '/plans': 'plans',
     '/byod': 'byod',
+    '/links': 'links',
     '/ai': 'ai',
     '/s': 'settings',
     '/admin': 'admin'
   };
   const modName = routeToModule[tab.route] || 'home';
+  if (modName === 'chat') {
+    const chatBadge = document.getElementById('railChatBadge');
+    if (chatBadge) { chatBadge.textContent = ''; chatBadge.style.display = 'none'; }
+  }
   if (modName === 'browse') {
     setStageBackgroundActive(false);
     // Empty /b opens home search or quick starter cleanly
@@ -938,6 +944,81 @@ async function onAuthenticated(userData, srvCfg) {
   document.getElementById('astraShell')?.classList.remove('hidden');
   const adminBtn = document.getElementById('railAdminBtn');
   if (adminBtn) adminBtn.style.display = userData.role === 'admin' ? 'inline-flex' : 'none';
+
+  if (!window.__astraGlobalPingStarted) {
+    window.__astraGlobalPingStarted = true;
+    const playPingChime = () => {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        const ac = new AC();
+        const now = ac.currentTime;
+        [[660, 0, 0.1], [880, 0.09, 0.16]].forEach(([freq, start, dur]) => {
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + start);
+          g.gain.setValueAtTime(0.08, now + start);
+          g.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+          osc.connect(g);
+          g.connect(ac.destination);
+          osc.start(now + start);
+          osc.stop(now + start + dur + 0.02);
+        });
+        setTimeout(() => { try { ac.close(); } catch {} }, 500);
+      } catch {}
+    };
+    const connectGlobalPingWs = () => {
+      try {
+        const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+        const ws = new WebSocket(`${proto}${location.host}/chat-ws`);
+        ws.onmessage = (ev) => {
+          try {
+            const d = JSON.parse(ev.data);
+            if ((d.type !== 'message' && d.type !== 'chat-message') || !d.message) return;
+            const meName = String(appState.user?.username || '').toLowerCase();
+            if (!meName) return;
+            const sender = String(d.message.username || '').toLowerCase();
+            if (sender === meName) return;
+            const txt = String(d.message.text || '');
+            const isDmToMe = String(d.channel || '').startsWith('dm:') && String(d.channel || '').toLowerCase().split(':').includes(meName);
+            const mentionRx = new RegExp(`(?:^|\\s)@(?:${meName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|everyone)\\b`, 'i');
+            if (!mentionRx.test(txt) && !isDmToMe) return;
+            const activeTab = getActiveTab();
+            const onChat = activeTab && activeTab.route === '/chat' && !document.hidden;
+            const senderName = String(d.message.displayName || d.message.username || 'Someone').replace(/^admin\s+/i, '').trim();
+            const preview = txt.slice(0, 60) + (txt.length > 60 ? '...' : '');
+            if (!onChat) {
+              const chatBtn = document.querySelector('.rail-btn[data-route="/chat"]');
+              if (chatBtn) {
+                chatBtn.style.position = 'relative';
+                let badge = document.getElementById('railChatBadge');
+                if (!badge) {
+                  badge = document.createElement('span');
+                  badge.id = 'railChatBadge';
+                  badge.style.cssText = 'position:absolute;top:2px;right:2px;min-width:15px;height:15px;padding:0 4px;border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;pointer-events:none;box-shadow:0 0 0 2px var(--bg-1-base);';
+                  chatBtn.appendChild(badge);
+                }
+                const nextCount = (Number(badge.textContent) || 0) + 1;
+                badge.textContent = String(nextCount > 99 ? '99+' : nextCount);
+                badge.style.display = 'inline-flex';
+              }
+              showToast(`${senderName} pinged you: ${preview}`, 4500);
+            }
+            playPingChime();
+            if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && (!onChat || document.hidden)) {
+              try {
+                const n = new Notification(`${senderName} pinged you in Astra`, { body: preview || 'New mention', tag: 'astra-ping-' + (d.channel || 'general') });
+                n.onclick = () => { try { window.focus(); navigateRoute('/chat'); n.close(); } catch {} };
+              } catch {}
+            }
+          } catch {}
+        };
+        ws.onclose = () => setTimeout(connectGlobalPingWs, 3500);
+      } catch {}
+    };
+    connectGlobalPingWs();
+  }
 
   // Load global Social Bar / Push ad script once for non-adFree users only (with EU opt-in & opt-out)
   if (!userData.adFree && srvCfg && srvCfg.adSlots && srvCfg.adSlots.enabled && srvCfg.adSlots.socialBarScript) {

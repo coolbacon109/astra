@@ -39,7 +39,7 @@ function renderDecoOverlay(decoId, uid = '') {
   const d = DECO_MAP.get(decoId || '');
   if (!d || !d.id) return '';
   if (d.asset) {
-    return `<img class="chat-deco-discord-img" src="https://cdn.discordapp.com/avatar-decoration-presets/${d.asset}.png?size=240&amp;passthrough=true" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='/api/chat/deco-asset?asset=${d.asset}';}else{this.style.display='none';}" alt="" />`;
+    return `<img class="chat-deco-discord-img" src="/api/chat/deco-asset?asset=${d.asset}" loading="lazy" decoding="async" onerror="this.style.display='none';" alt="" />`;
   }
   const gid = `dg_${d.id}_${uid}`.replace(/[^a-zA-Z0-9_]/g, '');
   let extra = '';
@@ -115,6 +115,7 @@ export async function mount(container, ctx) {
             <span id="chatChTopic" style="font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" id="chatAlertsBtn" class="btn" style="height:28px;font-size:11.5px;padding:0 10px;border-radius:999px;" title="Enable desktop ping alerts">Alerts</button>
             <input type="text" id="chatSearchInput" class="field-input" placeholder="Search messages..." style="width:160px;height:28px;font-size:11.5px;border-radius:999px;padding:0 11px;" />
             <span id="chatWsPill" class="badge-pill">connecting</span>
           </div>
@@ -561,10 +562,12 @@ export async function mount(container, ctx) {
       : '';
 
     chListEl.innerHTML = serverHtml + dmListHtml;
-    chListEl.querySelectorAll('[data-ch]').forEach((b) => {
-      b.onclick = () => loadChannel(b.dataset.ch);
-    });
   }
+
+  chListEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ch]');
+    if (b) loadChannel(b.dataset.ch);
+  });
 
   function renderMembers() {
     const online = members.filter((m) => m.online);
@@ -583,11 +586,13 @@ export async function mount(container, ctx) {
       `<div class="chat-cat-head">Online — ${online.length}</div>` +
       online.map(rowHtml).join('') +
       (offline.length ? `<div class="chat-cat-head" style="margin-top:8px;">Offline — ${offline.length}</div>` + offline.map(rowHtml).join('') : '');
-    membersEl.querySelectorAll('[data-member-user]').forEach((el) => {
-      el.onclick = () => openUserCard(el.dataset.memberUser);
-    });
     syncMeBar();
   }
+
+  membersEl.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-member-user]');
+    if (el) openUserCard(el.dataset.memberUser);
+  });
 
   function formatDayLabel(ts) {
     const d = new Date(ts || Date.now());
@@ -599,7 +604,93 @@ export async function mount(container, ctx) {
     return d.toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' });
   }
 
+  let memberMap = new Map();
+  let lastRenderedDay = '';
+  let lastRenderedMsg = null;
+
+  function rebuildMemberMap() {
+    memberMap = new Map(members.map((x) => [x.username, x]));
+  }
+
+  function buildMsgHtml(m, prevMsg, lastDay) {
+    const me = ctx.appState.user;
+    const myHandle = me?.username ? `@${me.username.toLowerCase()}` : '';
+    const name = cleanDisplay(m);
+    const tsNum = m.ts || Date.now();
+    const dayLbl = formatDayLabel(tsNum);
+    let dividerHtml = '';
+    let nextDay = lastDay;
+    let basePrev = prevMsg;
+    if (dayLbl !== lastDay) {
+      nextDay = dayLbl;
+      basePrev = null;
+      dividerHtml = `<div class="chat-date-divider">${ctx.escapeHtml(dayLbl)}</div>`;
+    }
+    const isGrouped = !!(basePrev && basePrev.username === m.username && !m.replyTo && (tsNum - (basePrev.ts || 0)) < 5 * 60 * 1000);
+    const mem = memberMap.get(m.username);
+    const avUrl = m.avatar || mem?.avatar || '';
+    const deco = m.decoration || mem?.decoration || '';
+    const ts = new Date(tsNum).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const canMod = me && (me.role === 'admin' || me.username === m.username);
+    const txtLower = String(m.text || '').toLowerCase();
+    const isMentioned = (myHandle && txtLower.includes(myHandle)) || txtLower.includes('@everyone');
+
+    const replyHdr = m.replyTo
+      ? `<div class="chat-reply-ref"><span class="chat-reply-spine"></span><span><strong>@${ctx.escapeHtml(m.replyTo.displayName || m.replyTo.username)}</strong> ${ctx.escapeHtml(String(m.replyTo.text || '').slice(0, 60))}</span></div>`
+      : '';
+    const mediaHtml = m.mediaUrl
+      ? `<img class="chat-attach-img" src="${ctx.escapeHtml(m.mediaUrl)}" alt="GIF" loading="lazy" decoding="async" />`
+      : '';
+    const attachHtml = Array.isArray(m.attachments) && m.attachments.length
+      ? m.attachments.map((a) => {
+          if (!a || !a.url) return '';
+          if (/^image\//i.test(a.mimeType || '')) {
+            return `<img class="chat-attach-img" src="${ctx.escapeHtml(a.url)}" alt="${ctx.escapeHtml(a.filename || 'image')}" loading="lazy" decoding="async" />`;
+          }
+          return `<a href="${ctx.escapeHtml(a.url)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:12px;color:var(--accent);"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span>${ctx.escapeHtml(a.filename || 'Attachment')}</span></a>`;
+        }).join('')
+      : '';
+    const reactEntries = Object.entries(m.reactions || {}).filter(([, users]) => Array.isArray(users) && users.length);
+    const reactHtml = reactEntries.length
+      ? `<div class="chat-reactions">${reactEntries.map(([emoji, users]) => {
+          const mine = me && users.includes(me.username);
+          return `<button type="button" class="chat-react-pill ${mine ? 'me' : ''}" data-react-msg="${ctx.escapeHtml(m.id)}" data-emoji="${ctx.escapeHtml(emoji)}">${ctx.escapeHtml(emoji)} <span>${users.length}</span></button>`;
+        }).join('')}</div>`
+      : '';
+
+    const html = `${dividerHtml}
+      <div class="chat-msg ${isGrouped ? 'grouped' : ''} ${isMentioned ? 'mentioned' : ''}" data-msg-id="${ctx.escapeHtml(m.id)}">
+        ${isGrouped
+          ? `<div class="chat-msg-gutter-time">${ts}</div>`
+          : `<div class="chat-msg-pfp clickable" data-open-user="${ctx.escapeHtml(m.username)}">${renderAvatarHtml({ size: 36, name, avatar: avUrl, decoration: deco, uid: m.id })}</div>`}
+        <div class="chat-msg-body">
+          ${replyHdr}
+          ${isGrouped ? '' : `
+            <div class="chat-msg-head">
+              <span class="chat-msg-author clickable" data-open-user="${ctx.escapeHtml(m.username)}">${ctx.escapeHtml(name)}</span>
+              ${m.role === 'admin' ? `<span class="chat-role-badge" style="color:var(--accent);">Admin</span>` : ''}
+              <span class="chat-msg-time">${ts}${m.editedAt ? ' (edited)' : ''}</span>
+            </div>
+          `}
+          <div class="chat-msg-text">${formatChatText(m.text || '')}</div>
+          ${mediaHtml}
+          ${attachHtml}
+          ${reactHtml}
+        </div>
+        <div class="chat-msg-actions">
+          ${['👍', '❤️', '😂', '🔥'].map((em) => `<button type="button" class="chat-act-btn" data-quick-react="${em}" title="React ${em}">${em}</button>`).join('')}
+          <button type="button" class="chat-act-btn" data-act="ping">Ping</button>
+          <button type="button" class="chat-act-btn" data-act="reply">Reply</button>
+          ${canMod ? `<button type="button" class="chat-act-btn" data-act="pin">${m.pinned ? 'Unpin' : 'Pin'}</button>` : ''}
+          ${canMod ? `<button type="button" class="chat-act-btn" data-act="edit">Edit</button>` : ''}
+          ${canMod ? `<button type="button" class="chat-act-btn" data-act="del">Delete</button>` : ''}
+        </div>
+      </div>`;
+    return { html, nextDay, nextPrev: m };
+  }
+
   function renderMessages() {
+    rebuildMemberMap();
     const pins = messages.filter((m) => m.pinned);
     if (pins.length) {
       pinBar.classList.add('visible');
@@ -608,171 +699,114 @@ export async function mount(container, ctx) {
       pinBar.classList.remove('visible');
     }
 
-    const me = ctx.appState.user;
-    const myHandle = me?.username ? `@${me.username.toLowerCase()}` : '';
     const searchQ = (container.querySelector('#chatSearchInput')?.value || '').trim().toLowerCase();
     const visibleMessages = searchQ
       ? messages.filter((m) => String(m.text || '').toLowerCase().includes(searchQ) || cleanDisplay(m).toLowerCase().includes(searchQ))
       : messages;
     let lastDay = '';
     let prevMsg = null;
-    feedEl.innerHTML = visibleMessages.map((m) => {
-      const name = cleanDisplay(m);
-      const tsNum = m.ts || Date.now();
-      const dayLbl = formatDayLabel(tsNum);
-      let dividerHtml = '';
-      if (dayLbl !== lastDay) {
-        lastDay = dayLbl;
-        prevMsg = null;
-        dividerHtml = `<div class="chat-date-divider">${ctx.escapeHtml(dayLbl)}</div>`;
-      }
-      const isGrouped = !!(prevMsg && prevMsg.username === m.username && !m.replyTo && (tsNum - (prevMsg.ts || 0)) < 5 * 60 * 1000);
-      prevMsg = m;
-
-      const mem = members.find((x) => x.username === m.username);
-      const avUrl = m.avatar || mem?.avatar || '';
-      const deco = m.decoration || mem?.decoration || '';
-      const ts = new Date(tsNum).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-      const canMod = me && (me.role === 'admin' || me.username === m.username);
-      const isMentioned = myHandle && String(m.text || '').toLowerCase().includes(myHandle);
-
-      const replyHdr = m.replyTo
-        ? `<div class="chat-reply-ref"><span class="chat-reply-spine"></span><span><strong>@${ctx.escapeHtml(m.replyTo.displayName || m.replyTo.username)}</strong> ${ctx.escapeHtml(String(m.replyTo.text || '').slice(0, 60))}</span></div>`
-        : '';
-      const mediaHtml = m.mediaUrl
-        ? `<img class="chat-attach-img" src="${ctx.escapeHtml(m.mediaUrl)}" alt="GIF" loading="lazy" />`
-        : '';
-      const attachHtml = Array.isArray(m.attachments) && m.attachments.length
-        ? m.attachments.map((a) => {
-            if (!a || !a.url) return '';
-            if (/^image\//i.test(a.mimeType || '')) {
-              return `<img class="chat-attach-img" src="${ctx.escapeHtml(a.url)}" alt="${ctx.escapeHtml(a.filename || 'image')}" loading="lazy" />`;
-            }
-            return `<a href="${ctx.escapeHtml(a.url)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:12px;color:var(--accent);"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span>${ctx.escapeHtml(a.filename || 'Attachment')}</span></a>`;
-          }).join('')
-        : '';
-      const reactEntries = Object.entries(m.reactions || {}).filter(([, users]) => Array.isArray(users) && users.length);
-      const reactHtml = reactEntries.length
-        ? `<div class="chat-reactions">${reactEntries.map(([emoji, users]) => {
-            const mine = me && users.includes(me.username);
-            return `<button type="button" class="chat-react-pill ${mine ? 'me' : ''}" data-react-msg="${ctx.escapeHtml(m.id)}" data-emoji="${ctx.escapeHtml(emoji)}">${ctx.escapeHtml(emoji)} <span>${users.length}</span></button>`;
-          }).join('')}</div>`
-        : '';
-
-      return `${dividerHtml}
-        <div class="chat-msg ${isGrouped ? 'grouped' : ''} ${isMentioned ? 'mentioned' : ''}" data-msg-id="${ctx.escapeHtml(m.id)}">
-          ${isGrouped
-            ? `<div class="chat-msg-gutter-time">${ts}</div>`
-            : `<div class="chat-msg-pfp clickable" data-open-user="${ctx.escapeHtml(m.username)}">${renderAvatarHtml({ size: 36, name, avatar: avUrl, decoration: deco, uid: m.id })}</div>`}
-          <div class="chat-msg-body">
-            ${replyHdr}
-            ${isGrouped ? '' : `
-              <div class="chat-msg-head">
-                <span class="chat-msg-author clickable" data-open-user="${ctx.escapeHtml(m.username)}">${ctx.escapeHtml(name)}</span>
-                ${m.role === 'admin' ? `<span class="chat-role-badge" style="color:var(--accent);">Admin</span>` : ''}
-                <span class="chat-msg-time">${ts}${m.editedAt ? ' (edited)' : ''}</span>
-              </div>
-            `}
-            <div class="chat-msg-text">${formatChatText(m.text || '')}</div>
-            ${mediaHtml}
-            ${attachHtml}
-            ${reactHtml}
-          </div>
-          <div class="chat-msg-actions">
-            ${['👍', '❤️', '😂', '🔥'].map((em) => `<button type="button" class="chat-act-btn" data-quick-react="${em}" title="React ${em}">${em}</button>`).join('')}
-            <button type="button" class="chat-act-btn" data-act="ping">Ping</button>
-            <button type="button" class="chat-act-btn" data-act="reply">Reply</button>
-            ${canMod ? `<button type="button" class="chat-act-btn" data-act="pin">${m.pinned ? 'Unpin' : 'Pin'}</button>` : ''}
-            ${canMod ? `<button type="button" class="chat-act-btn" data-act="edit">Edit</button>` : ''}
-            ${canMod ? `<button type="button" class="chat-act-btn" data-act="del">Delete</button>` : ''}
-          </div>
-        </div>
-      `;
-    }).join('');
+    const chunks = [];
+    for (const m of visibleMessages) {
+      const built = buildMsgHtml(m, prevMsg, lastDay);
+      lastDay = built.nextDay;
+      prevMsg = built.nextPrev;
+      chunks.push(built.html);
+    }
+    lastRenderedDay = lastDay;
+    lastRenderedMsg = prevMsg;
+    feedEl.innerHTML = chunks.join('');
     feedEl.scrollTop = feedEl.scrollHeight;
+  }
 
-    feedEl.querySelectorAll('[data-open-proxy]').forEach((a) => {
-      a.onclick = (e) => { e.preventDefault(); ctx.openExternalUrl(a.dataset.openProxy); };
-    });
-    feedEl.querySelectorAll('[data-open-user]').forEach((el) => {
-      el.onclick = () => openUserCard(el.dataset.openUser);
-    });
-    feedEl.querySelectorAll('[data-ping-user]').forEach((el) => {
-      el.onclick = () => openUserCard(el.dataset.pingUser.replace(/^@/, ''));
-    });
+  function appendSingleMessage(m) {
+    if (!m) return;
+    const searchQ = (container.querySelector('#chatSearchInput')?.value || '').trim();
+    if (searchQ) return renderMessages();
+    rebuildMemberMap();
+    const atBottom = (feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight) < 120;
+    const built = buildMsgHtml(m, lastRenderedMsg, lastRenderedDay);
+    lastRenderedDay = built.nextDay;
+    lastRenderedMsg = built.nextPrev;
+    feedEl.insertAdjacentHTML('beforeend', built.html);
+    if (atBottom) feedEl.scrollTop = feedEl.scrollHeight;
+  }
 
-    const toggleReact = async (messageId, emoji) => {
-      const r = await fetch('/api/chat/react', {
+  const toggleReact = async (messageId, emoji) => {
+    const r = await fetch('/api/chat/react', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel: activeChannel, messageId, emoji })
+    });
+    if (r.ok) {
+      const j = await r.json();
+      const idx = messages.findIndex((x) => x.id === messageId);
+      if (idx !== -1 && j.message) { messages[idx] = j.message; renderMessages(); }
+    }
+  };
+
+  feedEl.addEventListener('click', async (e) => {
+    const proxyLink = e.target.closest('[data-open-proxy]');
+    if (proxyLink) { e.preventDefault(); ctx.openExternalUrl(proxyLink.dataset.openProxy); return; }
+    const userEl = e.target.closest('[data-open-user]');
+    if (userEl) { openUserCard(userEl.dataset.openUser); return; }
+    const pingEl = e.target.closest('[data-ping-user]');
+    if (pingEl) { openUserCard(pingEl.dataset.pingUser.replace(/^@/, '')); return; }
+    const qReact = e.target.closest('[data-quick-react]');
+    if (qReact) {
+      const msgId = qReact.closest('[data-msg-id]')?.dataset.msgId;
+      if (msgId) toggleReact(msgId, qReact.dataset.quickReact);
+      return;
+    }
+    const rPill = e.target.closest('[data-react-msg]');
+    if (rPill) { toggleReact(rPill.dataset.reactMsg, rPill.dataset.emoji); return; }
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    const msgId = btn.closest('[data-msg-id]')?.dataset.msgId;
+    const msg = messages.find((x) => x.id === msgId);
+    if (!msg) return;
+    const act = btn.dataset.act;
+    if (act === 'ping') {
+      insertPing(msg.username);
+    } else if (act === 'reply') {
+      replyTarget = msg;
+      replyLabel.textContent = `Replying to ${cleanDisplay(msg)}`;
+      replyStrip.classList.add('visible');
+      chatInput?.focus();
+    } else if (act === 'del') {
+      await fetch(`/api/chat/messages?channel=${encodeURIComponent(activeChannel)}&messageId=${encodeURIComponent(msgId)}`, { method: 'DELETE', credentials: 'same-origin' });
+      messages = messages.filter((x) => x.id !== msgId);
+      renderMessages();
+    } else if (act === 'pin') {
+      const r = await fetch('/api/chat/pin', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ channel: activeChannel, messageId, emoji })
+        body: JSON.stringify({ channel: activeChannel, messageId: msgId, pinned: !msg.pinned })
       });
       if (r.ok) {
         const j = await r.json();
-        const idx = messages.findIndex((x) => x.id === messageId);
-        if (idx !== -1 && j.message) { messages[idx] = j.message; renderMessages(); }
+        const idx = messages.findIndex((x) => x.id === msgId);
+        if (idx !== -1 && j.message) messages[idx] = j.message;
+        renderMessages();
       }
-    };
-    feedEl.querySelectorAll('[data-quick-react]').forEach((b) => {
-      b.onclick = () => {
-        const msgId = b.closest('[data-msg-id]')?.dataset.msgId;
-        if (msgId) toggleReact(msgId, b.dataset.quickReact);
-      };
-    });
-    feedEl.querySelectorAll('[data-react-msg]').forEach((b) => {
-      b.onclick = () => toggleReact(b.dataset.reactMsg, b.dataset.emoji);
-    });
-
-    feedEl.querySelectorAll('[data-act]').forEach((btn) => {
-      btn.onclick = async () => {
-        const msgId = btn.closest('[data-msg-id]')?.dataset.msgId;
-        const msg = messages.find((x) => x.id === msgId);
-        if (!msg) return;
-        const act = btn.dataset.act;
-        if (act === 'ping') {
-          insertPing(msg.username);
-        } else if (act === 'reply') {
-          replyTarget = msg;
-          replyLabel.textContent = `Replying to ${cleanDisplay(msg)}`;
-          replyStrip.classList.add('visible');
-          chatInput?.focus();
-        } else if (act === 'del') {
-          await fetch(`/api/chat/messages?channel=${encodeURIComponent(activeChannel)}&messageId=${encodeURIComponent(msgId)}`, { method: 'DELETE', credentials: 'same-origin' });
-          messages = messages.filter((x) => x.id !== msgId);
-          renderMessages();
-        } else if (act === 'pin') {
-          const r = await fetch('/api/chat/pin', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ channel: activeChannel, messageId: msgId, pinned: !msg.pinned })
-          });
-          if (r.ok) {
-            const j = await r.json();
-            const idx = messages.findIndex((x) => x.id === msgId);
-            if (idx !== -1 && j.message) messages[idx] = j.message;
-            renderMessages();
-          }
-        } else if (act === 'edit') {
-          const next = prompt('Edit message:', msg.text || '');
-          if (next === null || !next.trim()) return;
-          const r = await fetch('/api/chat/messages', {
-            method: 'PATCH',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ channel: activeChannel, messageId: msgId, text: next.trim() })
-          });
-          if (r.ok) {
-            const j = await r.json();
-            const idx = messages.findIndex((x) => x.id === msgId);
-            if (idx !== -1 && j.message) messages[idx] = j.message;
-            renderMessages();
-          }
-        }
-      };
-    });
-  }
+    } else if (act === 'edit') {
+      const next = prompt('Edit message:', msg.text || '');
+      if (next === null || !next.trim()) return;
+      const r = await fetch('/api/chat/messages', {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel: activeChannel, messageId: msgId, text: next.trim() })
+      });
+      if (r.ok) {
+        const j = await r.json();
+        const idx = messages.findIndex((x) => x.id === msgId);
+        if (idx !== -1 && j.message) messages[idx] = j.message;
+        renderMessages();
+      }
+    }
+  });
 
   async function loadChannel(ch) {
     activeChannel = ch;
@@ -857,7 +891,11 @@ export async function mount(container, ctx) {
     updateMentionAutocomplete();
   });
 
+  let unmounted = false;
+  let wsRetryTimer = null;
+
   function connectWs() {
+    if (unmounted) return;
     if (chatWs && (chatWs.readyState === 0 || chatWs.readyState === 1)) return;
     const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
     chatWs = new WebSocket(`${proto}${location.host}/chat-ws`);
@@ -867,14 +905,10 @@ export async function mount(container, ctx) {
     chatWs.onmessage = (ev) => {
       try {
         const d = JSON.parse(ev.data);
-        const meName = (ctx.appState.user?.username || '').toLowerCase();
         if ((d.type === 'message' || d.type === 'chat-message') && d.message) {
-          if (meName && String(d.message.text || '').toLowerCase().includes('@' + meName) && d.message.username !== meName) {
-            ctx.showToast(`${cleanDisplay(d.message)} pinged you`);
-          }
           if (d.channel === activeChannel && !messages.some((m) => m.id === d.message.id)) {
             messages.push(d.message);
-            renderMessages();
+            appendSingleMessage(d.message);
           }
         } else if (d.type === 'message-update' && d.channel === activeChannel && d.message) {
           const i = messages.findIndex((m) => m.id === d.message.id);
@@ -884,12 +918,17 @@ export async function mount(container, ctx) {
           renderMessages();
         } else if (d.type === 'members-update' && Array.isArray(d.members)) {
           members = d.members;
+          rebuildMemberMap();
           renderMembers();
         }
       } catch {}
     };
     chatWs.onclose = () => {
       if (wsPill) { wsPill.textContent = 'reconnecting'; wsPill.className = 'badge-pill warn'; }
+      if (!unmounted) {
+        clearTimeout(wsRetryTimer);
+        wsRetryTimer = setTimeout(connectWs, 2500);
+      }
     };
   }
 
@@ -982,11 +1021,12 @@ export async function mount(container, ctx) {
     if (!r.ok || !j.ok) return ctx.showToast(j.error || 'Failed to save message');
     if (j.message && !messages.some((m) => m.id === j.message.id)) {
       messages.push(j.message);
+      appendSingleMessage(j.message);
     }
     if (j.botMessage && !messages.some((m) => m.id === j.botMessage.id)) {
       messages.push(j.botMessage);
+      appendSingleMessage(j.botMessage);
     }
-    renderMessages();
   };
 
   container.querySelector('#chatMeBar')?.addEventListener('click', (e) => {
@@ -1015,10 +1055,36 @@ export async function mount(container, ctx) {
     }
   };
 
+  const alertsBtn = container.querySelector('#chatAlertsBtn');
+  if (alertsBtn) {
+    const syncAlertsLabel = () => {
+      if (typeof Notification === 'undefined') { alertsBtn.style.display = 'none'; return; }
+      if (Notification.permission === 'granted') {
+        alertsBtn.textContent = 'Alerts On';
+        alertsBtn.style.borderColor = 'color-mix(in srgb, #22c55e 45%, transparent)';
+        alertsBtn.style.color = '#4ade80';
+      } else if (Notification.permission === 'denied') {
+        alertsBtn.textContent = 'Blocked';
+      } else {
+        alertsBtn.textContent = 'Enable Alerts';
+      }
+    };
+    syncAlertsLabel();
+    alertsBtn.onclick = async () => {
+      if (typeof Notification === 'undefined') return;
+      try {
+        await Notification.requestPermission();
+        syncAlertsLabel();
+      } catch {}
+    };
+  }
+
   connectWs();
   await loadChannel('general');
 
   return () => {
+    unmounted = true;
+    clearTimeout(wsRetryTimer);
     try { if (chatWs) chatWs.close(); } catch {}
     chatWs = null;
   };

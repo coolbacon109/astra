@@ -249,8 +249,11 @@ export async function mount(container, ctx) {
 
     const shown = list.slice(0, visibleLimit);
     grid.innerHTML = shown.map((g, idx) => {
-      const cover = g.cover
-        ? `<img class="gm-cover" src="${ctx.escapeHtml(g.cover)}" alt="" loading="lazy" onerror="this.remove()" />`
+      const coverUrl = g.cover && /^https?:\/\//i.test(g.cover)
+        ? `/api/img?url=${encodeURIComponent(g.cover)}`
+        : (g.cover || '');
+      const cover = coverUrl
+        ? `<img class="gm-cover" src="${ctx.escapeHtml(coverUrl)}" alt="" loading="lazy" onerror="this.remove()" />`
         : `<span class="gm-cover gm-cover-fallback">${ctx.escapeHtml(initials(g.name))}</span>`;
       const tag = (active === '' && g.source) ? `<span class="gm-tag">${ctx.escapeHtml(sourceLabel(g.source))}</span>` : '';
       return `

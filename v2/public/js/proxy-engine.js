@@ -346,16 +346,31 @@ export async function ensureProxyRuntimeReady(browserFrameEl = null) {
         }
         if (navigator.serviceWorker?.register) {
           const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' });
-          if (reg.active) {
-            try { reg.update().catch(() => {}); } catch {}
-          } else {
+          const pingSw = (sw) => new Promise((resolve) => {
+            if (!sw) return resolve(false);
+            let done = false;
+            const t = setTimeout(() => { if (!done) { done = true; resolve(false); } }, 450);
+            try {
+              const mc = new MessageChannel();
+              mc.port1.onmessage = (e) => {
+                if (!done) { done = true; clearTimeout(t); resolve(!!(e.data && e.data.sw === 'proxy')); }
+              };
+              sw.postMessage({ type: 'astra-ping' }, [mc.port2]);
+            } catch {
+              if (!done) { done = true; clearTimeout(t); resolve(false); }
+            }
+          });
+          const isProxySw = await pingSw(navigator.serviceWorker.controller || reg.active);
+          if (!isProxySw) {
             try { await reg.update(); } catch {}
+          } else if (reg.active) {
+            try { reg.update().catch(() => {}); } catch {}
           }
           if (reg.waiting) {
             try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch {}
           }
           await navigator.serviceWorker.ready;
-          if (!navigator.serviceWorker.controller) {
+          if (!navigator.serviceWorker.controller || !isProxySw) {
             try { reg.active?.postMessage({ type: 'CLAIM_CLIENTS' }); } catch {}
             await new Promise((r) => {
               navigator.serviceWorker.addEventListener('controllerchange', r, { once: true });
