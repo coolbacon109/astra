@@ -157,50 +157,101 @@ export async function mount(container, ctx) {
   const POPOUT_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
 
   container.innerHTML = `
-    <div style="display:flex;margin:-16px -20px;height:calc(100% + 32px);min-height:0;overflow:hidden;">
-      <aside id="aiSidebar" style="width:248px;flex-shrink:0;border-right:1px solid var(--border-4);background:color-mix(in srgb,var(--bg-1-base) 86%,transparent);display:flex;flex-direction:column;padding:12px 10px;gap:10px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 6px;">
-          <div id="aiSidebarBrand" style="display:flex;align-items:center;gap:7px;font-size:14px;font-weight:800;color:var(--bright-text);">
+    <style id="astraAiStyles">
+      .ai-shell { display:flex; margin:-16px -20px; height:calc(100% + 32px); min-height:0; overflow:hidden; position:relative; }
+      .ai-sidebar { width:256px; flex-shrink:0; border-right:1px solid rgba(255,255,255,0.07); background:rgba(12,13,20,0.72); backdrop-filter:blur(18px); display:flex; flex-direction:column; padding:12px 10px; gap:10px; }
+      .ai-main { flex:1; min-width:0; display:flex; flex-direction:column; height:100%; padding:12px 22px 10px; position:relative; background:radial-gradient(ellipse 75% 48% at 50% -8%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 65%), radial-gradient(ellipse 50% 35% at 85% 95%, rgba(168,85,247,0.06), transparent 60%); }
+      .ai-topbar { display:flex; align-items:center; justify-content:space-between; gap:10px; max-width:860px; width:100%; margin:0 auto 8px; padding:7px 12px; border-radius:16px; background:rgba(17,18,28,0.72); backdrop-filter:blur(16px); border:1px solid rgba(255,255,255,0.08); box-shadow:0 8px 26px rgba(0,0,0,0.28); }
+      .ai-header-badge { display:inline-flex; align-items:center; gap:6px; padding:3px 9px 3px 5px; border-radius:999px; background:rgba(255,255,255,0.055); border:1px solid rgba(255,255,255,0.09); font-size:11.5px; font-weight:600; color:var(--text); cursor:pointer; transition:background 0.15s, border-color 0.15s; flex-shrink:0; }
+      .ai-header-badge:hover { background:rgba(255,255,255,0.1); border-color:color-mix(in srgb, var(--accent) 45%, rgba(255,255,255,0.2)); }
+      .ai-header-badge img, .ai-header-badge svg { width:16px; height:16px; border-radius:50%; object-fit:cover; }
+      .ai-tool-pill { height:30px; padding:0 11px; font-size:12px; font-weight:600; border-radius:999px; gap:5px; background:rgba(255,255,255,0.045); border:1px solid rgba(255,255,255,0.08); transition:all 0.15s ease; }
+      .ai-tool-pill:hover { background:rgba(255,255,255,0.09); border-color:rgba(255,255,255,0.18); transform:translateY(-1px); }
+      .ai-newchat-pill { width:100%; height:34px; border-radius:10px; border:1px solid rgba(255,255,255,0.1); background:linear-gradient(135deg, rgba(255,255,255,0.07), rgba(255,255,255,0.03)); color:var(--bright-text); font-size:12.5px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:7px; cursor:pointer; transition:all 0.15s ease; }
+      .ai-newchat-pill:hover { background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, transparent), rgba(255,255,255,0.07)); border-color:color-mix(in srgb, var(--accent) 42%, rgba(255,255,255,0.2)); }
+      .ai-thread-row { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:7px 10px; border-radius:10px; cursor:pointer; transition:background 0.14s ease; border:1px solid transparent; }
+      .ai-thread-row:hover { background:rgba(255,255,255,0.06); }
+      .ai-thread-row.active { background:rgba(255,255,255,0.095); border-color:rgba(255,255,255,0.08); }
+      .ai-thread-del { width:20px; height:20px; opacity:0.25; transition:opacity 0.15s; }
+      .ai-thread-row:hover .ai-thread-del, .ai-thread-row.active .ai-thread-del { opacity:0.75; }
+      .ai-usage-card { padding:11px 12px; border-radius:14px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.08); display:flex; flex-direction:column; gap:8px; }
+      .ai-hero-wrap { margin:auto; text-align:center; max-width:650px; width:100%; padding:14px 12px 10px; display:flex; flex-direction:column; align-items:center; gap:11px; }
+      .ai-hero-avatar { width:72px; height:72px; border-radius:50%; padding:3px; background:linear-gradient(135deg, var(--accent), #a855f7, #f472b6); box-shadow:0 10px 34px color-mix(in srgb, var(--accent) 32%, transparent); display:flex; align-items:center; justify-content:center; cursor:pointer; transition:transform 0.18s ease; }
+      .ai-hero-avatar:hover { transform:scale(1.05); }
+      .ai-hero-avatar img, .ai-hero-avatar svg { width:100% !important; height:100% !important; border-radius:50% !important; object-fit:cover; background:#0d0e15; }
+      .ai-hero-title { margin:0; font-size:28px; font-weight:800; letter-spacing:-0.025em; background:linear-gradient(135deg, #ffffff 30%, color-mix(in srgb, var(--accent) 75%, #fff)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; line-height:1.18; }
+      .ai-quick-chars { display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap; max-width:620px; margin-top:2px; }
+      .ai-qchar-chip { display:inline-flex; align-items:center; gap:6px; padding:4px 10px 4px 5px; border-radius:999px; border:1px solid rgba(255,255,255,0.09); background:rgba(255,255,255,0.04); color:var(--text); font-size:11.5px; font-weight:600; cursor:pointer; transition:all 0.14s ease; }
+      .ai-qchar-chip:hover { background:rgba(255,255,255,0.1); border-color:rgba(255,255,255,0.22); transform:translateY(-1px); color:var(--bright-text); }
+      .ai-qchar-chip.active { background:color-mix(in srgb, var(--accent) 18%, rgba(255,255,255,0.08)); border-color:color-mix(in srgb, var(--accent) 55%, transparent); color:#fff; }
+      .ai-qchar-chip img, .ai-qchar-chip svg { width:18px !important; height:18px !important; border-radius:50%; }
+      .ai-suggest-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; width:100%; margin-top:6px; text-align:left; }
+      .ai-suggest-card { padding:13px 15px; border-radius:14px; border:1px solid rgba(255,255,255,0.08); background:rgba(20,21,31,0.68); backdrop-filter:blur(12px); cursor:pointer; display:flex; flex-direction:column; gap:4px; transition:all 0.16s ease; text-align:left; }
+      .ai-suggest-card:hover { background:rgba(28,30,44,0.86); border-color:color-mix(in srgb, var(--accent) 45%, rgba(255,255,255,0.16)); transform:translateY(-2px); box-shadow:0 10px 24px rgba(0,0,0,0.32); }
+      .ai-user-bubble { align-self:flex-end; max-width:74%; padding:11px 16px; border-radius:18px 18px 4px 18px; background:linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, #1c1f2e), rgba(168,85,247,0.16)); border:1px solid color-mix(in srgb, var(--accent) 32%, rgba(255,255,255,0.12)); color:var(--bright-text); font-size:14px; line-height:1.52; word-break:break-word; white-space:pre-wrap; box-shadow:0 6px 20px rgba(0,0,0,0.22); }
+      .ai-bot-row { align-self:flex-start; width:100%; display:flex; align-items:flex-start; gap:13px; padding:6px 2px; color:var(--bright-text); font-size:14.2px; line-height:1.65; word-break:break-word; }
+      .ai-bot-avatar { width:30px; height:30px; border-radius:50%; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:2px; overflow:hidden; }
+      .ai-bot-avatar img { width:100% !important; height:100% !important; border-radius:50%; }
+      .ai-composer-form { display:flex; flex-direction:column; gap:8px; padding:12px 14px 10px; border-radius:22px; background:rgba(18,19,28,0.88); backdrop-filter:blur(20px); border:1px solid rgba(255,255,255,0.11); box-shadow:0 14px 40px rgba(0,0,0,0.52); transition:border-color 0.16s ease, box-shadow 0.16s ease; }
+      .ai-composer-form:focus-within { border-color:color-mix(in srgb, var(--accent) 55%, rgba(255,255,255,0.22)); box-shadow:0 14px 42px rgba(0,0,0,0.55), 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent); }
+      .ai-persona-menu { display:none; left:0; width:300px; max-height:410px; padding:0; overflow:hidden; flex-direction:column; }
+      .ai-persona-search-wrap { padding:8px; border-bottom:1px solid rgba(255,255,255,0.08); background:rgba(15,16,24,0.96); }
+      .ai-persona-list { overflow-y:auto; max-height:352px; padding:6px; display:flex; flex-direction:column; gap:2px; }
+      .ai-scroll::-webkit-scrollbar { width:6px; height:6px; }
+      .ai-scroll::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.14); border-radius:999px; }
+      .ai-scroll::-webkit-scrollbar-track { background:transparent; }
+      .ai-pane-card { border-radius:18px; background:rgba(18,20,29,0.82); backdrop-filter:blur(16px); border:1px solid rgba(255,255,255,0.1); padding:16px 18px; display:flex; flex-direction:column; gap:12px; box-shadow:0 10px 30px rgba(0,0,0,0.28); }
+      @media (max-width: 720px) { .ai-suggest-grid { grid-template-columns:1fr; } .ai-main { padding:10px 12px; } }
+    </style>
+    <div class="ai-shell">
+      <aside id="aiSidebar" class="ai-sidebar">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 4px;">
+          <div id="aiSidebarBrand" style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;color:var(--bright-text);">
             <span id="aiSidebarBrandIcon" style="display:inline-flex;align-items:center;">${STAR_SVG}</span><span id="aiSidebarBrandLabel">Astra AI</span>
           </div>
-          <button type="button" class="tb-icon-btn" id="aiNewChatBtn" title="New Chat" style="width:28px;height:28px;">${EDIT_SVG}</button>
+          <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);">54 AI</span>
         </div>
-        <input type="text" id="aiSearchInput" class="field-input" placeholder="Search chats..." style="height:32px;font-size:12px;border-radius:9px;" />
-        <div style="font-size:11px;font-weight:700;color:var(--text-muted);padding:2px 6px 0;">Chats</div>
-        <div id="aiThreadList" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:3px;"></div>
-        <div id="aiUsageBox" style="padding:10px;border-radius:12px;background:var(--bg-2-base);border:1px solid var(--border-4);display:flex;flex-direction:column;gap:7px;">
+        <button type="button" id="aiNewChatBtn" class="ai-newchat-pill" title="New Chat">${EDIT_SVG}<span>New Chat</span></button>
+        <input type="text" id="aiSearchInput" class="field-input" placeholder="Search saved chats..." style="height:32px;font-size:12px;border-radius:10px;background:rgba(255,255,255,0.04);" />
+        <div style="font-size:10.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-muted);padding:2px 6px 0;">Recent Chats</div>
+        <div id="aiThreadList" class="ai-scroll" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:3px;"></div>
+        <div id="aiUsageBox" class="ai-usage-card">
           <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;">
             <span style="color:var(--text-muted);font-weight:600;">Messages today</span>
             <strong id="aiUsageText" style="color:var(--bright-text);">...</strong>
           </div>
-          <div style="height:5px;border-radius:999px;background:var(--bg-4-base);overflow:hidden;">
-            <div id="aiUsageBar" style="height:100%;width:0%;background:var(--accent);border-radius:999px;transition:width 0.25s ease;"></div>
+          <div style="height:5px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;">
+            <div id="aiUsageBar" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent),#a855f7);border-radius:999px;transition:width 0.25s ease;"></div>
           </div>
           <div id="aiUsageDetails" style="display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:var(--text-muted);line-height:1.35;">
             <div style="display:flex;justify-content:space-between;"><span>Remaining</span><span id="aiUsageRemain" style="color:var(--text);font-weight:600;">...</span></div>
-            <div style="display:flex;justify-content:space-between;"><span>Active model</span><span id="aiUsageModel" style="color:var(--text);font-weight:600;">Auto (Best AI)</span></div>
+            <div style="display:flex;justify-content:space-between;"><span>Active model</span><span id="aiUsageModel" style="color:var(--text);font-weight:600;">Auto (DeepSeek v4.1)</span></div>
             <div style="display:flex;justify-content:space-between;"><span>Saved chats</span><span id="aiUsageChats" style="color:var(--text);font-weight:600;">0</span></div>
-            <div style="color:var(--text-muted);opacity:0.85;">Resets daily at 00:00 UTC</div>
+            <div style="color:var(--text-muted);opacity:0.75;">Resets daily at 00:00 UTC</div>
           </div>
-          <button type="button" class="btn" id="aiUpgradeBtn" style="display:none;width:100%;height:28px;font-size:11.5px;justify-content:center;">Upgrade for Unlimited</button>
+          <button type="button" class="btn" id="aiUpgradeBtn" style="display:none;width:100%;height:28px;font-size:11.5px;justify-content:center;border-radius:9px;">Upgrade for More</button>
         </div>
       </aside>
 
-      <section style="flex:1;min-width:0;display:flex;flex-direction:column;height:100%;padding:12px 20px 10px;position:relative;background:radial-gradient(circle at 50% 0%,color-mix(in srgb,var(--accent) 6%,transparent),transparent 55%);">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:820px;width:100%;margin:0 auto 8px;padding:6px 10px;border-radius:14px;background:rgba(255,255,255,0.025);border:1px solid var(--border-4);">
+      <section class="ai-main">
+        <div class="ai-topbar">
           <div style="display:flex;align-items:center;gap:8px;min-width:0;">
             <button type="button" class="tb-icon-btn" id="aiToggleSideBtn" title="Toggle sidebar">${MENU_SVG}</button>
             <span id="aiChatTitle" style="font-size:13.5px;font-weight:700;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
+            <button type="button" id="aiHeaderPersonaBadge" class="ai-header-badge" title="Switch character">
+              <span id="aiHeaderPersonaIcon" style="display:inline-flex;"></span>
+              <span id="aiHeaderPersonaName">Astra AI</span>
+            </button>
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn" id="aiSlidesBtn" style="height:30px;padding:0 11px;font-size:12px;border-radius:999px;gap:5px;" title="Generate PowerPoint (.pptx)">${POPOUT_SVG}<span>Slides / PPT</span></button>
-            <button type="button" class="btn" id="aiWritingBtn" style="height:30px;padding:0 11px;font-size:12px;border-radius:999px;gap:5px;" title="AI Detector & Rewrite">${EDIT_SVG}<span>Writing Tools</span></button>
-            <button type="button" class="btn" id="aiExportBtn" style="height:30px;padding:0 10px;font-size:12px;border-radius:999px;gap:5px;" title="Export chat as Markdown">${EXPORT_SVG}<span>Export</span></button>
-            <button type="button" class="btn" id="aiShareScreenBtn" style="height:30px;padding:0 11px;font-size:12px;border-radius:999px;gap:6px;" title="Share screen">${SCREEN_SVG}<span>Share Screen</span></button>
+            <button type="button" class="btn ai-tool-pill" id="aiSlidesBtn" title="Generate PowerPoint (.pptx)">${POPOUT_SVG}<span>Slides / PPT</span></button>
+            <button type="button" class="btn ai-tool-pill" id="aiWritingBtn" title="AI Detector & Rewrite">${EDIT_SVG}<span>Writing Tools</span></button>
+            <button type="button" class="btn ai-tool-pill" id="aiExportBtn" title="Export chat as Markdown">${EXPORT_SVG}<span>Export</span></button>
+            <button type="button" class="btn ai-tool-pill" id="aiShareScreenBtn" title="Share screen">${SCREEN_SVG}<span>Share Screen</span></button>
           </div>
         </div>
 
-        <div id="aiScreenBar" style="display:none;align-items:center;gap:12px;padding:8px 12px;border-radius:14px;max-width:820px;width:100%;margin:0 auto 8px;background:color-mix(in srgb,var(--accent) 10%,var(--bg-2-base));border:1px solid color-mix(in srgb,var(--accent) 36%,transparent);">
+        <div id="aiScreenBar" style="display:none;align-items:center;gap:12px;padding:8px 12px;border-radius:14px;max-width:860px;width:100%;margin:0 auto 8px;background:color-mix(in srgb,var(--accent) 10%,var(--bg-2-base));border:1px solid color-mix(in srgb,var(--accent) 36%,transparent);">
           <video id="aiScreenVideo" autoplay muted playsinline style="width:96px;height:54px;border-radius:8px;object-fit:cover;background:#000;"></video>
           <div style="flex:1;min-width:0;">
             <div style="font-size:12.5px;font-weight:700;color:var(--bright-text);">Screen Share Active</div>
@@ -232,12 +283,12 @@ export async function mount(container, ctx) {
           </div>
         </div>
 
-        <div id="aiMessages" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:20px;padding:12px 4px 18px;max-width:780px;width:100%;margin:0 auto;"></div>
+        <div id="aiMessages" class="ai-scroll" style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:20px;padding:12px 6px 20px;max-width:820px;width:100%;margin:0 auto;"></div>
 
-        <div id="aiWritingPane" style="display:none;flex:1;min-height:0;overflow-y:auto;flex-direction:column;gap:14px;padding:12px 4px 18px;max-width:780px;width:100%;margin:0 auto;">
-          <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--border-4);padding-bottom:10px;">
+        <div id="aiWritingPane" class="ai-scroll" style="display:none;flex:1;min-height:0;overflow-y:auto;flex-direction:column;gap:14px;padding:12px 6px 18px;max-width:820px;width:100%;margin:0 auto;">
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:10px;">
             <div>
-              <h2 style="margin:0;font-size:21px;font-weight:800;color:var(--bright-text);letter-spacing:-0.02em;">Writing tools</h2>
+              <h2 style="margin:0;font-size:21px;font-weight:800;color:var(--bright-text);letter-spacing:-0.02em;">Writing Tools</h2>
               <div id="wtSubtitle" style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">Check how likely a piece of writing is to be AI generated.</div>
             </div>
             <div style="display:flex;align-items:center;gap:18px;">
@@ -252,7 +303,7 @@ export async function mount(container, ctx) {
             </div>
           </div>
 
-          <div style="border-radius:16px;background:#14161c;border:1px solid var(--border-3);padding:16px 18px;display:flex;flex-direction:column;gap:12px;">
+          <div class="ai-pane-card">
             <textarea id="wtInput" rows="8" placeholder="Paste an essay or a few paragraphs to check" style="width:100%;min-height:180px;resize:vertical;background:transparent;border:none;outline:none;color:var(--bright-text);font-size:14px;line-height:1.6;font-family:inherit;"></textarea>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
               <div style="display:flex;flex-direction:column;gap:5px;min-width:140px;">
@@ -279,18 +330,18 @@ export async function mount(container, ctx) {
             </div>
           </div>
 
-          <div id="wtResultBox" style="display:none;border-radius:16px;background:#14161c;border:1px solid var(--border-3);padding:16px 18px;flex-direction:column;gap:10px;"></div>
+          <div id="wtResultBox" class="ai-pane-card" style="display:none;"></div>
         </div>
 
-        <div id="aiSlidesPane" style="display:none;flex:1;min-height:0;overflow-y:auto;flex-direction:column;gap:14px;padding:12px 4px 18px;max-width:780px;width:100%;margin:0 auto;">
-          <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--border-4);padding-bottom:10px;">
+        <div id="aiSlidesPane" class="ai-scroll" style="display:none;flex:1;min-height:0;overflow-y:auto;flex-direction:column;gap:14px;padding:12px 6px 18px;max-width:820px;width:100%;margin:0 auto;">
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:10px;">
             <div>
               <h2 style="margin:0;font-size:21px;font-weight:800;color:var(--bright-text);letter-spacing:-0.02em;">PowerPoint Generator</h2>
               <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;">Generate a full slide deck and export as a real .pptx file.</div>
             </div>
           </div>
-          <div style="border-radius:16px;background:#14161c;border:1px solid var(--border-3);padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
-            <input type="text" id="pptTopicInput" class="field-input" placeholder="Topic (e.g. Solar System, World War II, Photosynthesis, AI Ethics)..." style="height:38px;font-size:13.5px;" />
+          <div class="ai-pane-card">
+            <input type="text" id="pptTopicInput" class="field-input" placeholder="Topic (e.g. Solar System, World War II, Photosynthesis, AI Ethics)..." style="height:40px;font-size:13.5px;border-radius:11px;" />
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <select id="pptCountSelect" class="astra-select" style="height:32px;padding:0 10px;font-size:12px;">
                 <option value="5">5 Slides</option>
@@ -310,24 +361,24 @@ export async function mount(container, ctx) {
           <div id="pptPreviewWrap" style="display:none;flex-direction:column;gap:10px;"></div>
         </div>
 
-        <div style="max-width:740px;width:100%;margin:0 auto;position:relative;">
+        <div style="max-width:780px;width:100%;margin:0 auto;position:relative;">
           <div id="aiAttachPreview" style="display:none;align-items:center;gap:10px;padding:7px 12px;margin-bottom:8px;border-radius:12px;background:var(--bg-2-base);border:1px solid var(--border-3);">
             <img id="aiAttachImg" alt="" style="width:38px;height:38px;border-radius:8px;object-fit:cover;" />
             <span style="font-size:12px;color:var(--text-muted);flex:1;">Image attached</span>
             <button type="button" class="tb-icon-btn" id="aiAttachRm">${CLOSE_SVG}</button>
           </div>
 
-          <div id="aiPersonaMenu" class="astra-dd-menu" style="display:none;left:0;width:268px;max-height:360px;overflow-y:auto;"></div>
+          <div id="aiPersonaMenu" class="astra-dd-menu ai-persona-menu"></div>
           <div id="aiModeMenu" class="astra-dd-menu" style="display:none;left:96px;width:190px;"></div>
           <div id="aiModelMenu" class="astra-dd-menu" style="display:none;right:52px;width:270px;"></div>
 
-          <form id="aiForm" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px 8px 14px;border-radius:20px;background:#16161b;border:1px solid var(--border-3);box-shadow:0 8px 28px rgba(0,0,0,0.45);">
+          <form id="aiForm" class="ai-composer-form">
             <input type="file" id="aiFileInput" accept="image/*" style="display:none;" />
-            <textarea id="aiPromptInput" rows="1" placeholder="Message Astra AI (Shift+Enter for new line)" autocomplete="off" style="width:100%;min-height:26px;max-height:130px;resize:none;background:transparent;border:none;outline:none;color:var(--bright-text);font-size:14.2px;line-height:1.45;font-family:inherit;overflow-y:auto;"></textarea>
+            <textarea id="aiPromptInput" rows="1" placeholder="Message Astra AI (Shift+Enter for new line)" autocomplete="off" style="width:100%;min-height:26px;max-height:140px;resize:none;background:transparent;border:none;outline:none;color:var(--bright-text);font-size:14.2px;line-height:1.48;font-family:inherit;overflow-y:auto;"></textarea>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <div style="display:flex;align-items:center;gap:6px;">
-                <button type="button" class="tb-icon-btn" id="aiAttachBtn" title="Attach image" style="width:30px;height:30px;border-radius:8px;">${PLUS_SVG}</button>
-                <button type="button" class="tb-icon-btn" id="aiQuickScreenBtn" title="Share screen" style="width:30px;height:30px;border-radius:8px;">${SCREEN_SVG}</button>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="tb-icon-btn" id="aiAttachBtn" title="Attach image" style="width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,0.04);">${PLUS_SVG}</button>
+                <button type="button" class="tb-icon-btn" id="aiQuickScreenBtn" title="Share screen" style="width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,0.04);">${SCREEN_SVG}</button>
                 <button type="button" id="aiPersonaBtn" class="astra-dd-btn" title="AI Character">
                   <span id="aiPersonaBtnIcon" style="display:inline-flex;align-items:center;"></span>
                   <span id="aiPersonaBtnLabel">Astra AI</span>
@@ -344,11 +395,11 @@ export async function mount(container, ctx) {
                   <span id="aiModelBtnLabel">${MODELS[0].label}</span>
                   ${CHEVRON_SVG}
                 </button>
-                <button type="submit" class="btn btn-accent" id="aiSendBtn" style="width:32px;height:32px;padding:0;border-radius:50%;justify-content:center;" title="Send">${SEND_SVG}</button>
+                <button type="submit" class="btn btn-accent" id="aiSendBtn" style="width:32px;height:32px;padding:0;border-radius:50%;justify-content:center;box-shadow:0 4px 14px color-mix(in srgb,var(--accent) 40%,transparent);" title="Send">${SEND_SVG}</button>
               </div>
             </div>
           </form>
-          <div style="text-align:center;font-size:11px;color:var(--text-muted);margin-top:6px;">Astra AI can make mistakes, so double-check important answers.</div>
+          <div style="text-align:center;font-size:11px;color:var(--text-muted);opacity:0.8;margin-top:6px;">Astra AI can make mistakes, so double-check important answers.</div>
         </div>
       </section>
     </div>
@@ -406,22 +457,40 @@ export async function mount(container, ctx) {
     }
     const brandIcon = container.querySelector('#aiSidebarBrandIcon');
     const brandLbl = container.querySelector('#aiSidebarBrandLabel');
+    const hdrBadgeIcon = container.querySelector('#aiHeaderPersonaIcon');
+    const hdrBadgeName = container.querySelector('#aiHeaderPersonaName');
     if (brandIcon) brandIcon.innerHTML = p.icon || STAR_SVG;
     if (brandLbl) brandLbl.textContent = p.label;
+    if (hdrBadgeIcon) hdrBadgeIcon.innerHTML = p.icon || STAR_SVG;
+    if (hdrBadgeName) hdrBadgeName.textContent = p.label;
     if (personaBtnIcon) personaBtnIcon.innerHTML = p.icon || STAR_SVG;
     if (personaBtnLabel) personaBtnLabel.textContent = p.label;
     if (input) input.placeholder = `Message ${p.label} (Shift+Enter for new line)`;
     if (personaMenu) {
-      personaMenu.innerHTML = PERSONAS.map((item) => {
-        const act = item.id === selectedPersona;
-        return `<button type="button" data-pick-persona="${ctx.escapeHtml(item.id)}" class="astra-dd-item${act ? ' active' : ''}">
-          <span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,0.06);flex-shrink:0;">${item.icon}</span>
-          <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;">
-            <span style="font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:space-between;"><span>${ctx.escapeHtml(item.label)}</span>${act ? CHECK_SVG : ''}</span>
-            <span style="font-size:11px;color:#9ca3af;">${ctx.escapeHtml(item.desc)}</span>
-          </span>
-        </button>`;
-      }).join('');
+      personaMenu.innerHTML = `
+        <div class="ai-persona-search-wrap">
+          <input type="text" id="aiPersonaSearch" class="field-input" placeholder="Search ${PERSONAS.length} characters..." autocomplete="off" style="height:30px;font-size:12px;border-radius:8px;background:rgba(255,255,255,0.06);" />
+        </div>
+        <div id="aiPersonaList" class="ai-persona-list ai-scroll">
+          ${PERSONAS.map((item) => {
+            const act = item.id === selectedPersona;
+            return `<button type="button" data-pick-persona="${ctx.escapeHtml(item.id)}" data-search="${ctx.escapeHtml((item.label + ' ' + item.desc + ' ' + item.id).toLowerCase())}" class="astra-dd-item${act ? ' active' : ''}">
+              <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,0.06);flex-shrink:0;overflow:hidden;">${item.icon}</span>
+              <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;">
+                <span style="font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:space-between;"><span>${ctx.escapeHtml(item.label)}</span>${act ? CHECK_SVG : ''}</span>
+                <span style="font-size:11px;color:#9ca3af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(item.desc)}</span>
+              </span>
+            </button>`;
+          }).join('')}
+        </div>`;
+      const pSearch = personaMenu.querySelector('#aiPersonaSearch');
+      pSearch?.addEventListener('click', (e) => e.stopPropagation());
+      pSearch?.addEventListener('input', () => {
+        const q = pSearch.value.trim().toLowerCase();
+        personaMenu.querySelectorAll('[data-pick-persona]').forEach((b) => {
+          b.style.display = (!q || (b.dataset.search || '').includes(q)) ? 'flex' : 'none';
+        });
+      });
       personaMenu.querySelectorAll('[data-pick-persona]').forEach((b) => {
         b.onclick = () => {
           selectedPersona = b.dataset.pickPersona || 'astra';
@@ -502,13 +571,18 @@ export async function mount(container, ctx) {
   }
   syncModeUi();
 
-  personaBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
+  const togglePersonaMenu = (e) => {
+    e?.stopPropagation?.();
     const next = !personaMenuOpen;
     closeAllMenus();
     personaMenuOpen = next;
-    if (personaMenu) personaMenu.style.display = personaMenuOpen ? 'flex' : 'none';
-  });
+    if (personaMenu) {
+      personaMenu.style.display = personaMenuOpen ? 'flex' : 'none';
+      if (personaMenuOpen) setTimeout(() => personaMenu.querySelector('#aiPersonaSearch')?.focus(), 20);
+    }
+  };
+  personaBtn?.addEventListener('click', togglePersonaMenu);
+  container.querySelector('#aiHeaderPersonaBadge')?.addEventListener('click', togglePersonaMenu);
   modeBtn?.addEventListener('click', (e) => {
     e.stopPropagation();
     const next = !modeMenuOpen;
@@ -583,7 +657,7 @@ export async function mount(container, ctx) {
     }
     threadListEl.innerHTML = visible.map((t) => {
       const act = t.id === activeThreadId;
-      return `<div data-tid="${ctx.escapeHtml(t.id)}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:9px;cursor:pointer;background:${act ? 'rgba(255,255,255,0.09)' : 'transparent'};"><span style="font-size:12.5px;font-weight:${act ? '700' : '500'};color:${act ? 'var(--bright-text)' : 'var(--text)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;">${ctx.escapeHtml(t.title || 'New chat')}</span><button type="button" class="tb-icon-btn" data-del-tid="${ctx.escapeHtml(t.id)}" style="width:20px;height:20px;opacity:0.6;" title="Delete">${CLOSE_SVG}</button></div>`;
+      return `<div data-tid="${ctx.escapeHtml(t.id)}" class="ai-thread-row${act ? ' active' : ''}"><span style="font-size:12.5px;font-weight:${act ? '700' : '500'};color:${act ? 'var(--bright-text)' : 'var(--text)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;">${ctx.escapeHtml(t.title || 'New chat')}</span><button type="button" class="tb-icon-btn ai-thread-del" data-del-tid="${ctx.escapeHtml(t.id)}" title="Delete">${CLOSE_SVG}</button></div>`;
     }).join('');
     threadListEl.querySelectorAll('[data-tid]').forEach((row) => {
       row.onclick = (e) => {
@@ -612,30 +686,56 @@ export async function mount(container, ctx) {
 
     if (!msgs.length) {
       const pMeta = getPersonaMeta(selectedPersona);
-      msgsEl.innerHTML = `<div style="margin:auto;text-align:center;max-width:560px;padding:18px 12px;display:flex;flex-direction:column;align-items:center;gap:10px;"><div style="transform:scale(1.65);margin-bottom:4px;">${pMeta.icon || STAR_SVG}</div><div style="font-size:13.5px;font-weight:700;color:var(--text-muted);">${ctx.escapeHtml(greeting)}</div><h2 style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em;color:var(--bright-text);">${ctx.escapeHtml(pMeta.hero)}</h2><div style="font-size:14px;color:var(--text-muted);">${selectedPersona === 'verity' ? 'Ask me anything, I know everything.' : 'How can I help you today?'}</div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;margin-top:10px;text-align:left;">${SUGGESTIONS.map((s) => `<button type="button" data-suggest="${ctx.escapeHtml(s.prompt)}" style="padding:12px 14px;border-radius:12px;border:1px solid var(--border-4);background:color-mix(in srgb,var(--bg-2-base) 76%,transparent);cursor:pointer;display:flex;flex-direction:column;gap:3px;"><span style="font-size:13px;font-weight:700;color:var(--bright-text);">${ctx.escapeHtml(s.title)}</span><span style="font-size:11.5px;color:var(--text-muted);line-height:1.35;">${ctx.escapeHtml(s.sub)}</span></button>`).join('')}</div></div>`;
+      const featuredIds = ['astra', 'gojo', 'sukuna', 'teto', 'miku', 'tsundere', 'spiderman', 'batman', 'gordon'];
+      const featuredHtml = featuredIds.map((fid) => {
+        const fp = getPersonaMeta(fid);
+        const active = fp.id === selectedPersona;
+        return `<button type="button" class="ai-qchar-chip${active ? ' active' : ''}" data-hero-char="${ctx.escapeHtml(fp.id)}">${fp.icon}<span>${ctx.escapeHtml(fp.label.split(' ')[0])}</span></button>`;
+      }).join('');
+      msgsEl.innerHTML = `<div class="ai-hero-wrap">
+        <div class="ai-hero-avatar" id="aiHeroAvatarBtn" title="Switch character">${pMeta.icon || STAR_SVG}</div>
+        <div style="display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.09);font-size:11.5px;font-weight:700;color:var(--text-muted);">${ctx.escapeHtml(greeting)}</div>
+        <h2 class="ai-hero-title">${ctx.escapeHtml(pMeta.hero)}</h2>
+        <div style="font-size:13.5px;color:var(--text-muted);max-width:460px;">${selectedPersona === 'verity' ? 'Ask me anything, I know everything.' : ctx.escapeHtml(pMeta.desc)}</div>
+        <div class="ai-quick-chars">${featuredHtml}<button type="button" class="ai-qchar-chip" id="aiHeroBrowseChars"><span>+${PERSONAS.length - featuredIds.length} More</span></button></div>
+        <div class="ai-suggest-grid">${SUGGESTIONS.map((s) => `<button type="button" data-suggest="${ctx.escapeHtml(s.prompt)}" class="ai-suggest-card"><span style="font-size:13px;font-weight:700;color:var(--bright-text);display:flex;align-items:center;justify-content:space-between;"><span>${ctx.escapeHtml(s.title)}</span><span style="opacity:0.45;">&#8599;</span></span><span style="font-size:11.5px;color:var(--text-muted);line-height:1.4;">${ctx.escapeHtml(s.sub)}</span></button>`).join('')}</div>
+      </div>`;
       msgsEl.querySelectorAll('[data-suggest]').forEach((b) => {
         b.onclick = () => { if (input) { input.value = b.dataset.suggest; input.focus(); } };
       });
+      msgsEl.querySelectorAll('[data-hero-char]').forEach((b) => {
+        b.onclick = () => {
+          selectedPersona = b.dataset.heroChar || 'astra';
+          try { localStorage.setItem(AI_PERSONA_STORAGE, selectedPersona); } catch {}
+          syncPersonaUi();
+          renderMessages();
+        };
+      });
+      msgsEl.querySelector('#aiHeroAvatarBtn')?.addEventListener('click', togglePersonaMenu);
+      msgsEl.querySelector('#aiHeroBrowseChars')?.addEventListener('click', togglePersonaMenu);
       return;
     }
 
     msgsEl.innerHTML = msgs.map((m, idx) => {
       if (m.role === 'user') {
-        return `<div style="align-self:flex-end;max-width:74%;padding:11px 16px;border-radius:20px;background:#1d1e24;color:var(--bright-text);font-size:14px;line-height:1.5;word-break:break-word;white-space:pre-wrap;">${ctx.escapeHtml(m.text)}</div>`;
+        return `<div class="ai-user-bubble">${ctx.escapeHtml(m.text)}</div>`;
       }
       const meta = getModelMeta(m.model || selectedModel);
       const pMeta = getPersonaMeta(m.persona || selectedPersona);
       const msgAvatar = pMeta.id !== 'astra' ? pMeta.icon : meta.logo;
-      const msgAuthor = pMeta.id !== 'astra' ? `${pMeta.label} (${meta.label})` : meta.label;
+      const msgAuthor = pMeta.id !== 'astra' ? `${pMeta.label} · ${meta.label}` : meta.label;
       const isLast = idx === msgs.length - 1;
-      const thoughtSec = m.elapsedMs ? `Thought for ${(m.elapsedMs / 1000).toFixed(1)}s` : '';
+      const thoughtSec = m.elapsedMs ? `${(m.elapsedMs / 1000).toFixed(1)}s` : '';
       const reasoningTxt = Array.isArray(m.reasoning_details)
         ? m.reasoning_details.map((r) => r?.text || r?.summary || '').filter(Boolean).join('\n')
         : (typeof m.reasoning_details === 'string' ? m.reasoning_details : '');
-      return `<div style="align-self:flex-start;width:100%;display:flex;align-items:flex-start;gap:12px;padding:4px 2px;color:var(--bright-text);font-size:14.2px;line-height:1.65;word-break:break-word;">
-        <div style="margin-top:4px;flex-shrink:0;" title="${ctx.escapeHtml(msgAuthor)}">${msgAvatar}</div>
+      return `<div class="ai-bot-row">
+        <div class="ai-bot-avatar" title="${ctx.escapeHtml(msgAuthor)}">${msgAvatar}</div>
         <div style="flex:1;min-width:0;">
-          ${thoughtSec ? `<div style="display:inline-flex;align-items:center;gap:6px;margin-bottom:6px;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,0.05);border:1px solid var(--border-4);font-size:11px;color:var(--text-muted);"><span>${thoughtSec}</span></div>` : ''}
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
+            <span style="font-size:12.5px;font-weight:700;color:var(--bright-text);">${ctx.escapeHtml(msgAuthor)}</span>
+            ${thoughtSec ? `<span style="padding:1px 7px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.09);font-size:10.5px;color:var(--text-muted);">${thoughtSec}</span>` : ''}
+          </div>
           ${reasoningTxt ? `<details style="margin-bottom:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border-4);font-size:12px;color:var(--text-muted);"><summary style="cursor:pointer;font-weight:600;color:var(--text);">Thinking process</summary><div style="margin-top:6px;white-space:pre-wrap;line-height:1.45;">${ctx.escapeHtml(reasoningTxt)}</div></details>` : ''}
           <div class="astra-ai-answer" style="white-space:pre-wrap;">${formatAiText(m.text)}</div>
           ${m.deck && Array.isArray(m.deck.slides) ? (() => {
@@ -669,9 +769,8 @@ export async function mount(container, ctx) {
             `;
           })() : ''}
           <div style="display:flex;align-items:center;gap:6px;margin-top:8px;">
-            <button type="button" class="btn" data-copy-msg="${idx}" style="height:24px;padding:0 8px;font-size:11px;gap:4px;opacity:0.8;">${COPY_SVG}<span>Copy</span></button>
-            ${isLast && !busy ? `<button type="button" class="btn" data-regen-last style="height:24px;padding:0 8px;font-size:11px;gap:4px;opacity:0.8;">${REGEN_SVG}<span>Regenerate</span></button>` : ''}
-            <span style="font-size:11px;color:var(--text-muted);margin-left:2px;">${ctx.escapeHtml(msgAuthor)}</span>
+            <button type="button" class="btn" data-copy-msg="${idx}" style="height:25px;padding:0 9px;font-size:11px;gap:4px;border-radius:999px;opacity:0.82;">${COPY_SVG}<span>Copy</span></button>
+            ${isLast && !busy ? `<button type="button" class="btn" data-regen-last style="height:25px;padding:0 9px;font-size:11px;gap:4px;border-radius:999px;opacity:0.82;">${REGEN_SVG}<span>Regenerate</span></button>` : ''}
           </div>
         </div>
       </div>`;
