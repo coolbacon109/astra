@@ -226,7 +226,12 @@ function readBody(req, max = 16384) {
 function sameOrigin(req) {
   const o = req.headers.origin;
   if (!o) return true; // non-browser clients; cookies are SameSite=Lax anyway
-  try { return new URL(o).host === req.headers.host; } catch { return false; }
+  try {
+    const oh = new URL(o).hostname.replace(/^www\./i, "").toLowerCase();
+    const h1 = String(req.headers.host || "").split(",")[0].trim().split(":")[0].replace(/^www\./i, "").toLowerCase();
+    const h2 = String(req.headers["x-forwarded-host"] || "").split(",")[0].trim().split(":")[0].replace(/^www\./i, "").toLowerCase();
+    return (h1 && oh === h1) || (h2 && oh === h2);
+  } catch { return false; }
 }
 // Partner sites (like Astra v2) can use this server's proxy. It is off unless both PARTNER_ORIGINS (the sites' addresses, comma
 // separated) and PARTNER_TOKEN (a secret of at least 16 characters) are set in .env. A partner needs its own address and the token.
@@ -1312,4 +1317,14 @@ server.on("upgrade", (req, socket, head) => {
 });
 
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { if (saveTimer) flush(); process.exit(0); });
+let osListenRetries = 0;
+server.on("error", (err) => {
+  if (err && err.code === "EADDRINUSE" && osListenRetries < 6) {
+    osListenRetries++;
+    setTimeout(() => { try { server.close(); } catch {} server.listen(PORT, HOST); }, 500);
+    return;
+  }
+  console.error("[os] server error:", err);
+  process.exit(1);
+});
 server.listen(PORT, HOST, () => console.log(`AstraOS is running at http://localhost:${PORT}  (proxy ${proxy.ready ? "on" : "off"})`));

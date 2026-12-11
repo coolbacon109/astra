@@ -1,4 +1,4 @@
-// Lazy-loaded Persistent Chat, Direct Messages, Profiles & Discord Decorations (/chat)
+// Astra Chat — 1:1 Discord UI, Live Typing, Markdown, Role Colors, GIFs, Pins & Profile Popouts (/chat)
 let chatWs = null;
 
 const DECORATIONS = [
@@ -64,89 +64,129 @@ function renderDecoOverlay(decoId, uid = '') {
   return `<span class="chat-av-deco"><svg viewBox="0 0 48 48"><defs>${strokeDef}</defs><circle cx="24" cy="24" r="20.5" fill="none" stroke="url(#${gid})" stroke-width="3"/>${extra}</svg></span>`;
 }
 
+const SVG_HASH = (sz = 18) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="currentColor"><path d="M5.88657 21C5.57547 21 5.3399 20.7189 5.39427 20.4126L6.00001 17H2.59511C2.28449 17 2.04905 16.7198 2.10259 16.4138L2.27759 15.4138C2.31946 15.1746 2.52722 15 2.77011 15H6.35001L7.41001 9H4.00511C3.69449 9 3.45905 8.71977 3.51259 8.41381L3.68759 7.41381C3.72946 7.17456 3.93722 7 4.18011 7H7.76001L8.39677 3.41262C8.43914 3.17391 8.64664 3 8.88907 3H9.87344C10.1845 3 10.4201 3.28107 10.3657 3.58738L9.76001 7H15.76L16.3968 3.41262C16.4391 3.17391 16.6466 3 16.8891 3H17.8734C18.1845 3 18.4201 3.28107 18.3657 3.58738L17.76 7H21.1649C21.4755 7 21.711 7.28023 21.6574 7.58619L21.4824 8.58619C21.4406 8.82544 21.2328 9 20.9899 9H17.41L16.35 15H19.7549C20.0655 15 20.301 15.2802 20.2474 15.5862L20.0724 16.5862C20.0306 16.8254 19.8228 17 19.5799 17H16L15.3632 20.5874C15.3209 20.8261 15.1134 21 14.8709 21H13.8866C13.5755 21 13.3399 20.7189 13.3943 20.4126L14 17H8.00001L7.36325 20.5874C7.32088 20.8261 7.11337 21 6.87094 21H5.88657ZM9.41045 9L8.35045 15H14.3504L15.4104 9H9.41045Z"/></svg>`;
+const SVG_SPEAKER = (sz = 18) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="currentColor"><path d="M11.383 3.07904C11.009 2.92504 10.579 3.01004 10.293 3.29604L6 8.00204H3C2.45 8.00204 2 8.45304 2 9.00204V15.002C2 15.552 2.45 16.002 3 16.002H6L10.293 20.71C10.579 20.996 11.009 21.082 11.383 20.927C11.757 20.772 12 20.407 12 20.002V4.00204C12 3.59904 11.757 3.23204 11.383 3.07904Z"/><path d="M14 9.00204C14 9.00204 15.5 10.2 15.5 12.002C15.5 13.804 14 15.002 14 15.002" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M17.5 6.5C17.5 6.5 20 8.8 20 12C20 15.2 17.5 17.5 17.5 17.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
+const SVG_CHEVRON = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
+const SVG_PIN = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H14.5C13.67 3 13 3.67 13 4.5V5L10.5 7.5C9.5 7.2 8.1 7.3 7.2 8.2L6.5 8.9L10.3 12.7L6 17V18H7L11.3 13.7L15.1 17.5L15.8 16.8C16.7 15.9 16.8 14.5 16.5 13.5L19 11H19.5C20.33 11 21 10.33 21 9.5V5C21 3.9 20.1 3 19 3Z"/></svg>`;
+const SVG_BELL = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>`;
+const SVG_MEMBERS = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M14 8.006C14 5.792 12.209 4 10 4C7.791 4 6 5.792 6 8.006C6 10.22 7.791 12.012 10 12.012C12.209 12.012 14 10.22 14 8.006ZM14 14.012H6C3.791 14.012 2 15.804 2 18.018V20H18V18.018C18 15.804 16.209 14.012 14 14.012Z"/><path d="M18.3 12.1C19.8 11.4 20.8 9.8 20.8 8C20.8 5.8 19 4 16.8 4C16.1 4 15.5 4.2 14.9 4.5C15.6 5.5 16 6.7 16 8C16 9.3 15.6 10.5 14.9 11.5C15.5 11.8 16.1 12 16.8 12C17.3 12 17.8 11.9 18.3 12.1ZM22 18V20H20V18C20 16.4 19 15 17.6 14.4C20.1 14.6 22 16.1 22 18Z"/></svg>`;
+const SVG_GEAR = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.31-.07.63-.07.94s.02.63.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>`;
+const SVG_MIC = (muted) => muted
+  ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f23f42" stroke-width="2" stroke-linecap="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`
+  : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`;
+const SVG_HEADPHONES = (deaf) => deaf
+  ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f23f42" stroke-width="2" stroke-linecap="round"><line x1="2" y1="2" x2="22" y2="22"/><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>`
+  : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>`;
+const SVG_CLOSE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+const SVG_REPLY = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 8.26667V4L3 11.4667L10 18.9333V14.56C15 14.56 18.5 16.2667 21 20C20 14.6667 17 9.33333 10 8.26667Z"/></svg>`;
+const SVG_PLUS_CIRCLE = `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>`;
+
 export async function mount(container, ctx) {
   ctx.ensureCssLoaded('/css/chat.css');
 
   let activeChannel = 'general';
   let channels = [];
   let messages = [];
+  let pinnedMessages = [];
   let members = [];
+  let memberMap = new Map();
+  let unreadCounts = {};
   let dmPeers = [];
   let replyTarget = null;
   let mentionStartIdx = -1;
+  let micMuted = false;
+  let deafened = false;
+  let collapseState = { text: false, dm: false, voice: false };
+  const typingPeers = new Map(); // username -> { displayName, until }
 
   try {
     dmPeers = JSON.parse(localStorage.getItem('astra.chat.dms') || '[]');
     if (!Array.isArray(dmPeers)) dmPeers = [];
   } catch { dmPeers = []; }
 
-  const CLOSE_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
-  const EDIT_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
-  const AT_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></svg>`;
-
   container.innerHTML = `
     <div class="chat-shell" id="chatShellGrid">
       <aside class="chat-channels-col">
-        <div class="chat-srv-head">
-          <span>astra server</span>
-          <button type="button" class="tb-icon-btn" id="chatNewChBtn" title="New channel">+</button>
+        <div class="chat-srv-head" id="chatSrvHead" title="Astra Server · Roles & Channels">
+          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Astra</span>
+          <div class="chat-srv-actions">
+            <button type="button" class="dc-icon-btn" id="chatRolesBtn" title="Roles" style="width:26px;height:26px;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/></svg>
+            </button>
+            <span style="color:#b5bac1;display:inline-flex;">${SVG_CHEVRON}</span>
+          </div>
         </div>
         <div class="chat-ch-scroll" id="chatChList"></div>
-        <div class="chat-me-bar" id="chatMeBar" title="Edit Profile, PFP, Status &amp; Discord Decorations">
-          <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1;">
+        <div class="chat-me-bar">
+          <div class="chat-me-card" id="chatMeBar" title="Click to edit profile, PFP, banner &amp; decorations">
             <div id="chatMeAv" class="chat-av-wrap" style="width:32px;height:32px;"></div>
             <div style="min-width:0;flex:1;">
-              <div style="font-size:12.5px;font-weight:700;color:var(--bright-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="chatMeName">${ctx.escapeHtml(ctx.appState.user?.displayName || ctx.appState.user?.username || 'user')}</div>
-              <div style="font-size:10.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" id="chatMeStatus">online</div>
+              <div style="font-size:13px;font-weight:700;color:var(--dc-bright);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2;" id="chatMeName">${ctx.escapeHtml(ctx.appState.user?.displayName || ctx.appState.user?.username || 'user')}</div>
+              <div style="font-size:11px;color:var(--dc-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2;" id="chatMeStatus">Online</div>
             </div>
           </div>
-          <div style="display:flex;align-items:center;gap:2px;">
-            <button type="button" class="tb-icon-btn" id="chatEditProfileBtn" title="Edit Profile">${EDIT_SVG}</button>
-            <button type="button" class="tb-icon-btn" id="chatMembersToggleBtn" title="Toggle Members"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></button>
+          <div class="chat-me-actions">
+            <button type="button" class="dc-icon-btn" id="chatMicBtn" title="Mute">${SVG_MIC(false)}</button>
+            <button type="button" class="dc-icon-btn" id="chatDeafBtn" title="Deafen">${SVG_HEADPHONES(false)}</button>
+            <button type="button" class="dc-icon-btn" id="chatEditProfileBtn" title="User Settings &amp; Profile">${SVG_GEAR}</button>
           </div>
         </div>
       </aside>
 
       <section class="chat-main-col">
         <div class="chat-head-bar">
-          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-            <span id="chatChIcon" style="color:var(--accent);font-weight:800;">#</span>
-            <span id="chatChTitle" style="font-weight:700;color:var(--bright-text);">general</span>
-            <span id="chatChTopic" style="font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
+          <div class="chat-head-left">
+            <span id="chatChIcon" style="color:#80848e;display:inline-flex;flex-shrink:0;">${SVG_HASH(22)}</span>
+            <span id="chatChTitle" style="font-size:15.5px;font-weight:700;color:var(--dc-bright);white-space:nowrap;">general</span>
+            <span class="chat-head-divider"></span>
+            <span id="chatChTopic" class="chat-head-topic"></span>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <button type="button" id="chatAlertsBtn" class="btn" style="height:28px;font-size:11.5px;padding:0 10px;border-radius:999px;" title="Enable desktop ping alerts">Alerts</button>
-            <input type="text" id="chatSearchInput" class="field-input" placeholder="Search messages..." style="width:160px;height:28px;font-size:11.5px;border-radius:999px;padding:0 11px;" />
-            <span id="chatWsPill" class="badge-pill">connecting</span>
+          <div class="chat-head-right">
+            <button type="button" class="dc-icon-btn" id="chatPinsBtn" title="Pinned Messages">${SVG_PIN}</button>
+            <button type="button" class="dc-icon-btn" id="chatAlertsBtn" title="Notification Settings">${SVG_BELL}</button>
+            <button type="button" class="dc-icon-btn active" id="chatMembersToggleBtn" title="Hide Member List">${SVG_MEMBERS}</button>
+            <input type="text" id="chatSearchInput" class="dc-search-box" placeholder="Search" autocomplete="off" />
+            <span id="chatWsPill" class="badge-pill" style="margin-left:4px;font-size:10px;">connecting</span>
           </div>
         </div>
 
-        <div class="chat-pin-bar" id="chatPinBar">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;color:var(--accent);"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
-          <span id="chatPinText">Pinned</span>
+        <div class="chat-pin-bar" id="chatPinBar" title="Click to view all pinned messages">
+          <span style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+            <span style="color:#949ba4;display:inline-flex;flex-shrink:0;">${SVG_PIN}</span>
+            <span id="chatPinText" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Pinned</span>
+          </span>
+          <span style="font-size:11px;color:#5865f2;font-weight:700;">View Pins</span>
         </div>
 
         <div class="chat-feed" id="chatFeed"></div>
 
+        <div class="dc-typing-bar" id="chatTypingBar"></div>
+
         <div class="chat-reply-strip" id="chatReplyStrip">
-          <span id="chatReplyLabel">Replying...</span>
-          <button type="button" class="chat-act-btn" id="chatCancelReply">${CLOSE_SVG}</button>
+          <span id="chatReplyLabel">Replying to...</span>
+          <button type="button" class="chat-act-btn" id="chatCancelReply">${SVG_CLOSE}</button>
         </div>
 
-        <div class="chat-composer-wrap" style="position:relative;">
+        <div class="chat-composer-wrap">
           <div class="chat-mention-pop" id="chatMentionPop"></div>
           <div class="chat-emoji-pop" id="chatEmojiPop"></div>
+          <div class="dc-gif-pop" id="chatGifPop">
+            <input type="text" id="chatGifSearch" class="dc-search-box" style="width:100%;height:30px;" placeholder="Search Tenor GIFs..." />
+            <div class="dc-gif-grid" id="chatGifGrid"></div>
+          </div>
           <div class="chat-pending-attach" id="chatPendingAttach">
             <span id="chatPendingName">Attachment ready</span>
-            <button type="button" class="chat-act-btn" id="chatPendingRm">${CLOSE_SVG}</button>
+            <button type="button" class="chat-act-btn" id="chatPendingRm">${SVG_CLOSE}</button>
           </div>
           <form class="chat-composer" id="chatForm">
             <input type="file" id="chatFileInput" accept="image/*,video/mp4,video/webm,.pdf,.txt" style="display:none;" />
-            <button type="button" class="tb-icon-btn" id="chatUploadBtn" title="Upload image or file" style="width:30px;height:30px;font-size:16px;font-weight:800;">+</button>
-            <input type="text" id="chatInput" placeholder="Message #general (use @ to ping)" autocomplete="off" />
-            <button type="button" class="tb-icon-btn" id="chatPingBtn" title="Ping someone" style="width:30px;height:30px;">${AT_SVG}</button>
-            <button type="button" class="tb-icon-btn" id="chatEmojiBtn" title="Insert emoji" style="width:30px;height:30px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg></button>
-            <button type="submit" class="btn btn-accent" style="height:30px;padding:0 12px;font-size:12px;">Send</button>
+            <button type="button" class="dc-icon-btn" id="chatUploadBtn" title="Upload a file">${SVG_PLUS_CIRCLE}</button>
+            <input type="text" id="chatInput" placeholder="Message #general" autocomplete="off" />
+            <button type="button" class="dc-gif-tag" id="chatGifBtn" title="Send a GIF">GIF</button>
+            <button type="button" class="dc-icon-btn" id="chatPingBtn" title="Mention @user" style="width:30px;height:30px;">@</button>
+            <button type="button" class="dc-icon-btn" id="chatEmojiBtn" title="Emoji" style="width:30px;height:30px;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm3.5 6c.83 0 1.5.67 1.5 1.5S16.33 11 15.5 11 14 10.33 14 9.5 14.67 8 15.5 8zm-7 0c.83 0 1.5.67 1.5 1.5S9.33 11 8.5 11 7 10.33 7 9.5 7.67 8 8.5 8zm3.5 9.5c-2.33 0-4.31-1.46-5.11-3.5h10.22c-.8 2.04-2.78 3.5-5.11 3.5z"/></svg>
+            </button>
           </form>
         </div>
       </section>
@@ -161,13 +201,31 @@ export async function mount(container, ctx) {
   const wsPill = container.querySelector('#chatWsPill');
   const pinBar = container.querySelector('#chatPinBar');
   const pinText = container.querySelector('#chatPinText');
+  const typingBar = container.querySelector('#chatTypingBar');
   const replyStrip = container.querySelector('#chatReplyStrip');
   const replyLabel = container.querySelector('#chatReplyLabel');
   const mentionPop = container.querySelector('#chatMentionPop');
   const chatInput = container.querySelector('#chatInput');
+  const emojiPop = container.querySelector('#chatEmojiPop');
+  const gifPop = container.querySelector('#chatGifPop');
+  const gifGrid = container.querySelector('#chatGifGrid');
+  const gifSearch = container.querySelector('#chatGifSearch');
 
   function cleanDisplay(m) {
     return String(m?.displayName || m?.username || 'user').replace(/^admin\s+/i, '').trim() || 'user';
+  }
+
+  function rebuildMemberMap() {
+    memberMap = new Map(members.map((x) => [x.username, x]));
+  }
+
+  function primaryRoleColor(m) {
+    if (m?.isBot) return '#99aab5';
+    const roles = Array.isArray(m?.visualRoles) ? m.visualRoles : [];
+    const hit = roles.find((r) => r && r.color);
+    if (hit) return hit.color;
+    if (m?.role === 'admin') return '#f0b232';
+    return '';
   }
 
   function dmChannelId(userA, userB) {
@@ -201,7 +259,7 @@ export async function mount(container, ctx) {
     const name = String(opts.name || 'U');
     const initial = ctx.escapeHtml((name[0] || 'U').toUpperCase());
     const inner = opts.avatar
-      ? `<img src="${ctx.escapeHtml(opts.avatar)}" alt="" />`
+      ? `<img src="${ctx.escapeHtml(opts.avatar)}" alt="" loading="lazy" decoding="async" />`
       : `<span>${initial}</span>`;
     const deco = opts.decoration ? renderDecoOverlay(opts.decoration, opts.uid || '') : '';
     const dot = opts.showDot ? `<span class="chat-av-status-dot ${opts.online ? 'online' : ''}"></span>` : '';
@@ -215,7 +273,7 @@ export async function mount(container, ctx) {
     const stEl = container.querySelector('#chatMeStatus');
     const avEl = container.querySelector('#chatMeAv');
     if (nameEl) nameEl.textContent = cleanDisplay(meObj);
-    if (stEl) stEl.textContent = meObj.customStatus || 'online';
+    if (stEl) stEl.textContent = meObj.customStatus || 'Online';
     if (avEl) {
       avEl.outerHTML = `<div id="chatMeAv" class="chat-av-wrap" style="width:32px;height:32px;">${renderAvatarHtml({
         size: 32,
@@ -229,30 +287,72 @@ export async function mount(container, ctx) {
     }
   }
 
-  function formatSegment(seg) {
+  function formatInlineSegment(seg) {
     let h = ctx.escapeHtml(seg);
-    h = h.replace(/`([^`]+)`/g, '<code class="chat-code-inline">$1</code>');
-    h = h.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    h = h.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-    h = h.replace(/(^|\s)(@[a-zA-Z0-9_.-]{2,24})/g, '$1<span class="chat-mention" data-ping-user="$2">$2</span>');
+    h = h.replace(/`([^`\n]+)`/g, '<code class="chat-code-inline">$1</code>');
+    h = h.replace(/\|\|([^|]+)\|\|/g, '<span class="dc-spoiler" data-spoiler="1">$1</span>');
+    h = h.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    h = h.replace(/__([^_\n]+)__/g, '<u>$1</u>');
+    h = h.replace(/~~([^~\n]+)~~/g, '<s>$1</s>');
+    h = h.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+    h = h.replace(/(^|\s)(@(?:[a-zA-Z0-9_.-]{2,24}|everyone))/g, '$1<span class="chat-mention" data-ping-user="$2">$2</span>');
     return h;
   }
 
   function formatChatText(raw) {
     const text = String(raw || '');
-    const re = /(https?:\/\/[^\s<>"']+)/gi;
-    let out = '';
-    let last = 0;
-    let m;
-    while ((m = re.exec(text)) !== null) {
-      out += formatSegment(text.slice(last, m.index));
-      const url = m[1];
-      out += `<a href="#" class="chat-link" data-open-proxy="${ctx.escapeHtml(url)}" style="color:var(--accent);text-decoration:underline;">${ctx.escapeHtml(url)}</a>`;
-      last = m.index + m[0].length;
-    }
-    out += formatSegment(text.slice(last));
-    return out;
+    // Extract fenced ```code blocks``` first
+    const parts = text.split(/(```[\s\S]*?```)/g);
+    return parts.map((part) => {
+      if (part.startsWith('```') && part.endsWith('```') && part.length >= 6) {
+        const inner = part.slice(3, -3).replace(/^[a-z0-9_-]+\n/i, '');
+        return `<pre class="dc-codeblock"><code>${ctx.escapeHtml(inner.trim())}</code></pre>`;
+      }
+      // Line-by-line for > blockquotes, preserving URLs
+      const lines = part.split('\n');
+      return lines.map((line) => {
+        const isQuote = line.startsWith('> ');
+        const cleanLine = isQuote ? line.slice(2) : line;
+        const re = /(https?:\/\/[^\s<>"']+)/gi;
+        let out = '';
+        let last = 0;
+        let m;
+        while ((m = re.exec(cleanLine)) !== null) {
+          out += formatInlineSegment(cleanLine.slice(last, m.index));
+          const url = m[1];
+          out += `<a href="#" class="chat-link" data-open-proxy="${ctx.escapeHtml(url)}">${ctx.escapeHtml(url)}</a>`;
+          last = m.index + m[0].length;
+        }
+        out += formatInlineSegment(cleanLine.slice(last));
+        return isQuote ? `<div class="dc-blockquote"><div>${out}</div></div>` : out;
+      }).join('\n');
+    }).join('');
   }
+
+  function formatDiscordTimestamp(tsNum) {
+    const d = new Date(tsNum || Date.now());
+    const timeStr = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const now = new Date();
+    if (d.toDateString() === now.toDateString()) return `Today at ${timeStr}`;
+    const yest = new Date(now);
+    yest.setDate(now.getDate() - 1);
+    if (d.toDateString() === yest.toDateString()) return `Yesterday at ${timeStr}`;
+    return `${d.toLocaleDateString([], { month: '2-digit', day: '2-digit', year: 'numeric' })} ${timeStr}`;
+  }
+
+  function formatDayLabel(ts) {
+    const d = new Date(ts || Date.now());
+    const now = new Date();
+    if (d.toDateString() === now.toDateString()) return 'Today';
+    const yest = new Date(now);
+    yest.setDate(now.getDate() - 1);
+    if (d.toDateString() === yest.toDateString()) return 'Yesterday';
+    return d.toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' });
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Modals: User Profile Popout, Edit Profile, Pins, Custom Roles    */
+  /* ---------------------------------------------------------------- */
 
   function openUserCard(username) {
     const u = members.find((m) => m.username === username);
@@ -263,39 +363,46 @@ export async function mount(container, ctx) {
       ? (u.banner.startsWith('linear-gradient') ? `background:${u.banner};` : `background-image:url("${ctx.escapeHtml(u.banner)}");`)
       : '';
     const rolesHtml = Array.isArray(u.visualRoles) && u.visualRoles.length
-      ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">${u.visualRoles.map((r) => `<span style="padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;background:color-mix(in srgb,${ctx.escapeHtml(r.color || '#818cf8')} 18%,transparent);border:1px solid color-mix(in srgb,${ctx.escapeHtml(r.color || '#818cf8')} 45%,transparent);color:${ctx.escapeHtml(r.color || 'var(--bright-text)')};">${ctx.escapeHtml(r.name)}</span>`).join('')}</div>`
+      ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">${u.visualRoles.map((r) => `<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;font-size:11.5px;font-weight:600;background:#1e1f22;color:#dbdee1;"><span style="width:10px;height:10px;border-radius:50%;background:${ctx.escapeHtml(r.color || '#5865f2')};flex-shrink:0;"></span>${ctx.escapeHtml(r.name)}</span>`).join('')}</div>`
       : '';
-    const statusText = u.online ? 'Online' : 'Offline';
     ctx.openModal(`
       <div class="chat-profile-banner" style="${bannerStyle}"></div>
-      <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:-30px;margin-bottom:6px;">
-        <div style="padding:3px;border-radius:50%;background:var(--bg-1-base);">
-          ${renderAvatarHtml({ size: 68, name: cleanDisplay(u), avatar: u.avatar, decoration: u.decoration, showDot: true, online: u.online, uid: 'card_' + u.username })}
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:-38px;margin-bottom:8px;">
+        <div style="padding:4px;border-radius:50%;background:#111214;">
+          ${renderAvatarHtml({ size: 76, name: cleanDisplay(u), avatar: u.avatar, decoration: u.decoration, showDot: true, online: u.online, uid: 'card_' + u.username })}
         </div>
         <div style="display:flex;align-items:center;gap:6px;">
-          <span style="padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(255,255,255,0.06);border:1px solid var(--border-4);color:${u.online ? '#4ade80' : 'var(--text-muted)'};">${statusText}</span>
-          <button type="button" class="tb-icon-btn" id="mClose">${CLOSE_SVG}</button>
+          <span style="padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:#1e1f22;color:${u.online ? '#23a55a' : '#949ba4'};">${u.online ? 'Online' : 'Offline'}</span>
+          <button type="button" class="dc-icon-btn" id="mClose">${SVG_CLOSE}</button>
         </div>
       </div>
-      <div>
-        <div style="font-size:18px;font-weight:800;color:var(--bright-text);">${ctx.escapeHtml(cleanDisplay(u))}</div>
-        <div style="font-size:12px;color:var(--text-muted);">@${ctx.escapeHtml(u.username)}${u.role === 'admin' ? ' · Admin' : u.isBot ? ' · Verified Bot' : ''}</div>
-        ${u.customStatus ? `<div style="margin-top:6px;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--bg-2-base);border:1px solid var(--border-4);font-size:12px;color:var(--bright-text);">${ctx.escapeHtml(u.customStatus)}</div>` : ''}
-        ${rolesHtml}
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;background:var(--bg-2-base);border:1px solid var(--border-4);">
+      <div style="background:#111214;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px;">
         <div>
-          <div style="font-size:10.5px;font-weight:700;color:var(--text-muted);margin-bottom:2px;">About Me</div>
-          <div style="font-size:12.5px;color:var(--text);line-height:1.45;">${ctx.escapeHtml(u.bio || 'No bio set yet.')}</div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span style="font-size:19px;font-weight:800;color:#f2f3f5;">${ctx.escapeHtml(cleanDisplay(u))}</span>
+            ${u.isBot ? `<span class="dc-app-tag">APP</span>` : ''}
+          </div>
+          <div style="font-size:13px;color:#b5bac1;">${ctx.escapeHtml(u.username)}${u.role === 'admin' ? ' · Admin' : ''}</div>
+          ${u.customStatus ? `<div style="margin-top:8px;padding:6px 10px;border-radius:6px;background:#1e1f22;font-size:12.5px;color:#dbdee1;">${ctx.escapeHtml(u.customStatus)}</div>` : ''}
         </div>
-        ${decoMeta && decoMeta.id ? `<div style="padding-top:6px;border-top:1px solid var(--border-4);font-size:11.5px;color:var(--text-muted);">Avatar Decoration: <strong style="color:var(--bright-text);">${ctx.escapeHtml(decoMeta.label)}</strong></div>` : ''}
+        <div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:10px;">
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.04em;color:#b5bac1;margin-bottom:4px;">ABOUT ME</div>
+          <div style="font-size:13px;color:#dbdee1;line-height:1.45;">${ctx.escapeHtml(u.bio || 'No bio set yet.')}</div>
+        </div>
+        ${rolesHtml ? `<div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:10px;"><div style="font-size:11px;font-weight:800;letter-spacing:0.04em;color:#b5bac1;margin-bottom:2px;">ROLES</div>${rolesHtml}</div>` : ''}
+        ${decoMeta && decoMeta.id ? `<div style="font-size:11.5px;color:#949ba4;">Decoration: <strong style="color:#f2f3f5;">${ctx.escapeHtml(decoMeta.label)}</strong></div>` : ''}
+        ${!isMe && !u.isBot ? `
+          <form id="uCardQuickDmForm" style="display:flex;gap:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.06);">
+            <input type="text" id="uCardQuickDmInput" class="dc-search-box" style="flex:1;width:auto;height:36px;padding:0 12px;border-radius:6px;" placeholder="Message @${ctx.escapeHtml(u.username)}" />
+          </form>
+        ` : ''}
       </div>
-      <div style="display:flex;gap:8px;margin-top:4px;">
+      <div style="display:flex;gap:8px;margin-top:8px;">
         ${isMe
-          ? `<button type="button" class="btn btn-accent" id="uCardEdit" style="flex:1;justify-content:center;">Edit My Profile</button>`
+          ? `<button type="button" class="btn btn-accent" id="uCardEdit" style="flex:1;justify-content:center;">Edit Profile</button>`
           : `
-            <button type="button" class="btn" id="uCardPing" style="flex:1;justify-content:center;">Ping @${ctx.escapeHtml(u.username)}</button>
-            ${!u.isBot ? `<button type="button" class="btn btn-accent" id="uCardDm" style="flex:1;justify-content:center;">Direct Message</button>` : ''}
+            <button type="button" class="btn" id="uCardPing" style="flex:1;justify-content:center;">Mention @${ctx.escapeHtml(u.username)}</button>
+            ${!u.isBot ? `<button type="button" class="btn btn-accent" id="uCardDm" style="flex:1;justify-content:center;">Open DM</button>` : ''}
           `}
       </div>
     `);
@@ -303,15 +410,127 @@ export async function mount(container, ctx) {
     document.getElementById('uCardEdit')?.addEventListener('click', () => { ctx.closeModal(); openEditProfileModal(); });
     document.getElementById('uCardPing')?.addEventListener('click', () => { ctx.closeModal(); insertPing(u.username); });
     document.getElementById('uCardDm')?.addEventListener('click', () => { ctx.closeModal(); openDmWith(u.username); });
+    document.getElementById('uCardQuickDmForm')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const txt = (document.getElementById('uCardQuickDmInput')?.value || '').trim();
+      if (!txt) return;
+      const dmCh = dmChannelId(ctx.appState.user?.username, u.username);
+      await fetch('/api/chat/messages', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel: dmCh, text: txt })
+      });
+      ctx.closeModal();
+      openDmWith(u.username);
+    });
+  }
+
+  function openPinnedModal() {
+    const pins = pinnedMessages.length ? pinnedMessages : messages.filter((m) => m.pinned);
+    ctx.openModal(`
+      <div class="modal-head"><span>Pinned Messages (${pins.length})</span><button type="button" class="dc-icon-btn" id="mClose">${SVG_CLOSE}</button></div>
+      <div style="display:flex;flex-direction:column;gap:10px;max-height:420px;overflow-y:auto;">
+        ${pins.length ? pins.map((p) => `
+          <div style="padding:10px 12px;border-radius:8px;background:#2b2d31;border:1px solid #1e1f22;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+              <strong style="font-size:13px;color:#f2f3f5;">${ctx.escapeHtml(cleanDisplay(p))}</strong>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="font-size:11px;color:#949ba4;">${formatDiscordTimestamp(p.ts)}</span>
+                <button type="button" class="btn" data-jump-pin="${ctx.escapeHtml(p.id)}" style="height:22px;padding:0 8px;font-size:11px;">Jump</button>
+              </div>
+            </div>
+            <div style="font-size:13px;color:#dbdee1;">${formatChatText(p.text || '[Media]')}</div>
+          </div>
+        `).join('') : '<div style="padding:20px;text-align:center;color:#949ba4;">No pinned messages in this channel yet.</div>'}
+      </div>
+    `);
+    document.getElementById('mClose')?.addEventListener('click', ctx.closeModal);
+    document.querySelectorAll('[data-jump-pin]').forEach((b) => {
+      b.onclick = () => {
+        const id = b.dataset.jumpPin;
+        ctx.closeModal();
+        const row = feedEl.querySelector(`[data-msg-id="${CSS.escape(id)}"]`);
+        if (row) {
+          row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          row.classList.add('flash-jump');
+          setTimeout(() => row.classList.remove('flash-jump'), 1600);
+        }
+      };
+    });
+  }
+
+  async function openRolesModal() {
+    try {
+      const r = await fetch('/api/chat/roles', { credentials: 'same-origin' });
+      const j = await r.json();
+      if (!r.ok || !j.ok) return ctx.showToast(j.error || 'Could not load roles');
+      const roles = Array.isArray(j.roles) ? j.roles : [];
+      const myIds = new Set(Array.isArray(j.myRoleIds) ? j.myRoleIds : []);
+      ctx.openModal(`
+        <div class="modal-head"><span>Server Visual Roles</span><button type="button" class="dc-icon-btn" id="mClose">${SVG_CLOSE}</button></div>
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:280px;overflow-y:auto;" id="dcRolesList">
+          ${roles.map((role) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:#2b2d31;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span style="width:12px;height:12px;border-radius:50%;background:${ctx.escapeHtml(role.color || '#5865f2')};"></span>
+                <span style="font-size:13px;font-weight:700;color:#f2f3f5;">${ctx.escapeHtml(role.name)}</span>
+              </div>
+              <button type="button" class="btn ${myIds.has(role.id) ? 'btn-accent' : ''}" data-toggle-role="${ctx.escapeHtml(role.id)}" style="height:26px;font-size:11.5px;">${myIds.has(role.id) ? 'Equipped' : 'Equip'}</button>
+            </div>
+          `).join('')}
+        </div>
+        <form id="dcNewRoleForm" style="display:flex;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
+          <input type="text" id="dcNewRoleName" class="dc-search-box" style="flex:1;height:34px;width:auto;" placeholder="Create custom role..." maxlength="24" />
+          <input type="color" id="dcNewRoleColor" value="#5865f2" style="width:36px;height:34px;border:none;border-radius:6px;background:transparent;cursor:pointer;" />
+          <button type="submit" class="btn btn-accent" style="height:34px;">Create</button>
+        </form>
+      `);
+      document.getElementById('mClose')?.addEventListener('click', ctx.closeModal);
+      document.querySelectorAll('[data-toggle-role]').forEach((b) => {
+        b.onclick = async () => {
+          const res = await fetch('/api/chat/roles', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'toggle', roleId: b.dataset.toggleRole })
+          });
+          const dj = await res.json();
+          if (res.ok && dj.ok) {
+            if (Array.isArray(dj.members)) { members = dj.members; rebuildMemberMap(); renderMembers(); renderMessages(); }
+            openRolesModal();
+          }
+        };
+      });
+      document.getElementById('dcNewRoleForm')?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const name = (document.getElementById('dcNewRoleName')?.value || '').trim();
+        const color = document.getElementById('dcNewRoleColor')?.value || '#5865f2';
+        if (!name) return;
+        const res = await fetch('/api/chat/roles', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'create', name, color })
+        });
+        const dj = await res.json();
+        if (res.ok && dj.ok) {
+          if (Array.isArray(dj.members)) { members = dj.members; rebuildMemberMap(); renderMembers(); renderMessages(); }
+          openRolesModal();
+        } else {
+          ctx.showToast(dj.error || 'Could not create role');
+        }
+      });
+    } catch { ctx.showToast('Failed to load roles'); }
   }
 
   const BANNER_PRESETS = [
-    'linear-gradient(135deg, #4f46e5, #0f172a)',
-    'linear-gradient(135deg, #ec4899, #4c1d95)',
-    'linear-gradient(135deg, #10b981, #0f172a)',
+    'linear-gradient(135deg, #5865f2, #1e1f22)',
+    'linear-gradient(135deg, #eb459e, #4c1d95)',
+    'linear-gradient(135deg, #23a55a, #0f172a)',
     'linear-gradient(135deg, #f97316, #7f1d1d)',
     'linear-gradient(135deg, #06b6d4, #1e1b4b)',
-    'linear-gradient(135deg, #1f2937, #09090b)'
+    'linear-gradient(135deg, #2b2d31, #111214)'
   ];
 
   function openEditProfileModal() {
@@ -322,47 +541,47 @@ export async function mount(container, ctx) {
     let draftBanner = meObj.banner || BANNER_PRESETS[0];
 
     ctx.openModal(`
-      <div class="modal-head"><span>Edit Profile &amp; Decorations</span><button type="button" class="tb-icon-btn" id="mClose">${CLOSE_SVG}</button></div>
+      <div class="modal-head"><span>User Profile &amp; Decorations</span><button type="button" class="dc-icon-btn" id="mClose">${SVG_CLOSE}</button></div>
       <div style="display:flex;align-items:center;gap:14px;padding:4px 0 8px;">
         <div id="epPreviewAv">${renderAvatarHtml({ size: 64, name: cleanDisplay(meObj), avatar: draftAvatar, decoration: draftDeco, showDot: true, online: true, uid: 'ep_prev' })}</div>
         <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:0;">
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <input type="file" id="epPfpFile" accept="image/*" style="display:none;" />
-            <button type="button" class="btn" id="epUploadPfpBtn" style="height:28px;font-size:11.5px;">Upload PFP</button>
+            <button type="button" class="btn" id="epUploadPfpBtn" style="height:28px;font-size:11.5px;">Change Avatar</button>
             <button type="button" class="btn" id="epClearPfpBtn" style="height:28px;font-size:11.5px;">Remove</button>
           </div>
-          <input type="text" class="field-input" id="epPfpUrl" placeholder="Or paste image / GIF URL..." value="${ctx.escapeHtml(draftAvatar.startsWith('data:') ? '' : draftAvatar)}" style="height:30px;font-size:11.5px;" />
+          <input type="text" class="field-input" id="epPfpUrl" placeholder="Or paste image / GIF URL..." value="${ctx.escapeHtml(draftAvatar.startsWith('/api/chat/user-media') || draftAvatar.startsWith('data:') ? '' : draftAvatar)}" style="height:30px;font-size:11.5px;" />
         </div>
       </div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <div>
-          <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:4px;">Display Name</label>
+          <label style="font-size:11px;color:#b5bac1;display:block;margin-bottom:4px;">Display Name</label>
           <input type="text" class="field-input" id="epDisplay" maxlength="32" value="${ctx.escapeHtml(cleanDisplay(meObj))}" style="height:32px;font-size:12.5px;" />
         </div>
         <div>
-          <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:4px;">Custom Status</label>
+          <label style="font-size:11px;color:#b5bac1;display:block;margin-bottom:4px;">Custom Status</label>
           <input type="text" class="field-input" id="epStatus" maxlength="48" placeholder="Playing, studying, AFK..." value="${ctx.escapeHtml(meObj.customStatus || '')}" style="height:32px;font-size:12.5px;" />
         </div>
       </div>
       <div>
-        <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:4px;">Bio</label>
+        <label style="font-size:11px;color:#b5bac1;display:block;margin-bottom:4px;">About Me</label>
         <input type="text" class="field-input" id="epBio" maxlength="140" placeholder="Tell people about yourself..." value="${ctx.escapeHtml(meObj.bio || '')}" style="height:32px;font-size:12.5px;" />
       </div>
 
       <div>
-        <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:4px;">Profile Banner (Preset, Upload, or GIF URL)</label>
+        <label style="font-size:11px;color:#b5bac1;display:block;margin-bottom:4px;">Profile Banner</label>
         <div class="chat-profile-banner" id="epBannerPreview" style="margin:0 0 8px;border-radius:10px;height:56px;${draftBanner ? (draftBanner.startsWith('linear-gradient') ? `background:${draftBanner};` : `background-image:url('${ctx.escapeHtml(draftBanner)}');`) : ''}"></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;">
           ${BANNER_PRESETS.map((g) => `<button type="button" class="chat-banner-swatch ${draftBanner === g ? 'active' : ''}" data-pick-banner="${ctx.escapeHtml(g)}" style="background:${g};"></button>`).join('')}
           <input type="file" id="epBannerFile" accept="image/*" style="display:none;" />
           <button type="button" class="btn" id="epUploadBannerBtn" style="height:24px;padding:0 9px;font-size:11px;">Upload Banner</button>
         </div>
-        <input type="text" class="field-input" id="epBannerUrl" placeholder="Or paste banner image / GIF URL (Discord, Tenor, Giphy)..." value="${ctx.escapeHtml(draftBanner && !draftBanner.startsWith('data:') && !draftBanner.startsWith('linear-gradient') ? draftBanner : '')}" style="height:30px;font-size:11.5px;" />
+        <input type="text" class="field-input" id="epBannerUrl" placeholder="Or paste banner image / GIF URL..." value="${ctx.escapeHtml(draftBanner && !draftBanner.startsWith('data:') && !draftBanner.startsWith('/api/chat/user-media') && !draftBanner.startsWith('linear-gradient') ? draftBanner : '')}" style="height:30px;font-size:11.5px;" />
       </div>
 
       <div>
-        <label style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:6px;">Discord &amp; Astra Avatar Decorations</label>
+        <label style="font-size:11px;color:#b5bac1;display:block;margin-bottom:6px;">Avatar Decorations</label>
         <div class="chat-deco-grid" id="epDecoGrid">
           ${DECORATIONS.map((d) => `
             <button type="button" class="chat-deco-card ${d.id === draftDeco ? 'active' : ''}" data-pick-deco="${ctx.escapeHtml(d.id)}">
@@ -375,7 +594,7 @@ export async function mount(container, ctx) {
 
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
         <button type="button" class="btn" id="epCancel">Cancel</button>
-        <button type="button" class="btn btn-accent" id="epSave">Save Profile</button>
+        <button type="button" class="btn btn-accent" id="epSave">Save Changes</button>
       </div>
     `);
 
@@ -383,6 +602,18 @@ export async function mount(container, ctx) {
       const prev = document.getElementById('epPreviewAv');
       const disp = document.getElementById('epDisplay')?.value.trim() || cleanDisplay(meObj);
       if (prev) prev.innerHTML = renderAvatarHtml({ size: 64, name: disp, avatar: draftAvatar, decoration: draftDeco, showDot: true, online: true, uid: 'ep_prev' });
+    };
+    const refreshBannerPreview = () => {
+      const bp = document.getElementById('epBannerPreview');
+      if (!bp) return;
+      if (!draftBanner) { bp.style.background = ''; bp.style.backgroundImage = ''; return; }
+      if (draftBanner.startsWith('linear-gradient')) {
+        bp.style.backgroundImage = '';
+        bp.style.background = draftBanner;
+      } else {
+        bp.style.background = '#1e1f22';
+        bp.style.backgroundImage = `url("${draftBanner}")`;
+      }
     };
 
     document.getElementById('mClose')?.addEventListener('click', ctx.closeModal);
@@ -397,41 +628,21 @@ export async function mount(container, ctx) {
       reader.onload = () => {
         const rawUrl = String(reader.result || '');
         if (f.type === 'image/gif' || /\.gif$/i.test(f.name)) {
-          if (rawUrl.length > 3.6 * 1024 * 1024) {
-            ctx.showToast('GIF too large (max ~2.5MB)');
-            return;
-          }
-          draftAvatar = rawUrl;
-          refreshPreview();
-          return;
+          if (rawUrl.length > 3.6 * 1024 * 1024) return ctx.showToast('GIF too large');
+          draftAvatar = rawUrl; refreshPreview(); return;
         }
         const img = new Image();
         img.onload = () => {
-          const canvas = document.createElement('canvas');
-          canvas.width = 160;
-          canvas.height = 160;
-          const c2 = canvas.getContext('2d');
-          const min = Math.min(img.width, img.height);
-          c2.drawImage(img, (img.width - min) / 2, (img.height - min) / 2, min, min, 0, 0, 160, 160);
-          draftAvatar = canvas.toDataURL('image/webp', 0.88);
+          const c = document.createElement('canvas'); c.width = 160; c.height = 160;
+          const x = c.getContext('2d'); const m = Math.min(img.width, img.height);
+          x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 160, 160);
+          draftAvatar = c.toDataURL('image/webp', 0.88);
           refreshPreview();
         };
         img.src = rawUrl;
       };
       reader.readAsDataURL(f);
     });
-    const refreshBannerPreview = () => {
-      const bp = document.getElementById('epBannerPreview');
-      if (!bp) return;
-      if (!draftBanner) { bp.style.background = ''; bp.style.backgroundImage = ''; return; }
-      if (draftBanner.startsWith('linear-gradient')) {
-        bp.style.backgroundImage = '';
-        bp.style.background = draftBanner;
-      } else {
-        bp.style.background = '#12121a';
-        bp.style.backgroundImage = `url("${draftBanner}")`;
-      }
-    };
     document.querySelectorAll('[data-pick-banner]').forEach((b) => {
       b.onclick = () => {
         draftBanner = b.dataset.pickBanner;
@@ -454,25 +665,17 @@ export async function mount(container, ctx) {
       reader.onload = () => {
         const rawUrl = String(reader.result || '');
         if (f.type === 'image/gif' || /\.gif$/i.test(f.name)) {
-          if (rawUrl.length > 3.6 * 1024 * 1024) {
-            ctx.showToast('GIF too large (max ~2.5MB)');
-            return;
-          }
-          draftBanner = rawUrl;
-          refreshBannerPreview();
-          return;
+          if (rawUrl.length > 3.6 * 1024 * 1024) return ctx.showToast('GIF too large');
+          draftBanner = rawUrl; refreshBannerPreview(); return;
         }
         const img = new Image();
         img.onload = () => {
-          const canvas = document.createElement('canvas');
-          canvas.width = 600;
-          canvas.height = 180;
-          const c2 = canvas.getContext('2d');
-          const scale = Math.max(600 / img.width, 180 / img.height);
-          const w = img.width * scale;
-          const h = img.height * scale;
-          c2.drawImage(img, (600 - w) / 2, (180 - h) / 2, w, h);
-          draftBanner = canvas.toDataURL('image/webp', 0.86);
+          const c = document.createElement('canvas'); c.width = 600; c.height = 180;
+          const x = c.getContext('2d');
+          const sc = Math.max(600 / img.width, 180 / img.height);
+          const w = img.width * sc, h = img.height * sc;
+          x.drawImage(img, (600 - w) / 2, (180 - h) / 2, w, h);
+          draftBanner = c.toDataURL('image/webp', 0.86);
           refreshBannerPreview();
         };
         img.src = rawUrl;
@@ -491,80 +694,135 @@ export async function mount(container, ctx) {
       const customStatus = document.getElementById('epStatus')?.value.trim() || '';
       const bio = document.getElementById('epBio')?.value.trim() || '';
       try {
-        const avRes = await fetch('/api/chat/avatar', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ avatar: draftAvatar })
-        });
-        const avJ = await avRes.json();
-        if (!avRes.ok || !avJ.ok) return ctx.showToast(avJ.error || 'Avatar save failed');
-
+        if (!draftAvatar.startsWith('/api/chat/user-media')) {
+          const avRes = await fetch('/api/chat/avatar', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ avatar: draftAvatar })
+          });
+          const avJ = await avRes.json();
+          if (!avRes.ok || !avJ.ok) return ctx.showToast(avJ.error || 'Avatar save failed');
+        }
+        const decPayload = { decoration: draftDeco, customStatus, bio, displayName };
+        if (!draftBanner.startsWith('/api/chat/user-media')) decPayload.banner = draftBanner;
         const decRes = await fetch('/api/chat/decoration', {
-          method: 'POST',
-          credentials: 'same-origin',
+          method: 'POST', credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ decoration: draftDeco, customStatus, bio, displayName, banner: draftBanner })
+          body: JSON.stringify(decPayload)
         });
         const decJ = await decRes.json();
         if (!decRes.ok || !decJ.ok) return ctx.showToast(decJ.error || 'Profile save failed');
-
-        if (Array.isArray(decJ.members)) members = decJ.members;
+        if (Array.isArray(decJ.members)) { members = decJ.members; rebuildMemberMap(); }
         if (ctx.appState.user) {
-          ctx.appState.user.avatar = draftAvatar;
+          const updatedMe = memberMap.get(ctx.appState.user.username);
+          if (updatedMe) {
+            ctx.appState.user.avatar = updatedMe.avatar;
+            ctx.appState.user.banner = updatedMe.banner;
+          }
           ctx.appState.user.decoration = draftDeco;
           ctx.appState.user.customStatus = customStatus;
           ctx.appState.user.bio = bio;
-          ctx.appState.user.banner = draftBanner;
           if (displayName) ctx.appState.user.displayName = displayName;
-          try {
-            localStorage.setItem(`astra.profile.${ctx.appState.user.username}`, JSON.stringify({
-              avatar: draftAvatar,
-              decoration: draftDeco,
-              customStatus,
-              bio,
-              banner: draftBanner,
-              displayName
-            }));
-          } catch {}
         }
         syncMeBar();
         renderMembers();
         renderMessages();
         ctx.closeModal();
-        ctx.showToast('Profile updated');
+        ctx.showToast('Profile saved');
       } catch {
         ctx.showToast('Failed to save profile');
       }
     });
   }
 
+  /* ---------------------------------------------------------------- */
+  /* Channels, Members, Messages (Delegated & Virtualized)            */
+  /* ---------------------------------------------------------------- */
+
   function renderChannels() {
     const meName = ctx.appState.user?.username || '';
     const textChannels = (channels || []).filter((c) => c.type !== 'voice');
-    const serverHtml = `<div class="chat-cat-head" style="padding:4px 8px;">Channels</div>` + textChannels.map((c) => `
-      <button type="button" class="chat-ch-btn ${c.id === activeChannel ? 'active' : ''}" data-ch="${ctx.escapeHtml(c.id)}">
-        <span># ${ctx.escapeHtml(c.name)}</span>
-      </button>
-    `).join('');
+    const voiceChannels = (channels || []).filter((c) => c.type === 'voice');
 
-    const dmListHtml = dmPeers.length
-      ? `<div class="chat-cat-head" style="padding:10px 8px 4px;">Direct Messages</div>` + dmPeers.map((peer) => {
-          const chId = dmChannelId(meName, peer);
-          const mObj = members.find((m) => m.username === peer) || { username: peer, displayName: peer };
-          return `<button type="button" class="chat-ch-btn ${chId === activeChannel ? 'active' : ''}" data-ch="${ctx.escapeHtml(chId)}">
-            <span style="display:flex;align-items:center;gap:7px;min-width:0;">
-              ${renderAvatarHtml({ size: 20, name: cleanDisplay(mObj), avatar: mObj.avatar, decoration: mObj.decoration, showDot: true, online: mObj.online, uid: 'dm_' + peer })}
-              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${ctx.escapeHtml(cleanDisplay(mObj))}</span>
-            </span>
-          </button>`;
-        }).join('')
-      : '';
+    const chBtn = (c) => {
+      const uc = Number(unreadCounts[c.id] || 0);
+      const isAct = c.id === activeChannel;
+      return `
+        <button type="button" class="chat-ch-btn ${isAct ? 'active' : ''} ${!isAct && uc > 0 ? 'unread' : ''}" data-ch="${ctx.escapeHtml(c.id)}">
+          <span class="chat-ch-left">
+            <span class="chat-ch-hash">${c.type === 'voice' ? SVG_SPEAKER(17) : SVG_HASH(17)}</span>
+            <span class="chat-ch-name">${ctx.escapeHtml(c.name)}</span>
+          </span>
+          ${!isAct && uc > 0 ? `<span class="chat-unread-pill">${uc > 99 ? '99+' : uc}</span>` : ''}
+        </button>
+      `;
+    };
 
-    chListEl.innerHTML = serverHtml + dmListHtml;
+    const textHtml = `
+      <div class="chat-cat-row">
+        <button type="button" class="chat-cat-toggle ${collapseState.text ? 'collapsed' : ''}" data-cat="text">${SVG_CHEVRON}<span>Text Channels</span></button>
+        <button type="button" class="chat-cat-add" id="chatNewChBtn" title="Create Channel">+</button>
+      </div>
+      ${collapseState.text ? '' : textChannels.map(chBtn).join('')}
+    `;
+
+    const dmHtml = dmPeers.length ? `
+      <div class="chat-cat-row">
+        <button type="button" class="chat-cat-toggle ${collapseState.dm ? 'collapsed' : ''}" data-cat="dm">${SVG_CHEVRON}<span>Direct Messages</span></button>
+      </div>
+      ${collapseState.dm ? '' : dmPeers.map((peer) => {
+        const chId = dmChannelId(meName, peer);
+        const mObj = memberMap.get(peer) || { username: peer, displayName: peer };
+        return `<button type="button" class="chat-ch-btn ${chId === activeChannel ? 'active' : ''}" data-ch="${ctx.escapeHtml(chId)}">
+          <span class="chat-ch-left">
+            ${renderAvatarHtml({ size: 22, name: cleanDisplay(mObj), avatar: mObj.avatar, decoration: mObj.decoration, showDot: true, online: mObj.online, uid: 'dm_' + peer })}
+            <span class="chat-ch-name">${ctx.escapeHtml(cleanDisplay(mObj))}</span>
+          </span>
+        </button>`;
+      }).join('')}
+    ` : '';
+
+    const voiceHtml = voiceChannels.length ? `
+      <div class="chat-cat-row">
+        <button type="button" class="chat-cat-toggle ${collapseState.voice ? 'collapsed' : ''}" data-cat="voice">${SVG_CHEVRON}<span>Voice Channels</span></button>
+      </div>
+      ${collapseState.voice ? '' : voiceChannels.map((v) => `
+        <button type="button" class="chat-ch-btn" data-voice-join="${ctx.escapeHtml(v.id)}">
+          <span class="chat-ch-left"><span class="chat-ch-hash">${SVG_SPEAKER(17)}</span><span class="chat-ch-name">${ctx.escapeHtml(v.name)}</span></span>
+        </button>
+      `).join('')}
+    ` : '';
+
+    chListEl.innerHTML = textHtml + voiceHtml + dmHtml;
   }
 
-  chListEl.addEventListener('click', (e) => {
+  chListEl.addEventListener('click', async (e) => {
+    const newBtn = e.target.closest('#chatNewChBtn');
+    if (newBtn) {
+      const name = prompt('Channel name (e.g. study-group):');
+      if (!name || !name.trim()) return;
+      const r = await fetch('/api/chat/channels', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim(), type: 'text' })
+      });
+      const j = await r.json();
+      if (r.ok && j.ok && j.channel) await loadChannel(j.channel.id);
+      else ctx.showToast(j.error || 'Could not create channel');
+      return;
+    }
+    const catBtn = e.target.closest('[data-cat]');
+    if (catBtn) {
+      const k = catBtn.dataset.cat;
+      collapseState[k] = !collapseState[k];
+      renderChannels();
+      return;
+    }
+    const voiceBtn = e.target.closest('[data-voice-join]');
+    if (voiceBtn) {
+      ctx.showToast('Voice status joined #' + voiceBtn.dataset.voiceJoin);
+      return;
+    }
     const b = e.target.closest('[data-ch]');
     if (b) loadChannel(b.dataset.ch);
   });
@@ -572,20 +830,25 @@ export async function mount(container, ctx) {
   function renderMembers() {
     const online = members.filter((m) => m.online);
     const offline = members.filter((m) => !m.online);
-    const rowHtml = (m) => `
-      <div class="chat-member-row clickable" data-member-user="${ctx.escapeHtml(m.username)}">
-        ${renderAvatarHtml({ size: 28, name: cleanDisplay(m), avatar: m.avatar, decoration: m.decoration, showDot: true, online: m.online, uid: 'mem_' + m.username })}
-        <div style="min-width:0;flex:1;">
-          <div style="font-size:12.5px;font-weight:600;color:${m.online ? 'var(--bright-text)' : 'var(--text-muted)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(cleanDisplay(m))}</div>
-          ${m.customStatus ? `<div style="font-size:10.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(m.customStatus)}</div>` : ''}
+    const rowHtml = (m, isOff) => {
+      const roleCol = primaryRoleColor(m);
+      return `
+        <div class="chat-member-row ${isOff ? 'offline' : ''}" data-member-user="${ctx.escapeHtml(m.username)}">
+          ${renderAvatarHtml({ size: 32, name: cleanDisplay(m), avatar: m.avatar, decoration: m.decoration, showDot: true, online: m.online, uid: 'mem_' + m.username })}
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;gap:5px;">
+              <span style="font-size:13.5px;font-weight:600;color:${roleCol || (m.online ? '#f2f3f5' : '#949ba4')};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(cleanDisplay(m))}</span>
+              ${m.isBot ? `<span class="dc-app-tag">APP</span>` : ''}
+            </div>
+            ${m.customStatus ? `<div style="font-size:11px;color:#949ba4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escapeHtml(m.customStatus)}</div>` : ''}
+          </div>
         </div>
-        ${m.role === 'admin' ? `<span class="chat-role-badge" style="color:var(--accent);font-size:9.5px;">Admin</span>` : ''}
-      </div>
-    `;
+      `;
+    };
     membersEl.innerHTML =
-      `<div class="chat-cat-head">Online — ${online.length}</div>` +
-      online.map(rowHtml).join('') +
-      (offline.length ? `<div class="chat-cat-head" style="margin-top:8px;">Offline — ${offline.length}</div>` + offline.map(rowHtml).join('') : '');
+      `<div class="chat-cat-row" style="padding:4px 8px 6px;">Online — ${online.length}</div>` +
+      online.map((m) => rowHtml(m, false)).join('') +
+      (offline.length ? `<div class="chat-cat-row" style="padding:14px 8px 6px;">Offline — ${offline.length}</div>` + offline.map((m) => rowHtml(m, true)).join('') : '');
     syncMeBar();
   }
 
@@ -594,23 +857,8 @@ export async function mount(container, ctx) {
     if (el) openUserCard(el.dataset.memberUser);
   });
 
-  function formatDayLabel(ts) {
-    const d = new Date(ts || Date.now());
-    const now = new Date();
-    if (d.toDateString() === now.toDateString()) return 'Today';
-    const yest = new Date(now);
-    yest.setDate(now.getDate() - 1);
-    if (d.toDateString() === yest.toDateString()) return 'Yesterday';
-    return d.toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' });
-  }
-
-  let memberMap = new Map();
   let lastRenderedDay = '';
   let lastRenderedMsg = null;
-
-  function rebuildMemberMap() {
-    memberMap = new Map(members.map((x) => [x.username, x]));
-  }
 
   function buildMsgHtml(m, prevMsg, lastDay) {
     const me = ctx.appState.user;
@@ -624,22 +872,35 @@ export async function mount(container, ctx) {
     if (dayLbl !== lastDay) {
       nextDay = dayLbl;
       basePrev = null;
-      dividerHtml = `<div class="chat-date-divider">${ctx.escapeHtml(dayLbl)}</div>`;
+      dividerHtml = `<div class="chat-date-divider"><span>${ctx.escapeHtml(dayLbl)}</span></div>`;
     }
     const isGrouped = !!(basePrev && basePrev.username === m.username && !m.replyTo && (tsNum - (basePrev.ts || 0)) < 5 * 60 * 1000);
-    const mem = memberMap.get(m.username);
+    const mem = memberMap.get(m.username) || m;
     const avUrl = m.avatar || mem?.avatar || '';
     const deco = m.decoration || mem?.decoration || '';
-    const ts = new Date(tsNum).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const roleColor = primaryRoleColor(mem);
+    const fullTs = formatDiscordTimestamp(tsNum);
+    const shortTs = new Date(tsNum).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     const canMod = me && (me.role === 'admin' || me.username === m.username);
     const txtLower = String(m.text || '').toLowerCase();
     const isMentioned = (myHandle && txtLower.includes(myHandle)) || txtLower.includes('@everyone');
 
-    const replyHdr = m.replyTo
-      ? `<div class="chat-reply-ref"><span class="chat-reply-spine"></span><span><strong>@${ctx.escapeHtml(m.replyTo.displayName || m.replyTo.username)}</strong> ${ctx.escapeHtml(String(m.replyTo.text || '').slice(0, 60))}</span></div>`
+    let replyHdr = '';
+    if (m.replyTo) {
+      const refMem = memberMap.get(m.replyTo.username);
+      const refAv = refMem?.avatar ? `<img class="chat-reply-mini-av" src="${ctx.escapeHtml(refMem.avatar)}" alt="" />` : '';
+      replyHdr = `<div class="chat-reply-ref" data-jump-msg="${ctx.escapeHtml(m.replyTo.id || '')}"><span class="chat-reply-spine"></span>${refAv}<strong style="color:${primaryRoleColor(refMem) || '#f2f3f5'};">@${ctx.escapeHtml(m.replyTo.displayName || m.replyTo.username)}</strong><span>${ctx.escapeHtml(String(m.replyTo.text || '').slice(0, 75))}</span></div>`;
+    }
+
+    const embedHtml = m.embed
+      ? `<div class="dc-embed"><div class="dc-embed-title">${ctx.escapeHtml(m.embed.title || 'Update')}</div>${Array.isArray(m.embed.highlights) && m.embed.highlights.length ? `<ul class="dc-embed-list">${m.embed.highlights.map((h) => `<li>${ctx.escapeHtml(h)}</li>`).join('')}</ul>` : ''}</div>`
       : '';
-    const mediaHtml = m.mediaUrl
-      ? `<img class="chat-attach-img" src="${ctx.escapeHtml(m.mediaUrl)}" alt="GIF" loading="lazy" decoding="async" />`
+
+    const mediaSrc = m.mediaUrl && /^https:\/\/(?:media\.tenor\.com|media\.giphy\.com)/i.test(m.mediaUrl)
+      ? `/api/img?url=${encodeURIComponent(m.mediaUrl)}`
+      : (m.mediaUrl || '');
+    const mediaHtml = mediaSrc
+      ? `<img class="chat-attach-img" src="${ctx.escapeHtml(mediaSrc)}" alt="GIF" loading="lazy" decoding="async" />`
       : '';
     const attachHtml = Array.isArray(m.attachments) && m.attachments.length
       ? m.attachments.map((a) => {
@@ -647,9 +908,10 @@ export async function mount(container, ctx) {
           if (/^image\//i.test(a.mimeType || '')) {
             return `<img class="chat-attach-img" src="${ctx.escapeHtml(a.url)}" alt="${ctx.escapeHtml(a.filename || 'image')}" loading="lazy" decoding="async" />`;
           }
-          return `<a href="${ctx.escapeHtml(a.url)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:12px;color:var(--accent);"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span>${ctx.escapeHtml(a.filename || 'Attachment')}</span></a>`;
+          return `<a href="${ctx.escapeHtml(a.url)}" target="_blank" rel="noopener" class="chat-link" style="display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:13px;">${ctx.escapeHtml(a.filename || 'Attachment')}</a>`;
         }).join('')
       : '';
+
     const reactEntries = Object.entries(m.reactions || {}).filter(([, users]) => Array.isArray(users) && users.length);
     const reactHtml = reactEntries.length
       ? `<div class="chat-reactions">${reactEntries.map(([emoji, users]) => {
@@ -659,34 +921,48 @@ export async function mount(container, ctx) {
       : '';
 
     const html = `${dividerHtml}
-      <div class="chat-msg ${isGrouped ? 'grouped' : ''} ${isMentioned ? 'mentioned' : ''}" data-msg-id="${ctx.escapeHtml(m.id)}">
+      <div class="chat-msg ${isGrouped ? 'grouped' : ''} ${m.replyTo ? 'has-reply' : ''} ${isMentioned ? 'mentioned' : ''}" data-msg-id="${ctx.escapeHtml(m.id)}">
         ${isGrouped
-          ? `<div class="chat-msg-gutter-time">${ts}</div>`
-          : `<div class="chat-msg-pfp clickable" data-open-user="${ctx.escapeHtml(m.username)}">${renderAvatarHtml({ size: 36, name, avatar: avUrl, decoration: deco, uid: m.id })}</div>`}
+          ? `<div class="chat-msg-gutter-time">${shortTs}</div>`
+          : `<div class="chat-msg-pfp" data-open-user="${ctx.escapeHtml(m.username)}">${renderAvatarHtml({ size: 40, name, avatar: avUrl, decoration: deco, uid: m.id })}</div>`}
         <div class="chat-msg-body">
           ${replyHdr}
           ${isGrouped ? '' : `
             <div class="chat-msg-head">
-              <span class="chat-msg-author clickable" data-open-user="${ctx.escapeHtml(m.username)}">${ctx.escapeHtml(name)}</span>
-              ${m.role === 'admin' ? `<span class="chat-role-badge" style="color:var(--accent);">Admin</span>` : ''}
-              <span class="chat-msg-time">${ts}${m.editedAt ? ' (edited)' : ''}</span>
+              <span class="chat-msg-author" data-open-user="${ctx.escapeHtml(m.username)}" ${roleColor ? `style="color:${ctx.escapeHtml(roleColor)};"` : ''}>${ctx.escapeHtml(name)}</span>
+              ${m.isBot ? `<span class="dc-app-tag">APP</span>` : (m.role === 'admin' ? `<span class="dc-role-pill">Admin</span>` : '')}
+              <span class="chat-msg-time">${fullTs}</span>
             </div>
           `}
-          <div class="chat-msg-text">${formatChatText(m.text || '')}</div>
+          <div class="chat-msg-text">${formatChatText(m.text || '')}${m.editedAt ? '<span class="chat-msg-edited">(edited)</span>' : ''}</div>
+          ${embedHtml}
           ${mediaHtml}
           ${attachHtml}
           ${reactHtml}
         </div>
         <div class="chat-msg-actions">
           ${['👍', '❤️', '😂', '🔥'].map((em) => `<button type="button" class="chat-act-btn" data-quick-react="${em}" title="React ${em}">${em}</button>`).join('')}
-          <button type="button" class="chat-act-btn" data-act="ping">Ping</button>
-          <button type="button" class="chat-act-btn" data-act="reply">Reply</button>
+          <button type="button" class="chat-act-btn" data-act="reply" title="Reply">${SVG_REPLY}</button>
+          <button type="button" class="chat-act-btn" data-act="ping" title="Mention">@</button>
           ${canMod ? `<button type="button" class="chat-act-btn" data-act="pin">${m.pinned ? 'Unpin' : 'Pin'}</button>` : ''}
           ${canMod ? `<button type="button" class="chat-act-btn" data-act="edit">Edit</button>` : ''}
-          ${canMod ? `<button type="button" class="chat-act-btn" data-act="del">Delete</button>` : ''}
+          ${canMod ? `<button type="button" class="chat-act-btn danger" data-act="del">Del</button>` : ''}
         </div>
       </div>`;
     return { html, nextDay, nextPrev: m };
+  }
+
+  function renderWelcomeHero() {
+    const isDm = activeChannel.startsWith('dm:');
+    const chObj = channels.find((c) => c.id === activeChannel);
+    const title = isDm ? `@${activeChannel.slice(3).split(':').find((x) => x !== (ctx.appState.user?.username || '').toLowerCase()) || 'DM'}` : `#${chObj?.name || activeChannel}`;
+    return `
+      <div class="dc-welcome-hero">
+        <div class="dc-welcome-circle">${SVG_HASH(36)}</div>
+        <h2 class="dc-welcome-title">Welcome to ${ctx.escapeHtml(title)}!</h2>
+        <p class="dc-welcome-sub">${isDm ? 'This is the beginning of your direct message history.' : `This is the start of the ${ctx.escapeHtml(title)} channel.${chObj?.topic ? ' ' + ctx.escapeHtml(chObj.topic) : ''}`}</p>
+      </div>
+    `;
   }
 
   function renderMessages() {
@@ -694,7 +970,7 @@ export async function mount(container, ctx) {
     const pins = messages.filter((m) => m.pinned);
     if (pins.length) {
       pinBar.classList.add('visible');
-      pinText.textContent = `${cleanDisplay(pins[pins.length - 1])}: ${pins[pins.length - 1].text || ''}`;
+      pinText.textContent = `${cleanDisplay(pins[pins.length - 1])}: ${pins[pins.length - 1].text || '[Media]'}`;
     } else {
       pinBar.classList.remove('visible');
     }
@@ -705,7 +981,7 @@ export async function mount(container, ctx) {
       : messages;
     let lastDay = '';
     let prevMsg = null;
-    const chunks = [];
+    const chunks = searchQ ? [] : [renderWelcomeHero()];
     for (const m of visibleMessages) {
       const built = buildMsgHtml(m, prevMsg, lastDay);
       lastDay = built.nextDay;
@@ -723,7 +999,7 @@ export async function mount(container, ctx) {
     const searchQ = (container.querySelector('#chatSearchInput')?.value || '').trim();
     if (searchQ) return renderMessages();
     rebuildMemberMap();
-    const atBottom = (feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight) < 120;
+    const atBottom = (feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight) < 140;
     const built = buildMsgHtml(m, lastRenderedMsg, lastRenderedDay);
     lastRenderedDay = built.nextDay;
     lastRenderedMsg = built.nextPrev;
@@ -733,8 +1009,7 @@ export async function mount(container, ctx) {
 
   const toggleReact = async (messageId, emoji) => {
     const r = await fetch('/api/chat/react', {
-      method: 'POST',
-      credentials: 'same-origin',
+      method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ channel: activeChannel, messageId, emoji })
     });
@@ -746,6 +1021,18 @@ export async function mount(container, ctx) {
   };
 
   feedEl.addEventListener('click', async (e) => {
+    const spoiler = e.target.closest('[data-spoiler]');
+    if (spoiler) { spoiler.classList.toggle('revealed'); return; }
+    const jumpRef = e.target.closest('[data-jump-msg]');
+    if (jumpRef && jumpRef.dataset.jumpMsg) {
+      const row = feedEl.querySelector(`[data-msg-id="${CSS.escape(jumpRef.dataset.jumpMsg)}"]`);
+      if (row) {
+        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        row.classList.add('flash-jump');
+        setTimeout(() => row.classList.remove('flash-jump'), 1600);
+      }
+      return;
+    }
     const proxyLink = e.target.closest('[data-open-proxy]');
     if (proxyLink) { e.preventDefault(); ctx.openExternalUrl(proxyLink.dataset.openProxy); return; }
     const userEl = e.target.closest('[data-open-user]');
@@ -770,7 +1057,7 @@ export async function mount(container, ctx) {
       insertPing(msg.username);
     } else if (act === 'reply') {
       replyTarget = msg;
-      replyLabel.textContent = `Replying to ${cleanDisplay(msg)}`;
+      replyLabel.innerHTML = `Replying to <strong style="color:#f2f3f5;">${ctx.escapeHtml(cleanDisplay(msg))}</strong>`;
       replyStrip.classList.add('visible');
       chatInput?.focus();
     } else if (act === 'del') {
@@ -779,8 +1066,7 @@ export async function mount(container, ctx) {
       renderMessages();
     } else if (act === 'pin') {
       const r = await fetch('/api/chat/pin', {
-        method: 'POST',
-        credentials: 'same-origin',
+        method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ channel: activeChannel, messageId: msgId, pinned: !msg.pinned })
       });
@@ -794,8 +1080,7 @@ export async function mount(container, ctx) {
       const next = prompt('Edit message:', msg.text || '');
       if (next === null || !next.trim()) return;
       const r = await fetch('/api/chat/messages', {
-        method: 'PATCH',
-        credentials: 'same-origin',
+        method: 'PATCH', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ channel: activeChannel, messageId: msgId, text: next.trim() })
       });
@@ -810,20 +1095,21 @@ export async function mount(container, ctx) {
 
   async function loadChannel(ch) {
     activeChannel = ch;
+    unreadCounts[ch] = 0;
     const isDm = ch.startsWith('dm:');
     let titleText = ch;
     let topicText = '';
     if (isDm) {
       const meName = (ctx.appState.user?.username || '').toLowerCase();
       const peer = ch.slice(3).split(':').find((x) => x !== meName) || 'DM';
-      const peerObj = members.find((m) => m.username === peer);
+      const peerObj = memberMap.get(peer);
       titleText = peerObj ? cleanDisplay(peerObj) : peer;
       topicText = peerObj?.customStatus || 'Direct Message';
-      container.querySelector('#chatChIcon').textContent = '@';
+      container.querySelector('#chatChIcon').innerHTML = '<span style="font-size:20px;font-weight:700;">@</span>';
       if (chatInput) chatInput.placeholder = `Message @${peer}`;
     } else {
-      container.querySelector('#chatChIcon').textContent = '#';
-      if (chatInput) chatInput.placeholder = `Message #${ch} (use @ to ping)`;
+      container.querySelector('#chatChIcon').innerHTML = SVG_HASH(22);
+      if (chatInput) chatInput.placeholder = `Message #${ch}`;
     }
     container.querySelector('#chatChTitle').textContent = titleText;
     container.querySelector('#chatChTopic').textContent = topicText;
@@ -834,16 +1120,50 @@ export async function mount(container, ctx) {
       if (j && j.ok) {
         channels = j.channels || channels;
         messages = j.messages || [];
+        pinnedMessages = j.pinnedMessages || [];
         members = j.members || members;
+        if (j.unreadCounts) unreadCounts = j.unreadCounts;
+        unreadCounts[ch] = 0;
         if (!isDm) {
           const curObj = channels.find((x) => x.id === ch);
+          container.querySelector('#chatChTitle').textContent = curObj?.name || ch;
           container.querySelector('#chatChTopic').textContent = curObj?.topic || '';
         }
+        rebuildMemberMap();
         renderChannels();
         renderMembers();
         renderMessages();
       }
     } catch {}
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Typing Indicator & Mention Autocomplete                          */
+  /* ---------------------------------------------------------------- */
+
+  function renderTypingIndicator() {
+    const now = Date.now();
+    const active = [];
+    for (const [uname, info] of typingPeers.entries()) {
+      if (info.until <= now || info.channel !== activeChannel) { typingPeers.delete(uname); continue; }
+      active.push(info.displayName || uname);
+    }
+    if (!active.length) { typingBar.innerHTML = ''; return; }
+    const label = active.length === 1
+      ? `<strong>${ctx.escapeHtml(active[0])}</strong> is typing...`
+      : active.length === 2
+        ? `<strong>${ctx.escapeHtml(active[0])}</strong> and <strong>${ctx.escapeHtml(active[1])}</strong> are typing...`
+        : 'Several people are typing...';
+    typingBar.innerHTML = `<span class="dc-typing-dots"><span></span><span></span><span></span></span><span>${label}</span>`;
+  }
+
+  let lastTypingSent = 0;
+  function sendTypingFrame() {
+    const now = Date.now();
+    if (now - lastTypingSent < 2200) return;
+    if (!chatWs || chatWs.readyState !== 1) return;
+    lastTypingSent = now;
+    try { chatWs.send(JSON.stringify({ type: 'typing', channel: activeChannel })); } catch {}
   }
 
   function updateMentionAutocomplete() {
@@ -852,23 +1172,16 @@ export async function mount(container, ctx) {
     const caret = chatInput.selectionStart ?? val.length;
     const before = val.slice(0, caret);
     const m = before.match(/(^|\s)@([a-zA-Z0-9_.-]*)$/);
-    if (!m) {
-      mentionStartIdx = -1;
-      mentionPop.classList.remove('visible');
-      return;
-    }
+    if (!m) { mentionStartIdx = -1; mentionPop.classList.remove('visible'); return; }
     mentionStartIdx = before.length - m[2].length - 1;
     const q = m[2].toLowerCase();
     const hits = members.filter((u) => u.username.toLowerCase().includes(q) || cleanDisplay(u).toLowerCase().includes(q)).slice(0, 6);
-    if (!hits.length) {
-      mentionPop.classList.remove('visible');
-      return;
-    }
+    if (!hits.length) { mentionPop.classList.remove('visible'); return; }
     mentionPop.innerHTML = hits.map((u) => `
       <button type="button" class="chat-mention-opt" data-pick-mention="${ctx.escapeHtml(u.username)}">
         ${renderAvatarHtml({ size: 22, name: cleanDisplay(u), avatar: u.avatar, decoration: u.decoration, uid: 'mp_' + u.username })}
         <span style="font-weight:700;">${ctx.escapeHtml(cleanDisplay(u))}</span>
-        <span style="color:var(--text-muted);font-size:11.5px;">@${ctx.escapeHtml(u.username)}</span>
+        <span style="color:#949ba4;font-size:12px;">@${ctx.escapeHtml(u.username)}</span>
       </button>
     `).join('');
     mentionPop.classList.add('visible');
@@ -882,7 +1195,10 @@ export async function mount(container, ctx) {
       };
     });
   }
-  chatInput?.addEventListener('input', updateMentionAutocomplete);
+  chatInput?.addEventListener('input', () => {
+    updateMentionAutocomplete();
+    if (chatInput.value.trim()) sendTypingFrame();
+  });
   container.querySelector('#chatPingBtn')?.addEventListener('click', () => {
     if (!chatInput) return;
     const cur = chatInput.value;
@@ -891,8 +1207,13 @@ export async function mount(container, ctx) {
     updateMentionAutocomplete();
   });
 
+  /* ---------------------------------------------------------------- */
+  /* WebSocket Live Loop                                              */
+  /* ---------------------------------------------------------------- */
+
   let unmounted = false;
   let wsRetryTimer = null;
+  const typingPruneTimer = setInterval(renderTypingIndicator, 1200);
 
   function connectWs() {
     if (unmounted) return;
@@ -906,20 +1227,31 @@ export async function mount(container, ctx) {
       try {
         const d = JSON.parse(ev.data);
         if ((d.type === 'message' || d.type === 'chat-message') && d.message) {
+          typingPeers.delete(d.message.username);
+          renderTypingIndicator();
           if (d.channel === activeChannel && !messages.some((m) => m.id === d.message.id)) {
             messages.push(d.message);
             appendSingleMessage(d.message);
+          } else if (d.channel && d.channel !== activeChannel) {
+            unreadCounts[d.channel] = (Number(unreadCounts[d.channel] || 0)) + 1;
+            renderChannels();
           }
+        } else if (d.type === 'typing' && d.username && d.username !== ctx.appState.user?.username) {
+          typingPeers.set(d.username, { displayName: d.displayName || d.username, channel: d.channel, until: Date.now() + 3500 });
+          renderTypingIndicator();
         } else if (d.type === 'message-update' && d.channel === activeChannel && d.message) {
           const i = messages.findIndex((m) => m.id === d.message.id);
           if (i !== -1) { messages[i] = d.message; renderMessages(); }
         } else if (d.type === 'message-delete' && d.channel === activeChannel) {
           messages = messages.filter((m) => m.id !== d.messageId);
           renderMessages();
-        } else if (d.type === 'members-update' && Array.isArray(d.members)) {
+        } else if ((d.type === 'members-update' || d.type === 'roles-update') && Array.isArray(d.members)) {
           members = d.members;
           rebuildMemberMap();
           renderMembers();
+        } else if (d.type === 'channels-update' && Array.isArray(d.channels)) {
+          channels = d.channels;
+          renderChannels();
         }
       } catch {}
     };
@@ -931,6 +1263,10 @@ export async function mount(container, ctx) {
       }
     };
   }
+
+  /* ---------------------------------------------------------------- */
+  /* Attachments, Search, Emojis, GIFs & Submit                       */
+  /* ---------------------------------------------------------------- */
 
   let pendingAttachment = null;
   const pendingAttachEl = container.querySelector('#chatPendingAttach');
@@ -951,8 +1287,7 @@ export async function mount(container, ctx) {
       pendingAttachEl?.classList.add('visible');
       try {
         const r = await fetch('/api/chat/upload', {
-          method: 'POST',
-          credentials: 'same-origin',
+          method: 'POST', credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ filename: f.name, dataBase64: String(reader.result || '') })
         });
@@ -973,9 +1308,10 @@ export async function mount(container, ctx) {
     };
     reader.readAsDataURL(f);
   });
+
   container.querySelector('#chatSearchInput')?.addEventListener('input', () => renderMessages());
-  const emojiPop = container.querySelector('#chatEmojiPop');
-  const EMOJI_GRID = ['😂', '🔥', '💀', '👍', '❤️', '👀', '😭', '💯', '✨', '🎮', '🚀', '⚡', '🎉', '🤔', '💜', '😎', '🙌', '🤝'];
+
+  const EMOJI_GRID = ['😂', '🔥', '💀', '👍', '❤️', '👀', '😭', '💯', '✨', '🎮', '🚀', '⚡', '🎉', '🤔', '💜', '😎', '🙌', '🤝', '🗿', '🫡', '✅'];
   if (emojiPop) {
     emojiPop.innerHTML = EMOJI_GRID.map((em) => `<button type="button" class="chat-emoji-opt" data-ins-em="${em}">${em}</button>`).join('');
     emojiPop.querySelectorAll('[data-ins-em]').forEach((b) => {
@@ -989,7 +1325,53 @@ export async function mount(container, ctx) {
   }
   container.querySelector('#chatEmojiBtn')?.addEventListener('click', (e) => {
     e.stopPropagation();
+    gifPop?.classList.remove('visible');
     emojiPop?.classList.toggle('visible');
+  });
+
+  let gifTimer = null;
+  async function loadGifs(q = '') {
+    if (!gifGrid) return;
+    gifGrid.innerHTML = '<div style="grid-column:1/-1;padding:18px;text-align:center;color:#949ba4;font-size:12px;">Loading GIFs...</div>';
+    try {
+      const r = await fetch(`/api/chat/gifs?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' });
+      const j = await r.json();
+      const urls = Array.isArray(j.gifs) ? j.gifs : [];
+      if (!urls.length) {
+        gifGrid.innerHTML = '<div style="grid-column:1/-1;padding:18px;text-align:center;color:#949ba4;font-size:12px;">No GIFs found</div>';
+        return;
+      }
+      gifGrid.innerHTML = urls.map((u) => `<img src="/api/img?url=${encodeURIComponent(u)}" data-send-gif="${ctx.escapeHtml(u)}" loading="lazy" alt="GIF" />`).join('');
+    } catch {
+      gifGrid.innerHTML = '<div style="grid-column:1/-1;padding:18px;text-align:center;color:#949ba4;font-size:12px;">Failed to load GIFs</div>';
+    }
+  }
+  gifGrid?.addEventListener('click', async (e) => {
+    const img = e.target.closest('[data-send-gif]');
+    if (!img) return;
+    const mediaUrl = img.dataset.sendGif;
+    gifPop?.classList.remove('visible');
+    const r = await fetch('/api/chat/messages', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel: activeChannel, text: '', mediaUrl, mediaType: 'gif' })
+    });
+    const j = await r.json();
+    if (r.ok && j.ok && j.message && !messages.some((m) => m.id === j.message.id)) {
+      messages.push(j.message);
+      appendSingleMessage(j.message);
+    }
+  });
+  gifSearch?.addEventListener('input', () => {
+    clearTimeout(gifTimer);
+    gifTimer = setTimeout(() => loadGifs(gifSearch.value.trim()), 320);
+  });
+  container.querySelector('#chatGifBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    emojiPop?.classList.remove('visible');
+    const vis = gifPop?.classList.toggle('visible');
+    if (vis && !gifGrid?.children.length) loadGifs('');
+    if (vis) gifSearch?.focus();
   });
 
   container.querySelector('#chatForm').onsubmit = async (e) => {
@@ -1004,8 +1386,7 @@ export async function mount(container, ctx) {
     if (fileInput) fileInput.value = '';
     const tempId = 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     const r = await fetch('/api/chat/messages', {
-      method: 'POST',
-      credentials: 'same-origin',
+      method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         channel: activeChannel,
@@ -1029,52 +1410,42 @@ export async function mount(container, ctx) {
     }
   };
 
-  container.querySelector('#chatMeBar')?.addEventListener('click', (e) => {
-    if (e.target.closest('#chatMembersToggleBtn')) return;
-    openEditProfileModal();
-  });
+  container.querySelector('#chatMeBar')?.addEventListener('click', () => openEditProfileModal());
+  container.querySelector('#chatEditProfileBtn')?.addEventListener('click', () => openEditProfileModal());
+  container.querySelector('#chatRolesBtn')?.addEventListener('click', (e) => { e.stopPropagation(); openRolesModal(); });
+  container.querySelector('#chatSrvHead')?.addEventListener('click', () => openRolesModal());
+  container.querySelector('#chatPinsBtn')?.addEventListener('click', openPinnedModal);
+  pinBar?.addEventListener('click', openPinnedModal);
+
+  const micBtn = container.querySelector('#chatMicBtn');
+  const deafBtn = container.querySelector('#chatDeafBtn');
+  micBtn?.addEventListener('click', () => { micMuted = !micMuted; micBtn.innerHTML = SVG_MIC(micMuted); });
+  deafBtn?.addEventListener('click', () => { deafened = !deafened; deafBtn.innerHTML = SVG_HEADPHONES(deafened); });
+
   container.querySelector('#chatCancelReply').onclick = () => {
     replyTarget = null;
     replyStrip.classList.remove('visible');
   };
-  container.querySelector('#chatMembersToggleBtn').onclick = () => {
-    container.querySelector('#chatShellGrid')?.classList.toggle('no-members');
-  };
-  container.querySelector('#chatNewChBtn').onclick = async () => {
-    const name = prompt('New channel name:');
-    if (!name || !name.trim()) return;
-    const r = await fetch('/api/chat/channels', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: name.trim(), type: 'text' })
-    });
-    const j = await r.json();
-    if (r.ok && j.ok && j.channel) {
-      await loadChannel(j.channel.id);
-    }
-  };
+  const membersToggleBtn = container.querySelector('#chatMembersToggleBtn');
+  membersToggleBtn?.addEventListener('click', () => {
+    const off = container.querySelector('#chatShellGrid')?.classList.toggle('no-members');
+    membersToggleBtn.classList.toggle('active', !off);
+  });
 
   const alertsBtn = container.querySelector('#chatAlertsBtn');
   if (alertsBtn) {
-    const syncAlertsLabel = () => {
+    const syncAlerts = () => {
       if (typeof Notification === 'undefined') { alertsBtn.style.display = 'none'; return; }
-      if (Notification.permission === 'granted') {
-        alertsBtn.textContent = 'Alerts On';
-        alertsBtn.style.borderColor = 'color-mix(in srgb, #22c55e 45%, transparent)';
-        alertsBtn.style.color = '#4ade80';
-      } else if (Notification.permission === 'denied') {
-        alertsBtn.textContent = 'Blocked';
-      } else {
-        alertsBtn.textContent = 'Enable Alerts';
-      }
+      alertsBtn.classList.toggle('active', Notification.permission === 'granted');
+      alertsBtn.title = Notification.permission === 'granted' ? 'Desktop Ping Alerts On' : 'Click to Enable Desktop Ping Alerts';
     };
-    syncAlertsLabel();
+    syncAlerts();
     alertsBtn.onclick = async () => {
       if (typeof Notification === 'undefined') return;
       try {
-        await Notification.requestPermission();
-        syncAlertsLabel();
+        const perm = await Notification.requestPermission();
+        syncAlerts();
+        ctx.showToast(perm === 'granted' ? 'Ping notifications enabled!' : 'Notifications ' + perm);
       } catch {}
     };
   }
@@ -1085,6 +1456,8 @@ export async function mount(container, ctx) {
   return () => {
     unmounted = true;
     clearTimeout(wsRetryTimer);
+    clearTimeout(gifTimer);
+    clearInterval(typingPruneTimer);
     try { if (chatWs) chatWs.close(); } catch {}
     chatWs = null;
   };

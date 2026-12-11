@@ -562,6 +562,14 @@ function resolveUserVisualRoles(u) {
 
 const chatGifSearchCache = new Map();
 
+function chatMediaUrl(username, kind, rawVal) {
+  const s = String(rawVal || '').trim();
+  if (!s) return '';
+  if (!s.startsWith('data:')) return s;
+  const ver = crypto.createHash('md5').update(s.slice(0, 96) + ':' + s.length).digest('hex').slice(0, 8);
+  return `/api/chat/user-media?u=${encodeURIComponent(username)}&kind=${kind}&v=${ver}`;
+}
+
 function getChatMembersList() {
   const onlineNames = new Set();
   for (const c of chatClients) {
@@ -577,8 +585,8 @@ function getChatMembersList() {
     username: u.username,
     displayName: u.displayName || u.username,
     role: u.role || 'user',
-    avatar: u.avatar || '',
-    banner: u.banner || '',
+    avatar: chatMediaUrl(u.username, 'avatar', u.avatar),
+    banner: chatMediaUrl(u.username, 'banner', u.banner),
     bio: u.bio || '',
     decoration: u.decoration || '',
     customStatus: u.customStatus || '',
@@ -7385,6 +7393,34 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (pathname === '/api/chat/user-media' && req.method === 'GET') {
+    if (!sessionUser) {
+      res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('Login required');
+    }
+    const uName = String(reqUrl.searchParams.get('u') || '').trim().toLowerCase();
+    const kind = reqUrl.searchParams.get('kind') === 'banner' ? 'banner' : 'avatar';
+    const rec = authStore && authStore.users && authStore.users[uName];
+    const raw = String((rec && rec[kind]) || '').trim();
+    if (!raw) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return res.end('Not found');
+    }
+    const match = raw.match(/^data:(image\/[a-z0-9+.-]+);base64,([A-Za-z0-9+/=]+)$/i);
+    if (match) {
+      const buf = Buffer.from(match[2], 'base64');
+      res.writeHead(200, {
+        'Content-Type': match[1].toLowerCase(),
+        'Content-Length': buf.length,
+        'Cache-Control': 'public, max-age=86400',
+        'X-Content-Type-Options': 'nosniff'
+      });
+      return res.end(buf);
+    }
+    res.writeHead(302, { Location: raw });
+    return res.end();
+  }
+
   if (pathname === '/api/chat/avatar' && req.method === 'POST') {
     if (!sessionUser) {
       return sendJson(res, 401, { ok: false, error: 'login required' });
@@ -7913,8 +7949,8 @@ const server = http.createServer(async (req, res) => {
       reactions: (m.reactions && typeof m.reactions === 'object') ? m.reactions : {},
       metadata: (m.metadata && typeof m.metadata === 'object') ? m.metadata : {},
       displayName: (uRec && uRec.displayName) || m.displayName || m.username,
-      avatar: (uRec && uRec.avatar) || m.avatar || '',
-      banner: (uRec && uRec.banner) || m.banner || '',
+      avatar: chatMediaUrl(m.username, 'avatar', (uRec && uRec.avatar) || m.avatar || ''),
+      banner: chatMediaUrl(m.username, 'banner', (uRec && uRec.banner) || m.banner || ''),
       bio: (uRec && uRec.bio) || '',
       decoration: (uRec && uRec.decoration) || m.decoration || '',
       visualRoles: resolveUserVisualRoles(uRec)
@@ -8384,7 +8420,6 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 200, { ok: true, message: botEntry, messages: data[channel].slice(-120).map(hydrateChatMessage) });
         }
         const userRec = authStore && authStore.users && authStore.users[sessionUser.username];
-        const userAvatar = (userRec && userRec.avatar) || '';
         const userDecoration = (userRec && userRec.decoration) || '';
         const nowTs = Date.now();
         const entry = {
@@ -8397,9 +8432,9 @@ const server = http.createServer(async (req, res) => {
           username: sessionUser.username,
           displayName: (userRec && userRec.displayName) || sessionUser.displayName || sessionUser.username,
           role: sessionUser.role || 'user',
-          avatar: userAvatar,
-          banner: (userRec && userRec.banner) || '',
-          bio: (userRec && userRec.bio) || '',
+          avatar: '',
+          banner: '',
+          bio: '',
           decoration: userDecoration,
           visualRoles: resolveUserVisualRoles(userRec),
           text,

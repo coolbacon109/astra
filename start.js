@@ -1029,9 +1029,9 @@ function ensureOs() {
 
 function shutdown() {
   shuttingDown = true;
-  try { if (v2Child) v2Child.kill(); } catch (e) {}
-  try { if (osChild) osChild.kill(); } catch (e) {}
-  process.exit(0);
+  try { if (v2Child) v2Child.kill('SIGTERM'); } catch (e) {}
+  try { if (osChild) osChild.kill('SIGTERM'); } catch (e) {}
+  setTimeout(() => process.exit(0), 250);
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
