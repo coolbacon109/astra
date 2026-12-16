@@ -7863,6 +7863,7 @@ const server = http.createServer(async (req, res) => {
 
   const DEFAULT_CHAT_CHANNELS = [
     { id: 'announcements', name: 'announcements', topic: 'admin announcements & server news', type: 'text', category: 'Text Channels', adminOnly: true, locked: true },
+    { id: 'links', name: 'links', topic: 'working backup links & what happened (read me!)', type: 'text', category: 'Text Channels', adminOnly: true, locked: true },
     { id: 'updates', name: 'updates', topic: 'astra bot update drops & patch notes', type: 'text', category: 'Text Channels', adminOnly: true, locked: true },
     { id: 'roles', name: 'roles', topic: 'create & pick custom visual chat role icons', type: 'text', category: 'Text Channels', locked: true },
     { id: 'general', name: 'general', topic: 'main server chat', type: 'text', category: 'Text Channels', locked: true },
@@ -7871,7 +7872,8 @@ const server = http.createServer(async (req, res) => {
     { id: 'voice-lounge', name: 'Voice Lounge', topic: 'chill voice hangout', type: 'voice', category: 'Voice Channels', locked: true }
   ];
 
-  const ASTRA_BOT_LATEST_ID = 'seed-astra-bot-updates-v2';
+  const ASTRA_BOT_LATEST_ID = 'seed-astra-bot-updates-v3';
+  const ASTRA_BOT_LINKS_ID = 'seed-astra-bot-links-v1';
   const buildAstraBotMessage = (channel, title, bodyText, highlights = []) => ({
     id: `${ASTRA_BOT_LATEST_ID}-${crypto.randomBytes(4).toString('hex')}`,
     channel,
@@ -7925,7 +7927,12 @@ const server = http.createServer(async (req, res) => {
     } else {
       for (const def of DEFAULT_CHAT_CHANNELS) {
         if (!data._channels.some((c) => c && c.id === def.id)) {
-          data._channels.push({ ...def });
+          if (def.id === 'links') {
+            const annIdx = data._channels.findIndex((c) => c && c.id === 'announcements');
+            data._channels.splice(annIdx >= 0 ? annIdx + 1 : 0, 0, { ...def });
+          } else {
+            data._channels.push({ ...def });
+          }
           dirty = true;
         }
       }
@@ -7951,19 +7958,62 @@ const server = http.createServer(async (req, res) => {
       data.announcements = cleanedAnn;
       dirty = true;
     }
+    if (!Array.isArray(data.links)) { data.links = []; dirty = true; }
+    if (!data.links.some((m) => m && String(m.id || '').startsWith(ASTRA_BOT_LINKS_ID))) {
+      const linksBody = [
+        '**YO EVERYONE — READ THIS! OFFICIAL WORKING LINKS + HUGE CHANGELOG**',
+        '',
+        '**1. WHAT HAPPENED TO THE OLD `.b-cdn.net` LINKS?**',
+        'If you tried `northgate-1.b-cdn.net` or `northgate-2.b-cdn.net` and saw "Account Suspended" or an error: **our actual Astra server did NOT go down!** What happened is Bunny CDN (the free/trial link host we were using) saw too many test links made at once and its auto-filter locked that Bunny account. Also `astra.mean.biz` does not work because that domain owner changed DNS settings away from FreeDNS.',
+        'Everything on Astra (your accounts, AI, games, music, chat) is **100% safe and still online** — we just switched to direct links below!',
+        '',
+        '**2. WORKING ASTRA LINKS RIGHT NOW (Bookmark these!):**',
+        '• **Fastest Main Link:** https://astra.laptopfix.es',
+        '• **Backup Main Link:** https://astra.ianex.cl',
+        '• **Backup SSL Link 1:** https://143-110-139-222.sslip.io',
+        '• **Backup SSL Link 2:** https://143.110.139.222.nip.io',
+        '• **AstraOS Backup 1:** https://os.143-110-139-222.sslip.io',
+        '• **AstraOS Backup 2:** https://os.143.110.139.222.nip.io',
+        '*(Tip: type `!links` in any channel anytime if you need this list again!)*',
+        '',
+        '**3. EVERYTHING NEW ON ASTRA (BIG UPDATE LOG):**',
+        '• **54 AI Characters w/ Real Pictures:** Talk to **Gojo**, **Sukuna**, **Kasane Teto**, **Hatsune Miku**, **Tsundere**, **Goku**, **Luffy**, **Naruto**, **Spider-Man**, **Batman**, **Deadpool**, **Darth Vader**, **Master Chief**, **Minecraft Steve**, **Gordon Ramsay**, **Sans**, **Freddy Fazbear**, **Walter White**, **Shrek**, **SpongeBob**, and tons more! There is also a search bar inside the character menu.',
+        '• **Way Better & Faster AI Page:** Answers now type out live word-by-word instead of making you wait at "Thinking...", the ugly boxes around replies are gone, and there are quick character buttons right on the start screen.',
+        '• **New Fast AI Models:** Added **GPT-6 Luna**, **Claude Haiku 5.5**, **Gemini 2.5 Flash Lite**, **Qwen 4 35B**, **GLM 5.3 Flash**, and **DeepSeek v4.1 Flash** (default).',
+        '• **PowerPoint Maker + Writing Tools:** Make real `.pptx` PowerPoint slides with actual pictures inside AI, or check/humanize essays in Writing Tools.',
+        '• **1:1 Discord Chat Fixes:** Fixed scrolling & GIF loading, added `@ping` notification sounds + red sidebar badge, `#roles` badge maker, and bot commands (`!help`, `!links`, `!updates`, `!ai`, `!poll`, `!8ball`, `!roll`, `!coin`, `!roast`, `!hype`).',
+        '• **Login & Speed Fixes:** Fixed account passwords across both Astra and AstraOS, removed the broken Link Generator tab to free up server RAM, and boosted image caching so pages load faster.'
+      ].join('\n');
+      data.links.push({
+        ...buildAstraBotMessage(
+          'links',
+          'Official Working Astra Links & Changelog',
+          linksBody,
+          [
+            'Main Link: https://astra.laptopfix.es',
+            'Backup: https://astra.ianex.cl',
+            'SSL Mirrors: https://143-110-139-222.sslip.io  |  https://143.110.139.222.nip.io',
+            'AstraOS Mirrors: https://os.143-110-139-222.sslip.io  |  https://os.143.110.139.222.nip.io',
+            'Why old links broke: Bunny CDN auto-flagged & suspended the .b-cdn.net account (Astra server itself is fine!)'
+          ]
+        ),
+        id: ASTRA_BOT_LINKS_ID
+      });
+      dirty = true;
+    }
     if (!Array.isArray(data.updates)) { data.updates = []; dirty = true; }
     if (!data.updates.some((m) => m && String(m.id || '').startsWith(ASTRA_BOT_LATEST_ID))) {
       data.updates.push({
         ...buildAstraBotMessage(
           'updates',
-          'Astra v2.4 Update Drop',
-          'Here is everything new live on Astra right now:',
+          'Huge Astra Update + New Working Links (#links)',
+          'Hey everyone! Here is what changed and where to find working links if a `.b-cdn.net` link stopped loading for you:',
           [
-            'Roblox + LucideBlox Node API Proxy (fast catalog & charts + new-tab Play launcher)',
-            'Premade robloxcookie= quick-connect URLs & copyable launch links',
-            '20 Genuine Animated Discord Avatar Decorations + Username / Display Name editor',
-            'GIFs, Stickers, Animated GIF PFPs, Banners, Role Icons & #roles custom role builder!',
-            'Dedicated #updates channel + drag-and-drop Channel Reordering'
+            'New #links channel: Check #links or type !links anytime for all working URLs (https://astra.laptopfix.es, https://astra.ianex.cl, https://143-110-139-222.sslip.io)',
+            'What happened to .b-cdn.net links: Bunny CDN auto-suspended that CDN account, so northgate-1 / northgate-2 stopped loading. Our Astra server is totally fine!',
+            '54 AI Characters w/ real portraits + search bar: Gojo, Sukuna, Teto, Miku, Tsundere, Spider-Man, Batman, Gordon Ramsay, Sans, Freddy Fazbear & more',
+            'Way faster AI + cleaner chat UI: Live word-by-word streaming, removed clunky answer boxes, added GPT-6 Luna & cheap fast models',
+            'Removed broken Link Generator + fixed logins across Astra & AstraOS + boosted site caching'
           ]
         ),
         id: ASTRA_BOT_LATEST_ID
@@ -8560,7 +8610,7 @@ const server = http.createServer(async (req, res) => {
         };
         data[channel].push(entry);
 
-        const isBotCmd = /^!(?:update|updates|up|whatsnew|bot|help|commands|ping|8ball|coin|flip|roll|roast|hype|poll|userinfo|serverinfo|purge|clear|ai)(?:\s|$)/i.test(text);
+        const isBotCmd = /^!(?:update|updates|up|whatsnew|links|link|bot|help|commands|ping|8ball|coin|flip|roll|roast|hype|poll|userinfo|serverinfo|purge|clear|ai)(?:\s|$)/i.test(text);
         const isBotMention = /@astra[\s-]*bot/i.test(text);
         if (isBotCmd || isBotMention) {
           const cmdMatch = text.match(/^!([a-z0-9]+)(?:\s+([\s\S]+))?$/i);
@@ -8581,7 +8631,8 @@ const server = http.createServer(async (req, res) => {
             botTitle = 'Astra Bot · Commands';
             botIntro = 'Available Discord commands & utilities:';
             botBullets = [
-              '!ai <question> or @Astra Bot <question> — Ask DeepSeek AI right in chat',
+              '!ai <question> or @Astra Bot <question> — Ask AI right in chat',
+              '!links — Official working Astra & AstraOS links',
               '!updates / !update — Latest Astra drops & patch notes',
               '!poll Question | Opt 1 | Opt 2 — Create a live reaction poll',
               '!8ball <question>, !roll [NdM], !coin — Fun RNG tools',
@@ -8589,14 +8640,25 @@ const server = http.createServer(async (req, res) => {
               '!userinfo [@user] / !serverinfo — Inspect user or server stats',
               '!purge <1-50> — (Admin) Delete recent messages in this channel'
             ];
+          } else if (cmd === 'links' || cmd === 'link') {
+            botTitle = 'Astra Bot · Working Links';
+            botIntro = 'Use any of these live links (the old .b-cdn.net links are down because Bunny CDN suspended that account):';
+            botBullets = [
+              'Astra Main (Fastest): https://astra.laptopfix.es',
+              'Astra Backup: https://astra.ianex.cl',
+              'Astra SSL Mirror 1: https://143-110-139-222.sslip.io',
+              'Astra SSL Mirror 2: https://143.110.139.222.nip.io',
+              'AstraOS Mirrors: https://os.143-110-139-222.sslip.io  |  https://os.143.110.139.222.nip.io'
+            ];
           } else if (cmd === 'update' || cmd === 'updates' || cmd === 'up' || cmd === 'whatsnew') {
             botTitle = 'Astra Bot · Latest Updates';
-            botIntro = 'Here is what is live on Astra right now:';
+            botIntro = 'Here is what is live on Astra right now (check #links for all working URLs):';
             botBullets = [
-              '1:1 Discord Chat UI with Typing Indicators, Spoilers, Pins, Roles & Fast GIFs',
-              'AI PowerPoint Generator with Real Images + DeepSeek v4.1 Flash Default',
-              'Global @Ping Notifications with Chime & Red Sidebar Badge',
-              'Bypass-Code-Only Login & Fast Character AI'
+              'New #links channel + !links command with working URLs & what happened to .b-cdn.net',
+              '54 AI Characters w/ real portraits & menu search (Gojo, Sukuna, Teto, Miku, Tsundere, Batman & more)',
+              'Redesigned AI Page + live word-by-word streaming + GPT-6 Luna & cheap fast models',
+              '1:1 Discord Chat w/ GIFs, @Ping Alerts, Custom #roles & Bot Commands',
+              'Fixed all account logins across Astra & AstraOS + removed broken Link Generator'
             ];
           } else if (cmd === '8ball') {
             const answers = ['It is certain.', 'Without a doubt.', 'Locked in, yes.', 'Ask again later.', 'Outlook not so good.', 'No cap, definitely yes.', 'Don\'t count on it.', 'Very doubtful.'];
