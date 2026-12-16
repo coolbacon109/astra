@@ -1392,6 +1392,8 @@ function parseCookies(req) {
   return out;
 }
 
+const ALLOWED_CDN_HOSTS = new Set((process.env.ASTRA_CDN_HOSTS || 'northgate-1.b-cdn.net,northgate-2.b-cdn.net').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean));
+
 function getSessionUser(req) {
   const cookies = parseCookies(req);
   const token = cookies.astra_session;
@@ -1457,6 +1459,15 @@ function isPrivateTargetHost(hostname) {
   if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return true;
   if (/^\d+$/.test(h)) return true;
   return false;
+}
+
+async function resolvePublicTarget(hostname) {
+  const h = String(hostname || '').replace(/^\[|\]$/g, '');
+  if (!h) return null;
+  const addrs = await dns.promises.lookup(h, { all: true, verbatim: true }).catch(() => []);
+  if (!addrs.length) return null;
+  for (const a of addrs) if (isPrivateTargetHost(a.address)) return null;
+  return { address: addrs[0].address, family: addrs[0].family };
 }
 
 // @tomphttp/bare-server-node always serialises error.stack into its JSON
@@ -3487,7 +3498,7 @@ async function serveWebbloxAsset(subPathRaw, reqUrl, req, res) {
   upRes.pipe(res);
 }
 
-function fetchAndProxy(targetUrl, adblock, req, res, redirectsLeft = 5, engine = 'scramjet') {
+async function fetchAndProxy(targetUrl, adblock, req, res, redirectsLeft = 5, engine = 'scramjet') {
   const eng = normalizeEngine(engine);
   // Rewritten third-party documents cannot survive the global nosniff/frame
   // rules, and they must keep sending Referer: the server resolves relative
@@ -3533,6 +3544,11 @@ function fetchAndProxy(targetUrl, adblock, req, res, redirectsLeft = 5, engine =
   }
 
   const client = parsed.protocol === 'https:' ? https : http;
+  const pinned = await resolvePublicTarget(parsed.hostname);
+  if (!pinned) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    return res.end('Blocked target');
+  }
   const method = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'].includes(String(req.method || 'GET').toUpperCase())
     ? String(req.method).toUpperCase()
     : 'GET';
@@ -3574,7 +3590,12 @@ function fetchAndProxy(targetUrl, adblock, req, res, redirectsLeft = 5, engine =
     {
       method,
       headers,
-      maxHeaderSize: 131072
+      maxHeaderSize: 131072,
+      lookup: (host, opts, cb) => {
+        if (typeof opts === 'function') { cb = opts; opts = {}; }
+        if (opts && opts.all) return cb(null, [{ address: pinned.address, family: pinned.family }]);
+        return cb(null, pinned.address, pinned.family);
+      }
     },
     (proxyRes) => {
       // Follow GET/HEAD redirects server-side cleanly
@@ -3708,7 +3729,8 @@ function serveStaticFile(filePath, req, res, extraHeaders = {}) {
     const etag = `W/"${stats.size}-${Math.floor(stats.mtimeMs)}"`;
 
     const isRevalidateAsset = ext === '.html' || ext === '.htm' || ext === '.js' || ext === '.mjs' || ext === '.css';
-    const defaultCache = extraHeaders['Cache-Control'] || (isRevalidateAsset ? 'no-cache, must-revalidate' : 'public, max-age=300, stale-while-revalidate=86400');
+    const isLongMediaAsset = ext === '.png' || ext === '.jpg' || ext === '.jpeg' || ext === '.webp' || ext === '.gif' || ext === '.svg' || ext === '.woff2' || ext === '.woff' || ext === '.ico';
+    const defaultCache = extraHeaders['Cache-Control'] || (isRevalidateAsset ? 'no-cache, must-revalidate' : (isLongMediaAsset ? 'public, max-age=604800, stale-while-revalidate=86400' : 'public, max-age=1800, stale-while-revalidate=86400'));
 
     if (!range && req.headers['if-none-match'] === etag && extraHeaders['Cache-Control'] !== 'no-store') {
       res.writeHead(304, {
@@ -5126,7 +5148,8 @@ const server = http.createServer(async (req, res) => {
       const hostHdr = String(req.headers.host || '').split(',')[0].trim().toLowerCase();
       let originHost = '';
       try { originHost = new URL(originHdr).host.toLowerCase(); } catch { originHost = 'null'; }
-      const sameCdnEdge = originHost.endsWith('.b-cdn.net') && (reqHostRaw.endsWith('.b-cdn.net') || hostHdr.endsWith('.sslip.io'));
+      const sameCdnEdge = ALLOWED_CDN_HOSTS.has(originHost) &&
+        (ALLOWED_CDN_HOSTS.has(reqHostRaw) || ALLOWED_CDN_HOSTS.has(hostHdr));
       if (!originHost || originHost === 'null' || (originHost !== reqHostRaw && originHost !== hostHdr && !sameCdnEdge)) {
         return sendJson(res, 403, { ok: false, error: 'cross-origin request refused' });
       }
@@ -8573,7 +8596,7 @@ const server = http.createServer(async (req, res) => {
               '1:1 Discord Chat UI with Typing Indicators, Spoilers, Pins, Roles & Fast GIFs',
               'AI PowerPoint Generator with Real Images + DeepSeek v4.1 Flash Default',
               'Global @Ping Notifications with Chime & Red Sidebar Badge',
-              'Bypass-Code-Only Login & Link Generator (/links)'
+              'Bypass-Code-Only Login & Fast Character AI'
             ];
           } else if (cmd === '8ball') {
             const answers = ['It is certain.', 'Without a doubt.', 'Locked in, yes.', 'Ask again later.', 'Outlook not so good.', 'No cap, definitely yes.', 'Don\'t count on it.', 'Very doubtful.'];
@@ -10181,52 +10204,7 @@ while ($ws.State -eq [System.Net.WebSockets.WebSocketState]::Open) {
     return res.end(ps1);
   }
 
-  if (pathname === '/api/linkgen/quota' && req.method === 'GET') {
-    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
-    try {
-      const r = await fetch(`http://127.0.0.1:8787/api/quota?user=${encodeURIComponent(sessionUser.username)}&adFree=${sessionUser.adFree ? '1' : '0'}`, { signal: AbortSignal.timeout(4000) });
-      const d = await r.json().catch(() => ({ ok: false, error: 'linkgen unavailable' }));
-      return sendJson(res, r.status, d);
-    } catch {
-      return sendJson(res, 502, { ok: false, error: 'Link generator service offline' });
-    }
-  }
-
-  if (pathname === '/api/linkgen/history' && req.method === 'GET') {
-    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
-    try {
-      const scope = sessionUser.role === 'admin' ? '' : `&user=${encodeURIComponent(sessionUser.username)}`;
-      const r = await fetch(`http://127.0.0.1:8787/api/history?limit=100${scope}`, { signal: AbortSignal.timeout(4000) });
-      const d = await r.json().catch(() => ({ ok: false, error: 'linkgen unavailable' }));
-      return sendJson(res, r.status, d);
-    } catch {
-      return sendJson(res, 502, { ok: false, error: 'Link generator service offline' });
-    }
-  }
-
-  if (pathname === '/api/linkgen/gen' && req.method === 'POST') {
-    if (!sessionUser) return sendJson(res, 401, { ok: false, error: 'login required' });
-    try {
-      const body = await readJsonBody(req);
-      const r = await fetch('http://127.0.0.1:8787/api/gen', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'User-Agent': String(req.headers['user-agent'] || '') },
-        body: JSON.stringify({
-          user: sessionUser.username,
-          adFree: !!sessionUser.adFree,
-          count: Math.max(1, Math.min(5, Number(body.count) || 1)),
-          temporary: body.temporary === true
-        }),
-        signal: AbortSignal.timeout(6000)
-      });
-      const d = await r.json().catch(() => ({ ok: false, error: 'linkgen unavailable' }));
-      return sendJson(res, r.status, d);
-    } catch {
-      return sendJson(res, 502, { ok: false, error: 'Link generator service offline' });
-    }
-  }
-
-  const SPA_APP_ROUTES = new Set(['/', '/index.html', '/h', '/b', '/g', '/m', '/a', '/music', '/chat', '/roblox', '/pc', '/plans', '/byod', '/links', '/ai', '/s', '/admin', '/login']);
+  const SPA_APP_ROUTES = new Set(['/', '/index.html', '/h', '/b', '/g', '/m', '/a', '/music', '/chat', '/roblox', '/pc', '/plans', '/byod', '/ai', '/s', '/admin', '/login']);
   // deep links like /v2a (ai) or /v2b (browse) open the same app shell
   if (SPA_APP_ROUTES.has(pathname) || pathname === '/v2' || /^\/v2[a-z0-9]*$/i.test(pathname)) {
     const isProtectedAppRoute =

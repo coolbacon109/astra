@@ -79,7 +79,6 @@ const ROUTE_TITLES = {
   '/pc': 'PC Viewer',
   '/plans': 'Plans & TOS',
   '/byod': 'The Basement',
-  '/links': 'Link Generator',
   '/ai': 'AI',
   '/s': 'Settings',
   '/admin': 'Admin'
@@ -639,7 +638,6 @@ export async function syncActiveTabView(forceReload = false) {
     '/pc': 'pc',
     '/plans': 'plans',
     '/byod': 'byod',
-    '/links': 'links',
     '/ai': 'ai',
     '/s': 'settings',
     '/admin': 'admin'
